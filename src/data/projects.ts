@@ -52,6 +52,16 @@ export const projects: Project[] = [
     featured: true
   },
   {
+    name: 'studyrun',
+    description: {
+      de: 'Single-User-Lernapp für Kurshefte als PDF. Zerlegt Hefte in Kapitel, erstellt und prüft Übungsfragen, plant tägliche Lerneinheiten mit Spaced Repetition (FSRS) und bewertet Freitext- und Probeklausur-Antworten.',
+      en: 'Single-user study app for PDF course booklets. Splits booklets into chapters, generates and checks practice items, schedules daily sessions with spaced repetition (FSRS) and grades free-text answers and mock exams.'
+    },
+    stack: ['SvelteKit', 'TypeScript', 'FastAPI', 'Python', 'Postgres', 'Helm', 'RKE2'],
+    repoUrl: 'https://github.com/paul-wtf/studyrun',
+    liveUrl: 'https://studyrun.paul.wtf'
+  },
+  {
     name: 'luna-plugins',
     description: {
       de: 'Custom-Plugins für Tidal Luna. „Link Copy“ für Spotify- und YouTube-Links direkt aus dem Tidal-Kontextmenü.',

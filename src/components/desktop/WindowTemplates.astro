@@ -83,14 +83,18 @@ const contact = Object.fromEntries(contacts.map((c) => [c.kind, c])) as Record<
     )}
     <div class="head">
       <h3>{p.name}</h3>
-      {p.liveUrl && <span class="live" data-project={p.name}><span data-word>live</span> · {p.liveUrl.replace(/^https?:\/\//, '')}</span>}
+      {p.liveUrl && (
+        <a class="live" data-project={p.name} href={p.liveUrl} target="_blank" rel="noopener noreferrer">
+          <span data-word>live</span> · {p.liveUrl.replace(/^https?:\/\//, '')}
+        </a>
+      )}
     </div>
     <p class="desc">{p.description[lang]}</p>
     <ul class="stack">
       {p.stack.map((s) => <li>{s}</li>)}
     </ul>
-    <div class="links">
-      <a class="repo" href={p.liveUrl ?? p.repoUrl} target="_blank" rel="noopener noreferrer">{p.repoUrl.replace('https://', '')}</a>
+    <div class="links" data-repo-meta={p.name}>
+      <a class="repo" href={p.repoUrl} target="_blank" rel="noopener noreferrer">{p.repoUrl.replace('https://', '')}</a>
       <ProjectMeta meta={meta[p.name]} />
     </div>
   </template>
@@ -100,13 +104,25 @@ const contact = Object.fromEntries(contacts.map((c) => [c.kind, c])) as Record<
   <span class="path">{home.projects}</span>
   <ul class="plain projects-list">
     {others.map((p) => (
-      <li>
-        <a href={p.liveUrl ?? p.repoUrl} target="_blank" rel="noopener noreferrer">{p.name}</a>
+      <li data-repo-meta={p.name}>
+        <div class="head">
+          <a href={p.liveUrl ?? p.repoUrl} target="_blank" rel="noopener noreferrer">{p.name}</a>
+          {p.liveUrl && (
+            <a class="live" data-project={p.name} href={p.liveUrl} target="_blank" rel="noopener noreferrer">
+              <span data-word>live</span> · {p.liveUrl.replace(/^https?:\/\//, '')}
+            </a>
+          )}
+        </div>
         <p class="desc">{p.description[lang]}</p>
         <ul class="stack">
           {p.stack.map((s) => <li>{s}</li>)}
         </ul>
-        <ProjectMeta meta={meta[p.name]} />
+        <div class="links">
+          {p.liveUrl && (
+            <a class="repo" href={p.repoUrl} target="_blank" rel="noopener noreferrer">{p.repoUrl.replace('https://', '')}</a>
+          )}
+          <ProjectMeta meta={meta[p.name]} />
+        </div>
       </li>
     ))}
   </ul>

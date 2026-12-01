@@ -5,10 +5,40 @@ test('repos and the github contact live under paul-wtf', async ({ page, request 
   expect(html.includes('github.com/SpotifyNutzeer')).toBe(false);
 
   await page.goto('/');
-  for (const repo of ['linkhop', 'tidalwave', 'luna-plugins', 'streamcontroller-tidal', 'nixos']) {
+  for (const repo of ['linkhop', 'tidalwave', 'studyrun', 'luna-plugins', 'streamcontroller-tidal', 'nixos']) {
     await expect(page.locator('#projects')).toContainText(`github.com/paul-wtf/${repo}`);
   }
   await expect(page.locator('#contact a[href="https://github.com/paul-wtf"]')).toContainText('paul-wtf');
+});
+
+test('projects with live urls link both live site and github repo', async ({ page }) => {
+  await page.goto('/');
+  for (const [name, live, repo] of [
+    ['linkhop', 'https://linkhop.paul.wtf', 'https://github.com/paul-wtf/linkhop'],
+    ['tidalwave', 'https://tidalwave.paul.wtf', 'https://github.com/paul-wtf/tidalwave'],
+    ['studyrun', 'https://studyrun.paul.wtf', 'https://github.com/paul-wtf/studyrun'],
+  ]) {
+    const card = page.locator('#projects .pcard', { hasText: name }).first();
+    await expect(card.locator('a.primary-link')).toHaveAttribute('href', live);
+    await expect(card.locator('a.repo')).toHaveAttribute('href', repo);
+  }
+  const tpl = await page.$eval('template[data-window][data-label="linkhop"]', (t) => {
+    const c = (t as HTMLTemplateElement).content;
+    return {
+      live: c.querySelector('a.live')?.getAttribute('href'),
+      repo: c.querySelector('a.repo')?.getAttribute('href'),
+    };
+  });
+  expect(tpl).toEqual({
+    live: 'https://linkhop.paul.wtf',
+    repo: 'https://github.com/paul-wtf/linkhop',
+  });
+});
+
+test('tools list Neovim as the editor', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#tools')).toContainText('Neovim');
+  await expect(page.locator('#tools')).not.toContainText(/\bVim\b/);
 });
 
 test('the rodecaster bridge carries its current name and targets', async ({ page }) => {
@@ -45,9 +75,45 @@ test.describe('project meta from the build', () => {
 
   test('a project without data renders no meta element', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#projects .pcard')).toHaveCount(6);
+    await expect(page.locator('#projects .pcard')).toHaveCount(7);
     await expect(page.locator('#projects .pcard .meta')).toHaveCount(2);
     await expect(page.locator('#projects .pcard', { hasText: 'System-Setup' }).locator('.meta')).toHaveCount(0);
+  });
+
+  test('live /api/github refreshes repo meta and changelog', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('paulwtf:keybinds-seen', '1'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/github', (route) =>
+      route.fulfill({
+        json: {
+          repos: {
+            linkhop: { release: 'v10.0.0', last_commit: '2026-12-01T10:00:00Z' },
+            studyrun: { release: 'v0.1.0', last_commit: '2026-12-01T11:00:00Z' },
+          },
+          changelog: [
+            {
+              tag: 'v10.0.0',
+              base: 'v9.3.0',
+              date: '2026-12-01T12:00:00Z',
+              changes: [{ type: 'feat', scope: 'api', subject: 'live github cache' }],
+            },
+          ],
+          generated_at: '2026-12-01T12:00:00Z',
+        },
+      })
+    );
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto('/');
+    const linkhop = page.locator('#projects .pcard', { hasText: 'linkhop' }).first().locator('.meta');
+    await expect(linkhop).toHaveText('v10.0.0 · letzter Commit 01.12.2026');
+    const studyrun = page.locator('#projects .pcard', { hasText: 'studyrun' }).first().locator('.meta');
+    await expect(studyrun).toHaveText('v0.1.0 · letzter Commit 01.12.2026');
+
+    await page.keyboard.press('d');
+    await page.keyboard.press('3');
+    const cl = page.locator('.wm-layer[data-ws="3"] .wm-window:has(.changelog)');
+    await expect(cl.locator('.release .tag')).toHaveText(['v10.0.0']);
+    await expect(cl.locator('.release .subject')).toHaveText(['live github cache']);
   });
 
   test('desktop windows carry the same meta', async ({ page }) => {

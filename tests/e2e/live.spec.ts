@@ -52,7 +52,12 @@ test.describe('live bar', () => {
     const errors: string[] = [];
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
-      if (m.text().startsWith('Failed to load resource') && m.location().url.endsWith('/api/status')) return;
+      if (
+        m.text().startsWith('Failed to load resource') &&
+        (m.location().url.endsWith('/api/status') || m.location().url.endsWith('/api/github'))
+      ) {
+        return;
+      }
       errors.push(m.text());
     });
     page.on('pageerror', (e) => errors.push(e.message));
@@ -301,5 +306,49 @@ test.describe('live bar', () => {
     await expect(page.locator('html')).toHaveClass(/desktop-on/);
     await page.keyboard.press('Escape');
     await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
+  });
+
+  test('scroll-mode live drawer exposes server, weather, cluster and week on mobile', async ({ page }) => {
+    const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+    grid[0][12] = 5;
+    await mock(
+      page,
+      status({
+        cluster: {
+          nodes_total: 3,
+          nodes_ready: 3,
+          pods: 140,
+          workloads: 60,
+          services: 12,
+          kubernetes: { version: '1.36', distribution: 'RKE2' },
+          nodes: [{ name: 'server01', ready: true, uptime_s: 172_800, storage_used: 100e9, storage_total: 500e9 }],
+          storage_used: 100e9,
+          storage_total: 500e9,
+          cpu_temp_c: 55.0,
+          nvme_temp_c: 48.0,
+        },
+        week: {
+          listens: 210,
+          seconds: 36_000,
+          artists: [{ name: 'Kraftklub', count: 30, image: null }],
+          tracks: [{ track: 'Songs für Liam', artist: 'Kraftklub', count: 6 }],
+          grid,
+          url: 'https://tidalwave.test/s/tok',
+        },
+      })
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const drawer = page.locator('[data-live-drawer]');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('[data-drawer-pills]')).toContainText('cpu 7.5%');
+    await expect(drawer.locator('[data-drawer-pills]')).toContainText('3/3 nodes');
+    await expect(drawer.locator('[data-drawer-pills]')).toContainText('210 Scrobbles');
+
+    await drawer.locator('summary').click();
+    await expect(drawer.locator('[data-drawer-server]')).toBeVisible();
+    await expect(drawer.locator('[data-drawer-weather]')).toContainText('Bierwang');
+    await expect(drawer.locator('[data-drawer-cluster]')).toContainText('server01');
+    await expect(drawer.locator('[data-drawer-week]')).toContainText('Kraftklub');
   });
 });

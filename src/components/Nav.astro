@@ -7,6 +7,7 @@
 import LiveWidgets from './live/LiveWidgets.astro';
 import { LANGS, localizedPath, toLang } from '../data/i18n';
 import { ui } from '../data/ui';
+import { FLAVORS } from '../scripts/theme';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang].nav;
@@ -35,6 +36,31 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
       title={t.desktopTitle}
       hidden
     ><span aria-hidden="true">⊞</span> desktop</button>
+    <div class="theme-picker" data-theme-picker>
+      <button
+        type="button"
+        id="theme-toggle"
+        class="theme-btn"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="theme-menu"
+        aria-label={t.theme}
+        title={t.theme}
+      ><span class="swatch" aria-hidden="true"></span></button>
+      <div id="theme-menu" class="theme-menu" role="menu" aria-label={t.theme} hidden>
+        {FLAVORS.map((f) => (
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={f === 'mocha' ? 'true' : 'false'}
+            data-flavor={f}
+          >
+            <span class="dot" data-swatch={f} aria-hidden="true"></span>
+            <span>{f}</span>
+          </button>
+        ))}
+      </div>
+    </div>
     <div class="langs" role="group" aria-label={t.language}>
       {LANGS.map((l) =>
         l === lang ? (
@@ -156,6 +182,91 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     background: var(--surface0);
   }
 
+  .theme-picker {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.8rem;
+    height: 1.7rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: transparent;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .theme-btn:hover,
+  .theme-btn[aria-expanded='true'] {
+    background: var(--surface0);
+  }
+  .theme-btn .swatch {
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+    background: var(--base);
+    box-shadow: inset 0 0 0 2px var(--teal);
+  }
+  .theme-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 8.5rem;
+    padding: 0.35rem;
+    border-radius: var(--r-card);
+    background: var(--mantle);
+    box-shadow: var(--card-shadow);
+  }
+  .theme-menu[hidden] { display: none; }
+  .theme-menu button {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.32rem 0.55rem;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: transparent;
+    color: var(--subtext0);
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+  .theme-menu button:hover {
+    color: var(--text);
+    background: var(--surface0);
+  }
+  .theme-menu button[aria-checked='true'] {
+    color: var(--crust);
+    background: var(--teal);
+    font-weight: 700;
+  }
+  .theme-menu .dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .theme-menu .dot[data-swatch='latte'] { background: #eff1f5; box-shadow: inset 0 0 0 1.5px #179299; }
+  .theme-menu .dot[data-swatch='frappe'] { background: #303446; box-shadow: inset 0 0 0 1.5px #81c8be; }
+  .theme-menu .dot[data-swatch='macchiato'] { background: #24273a; box-shadow: inset 0 0 0 1.5px #8bd5ca; }
+  .theme-menu .dot[data-swatch='mocha'] { background: #1e1e2e; box-shadow: inset 0 0 0 1.5px #94e2d5; }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-btn,
+    .theme-menu button { transition: none; }
+  }
+
   .langs {
     display: flex;
     flex-shrink: 0;
@@ -214,6 +325,7 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
 <script>
   import { ui } from '../data/ui';
   import { lang } from '../scripts/lang';
+  import { currentFlavor, isFlavor, setFlavor, THEME_EVENT } from '../scripts/theme';
 
   // Uhr wie in der Bar: HH:MM, minütlich aktualisiert.
   const clock = document.querySelector<HTMLElement>('[data-clock]');
@@ -226,6 +338,60 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     };
     tick();
     setInterval(tick, 15_000);
+  }
+
+  const themePicker = document.querySelector<HTMLElement>('[data-theme-picker]');
+  const themeToggle = document.querySelector<HTMLButtonElement>('#theme-toggle');
+  const themeMenu = document.querySelector<HTMLElement>('#theme-menu');
+  if (themePicker && themeToggle && themeMenu) {
+    const items = Array.from(themeMenu.querySelectorAll<HTMLButtonElement>('[data-flavor]'));
+    const syncThemeMenu = () => {
+      const active = currentFlavor();
+      const label = ui[lang].nav.themeLabel(active);
+      themeToggle.setAttribute('aria-label', label);
+      themeToggle.title = label;
+      for (const item of items) {
+        item.setAttribute('aria-checked', String(item.dataset.flavor === active));
+      }
+    };
+    const closeMenu = (returnFocus: boolean) => {
+      if (themeMenu.hidden) return;
+      themeMenu.hidden = true;
+      themeToggle.setAttribute('aria-expanded', 'false');
+      if (returnFocus) themeToggle.focus();
+    };
+    themeToggle.addEventListener('click', () => {
+      const opening = themeMenu.hidden;
+      themeMenu.hidden = !opening;
+      themeToggle.setAttribute('aria-expanded', String(opening));
+    });
+    for (const item of items) {
+      item.addEventListener('click', () => {
+        const flavor = item.dataset.flavor;
+        if (isFlavor(flavor)) setFlavor(flavor);
+        closeMenu(true);
+      });
+    }
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Escape' || themeMenu.hidden) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+      },
+      true
+    );
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (themeMenu.hidden) return;
+        if (!themePicker.contains(e.target as Node)) closeMenu(false);
+      },
+      true
+    );
+    window.addEventListener(THEME_EVENT, syncThemeMenu);
+    syncThemeMenu();
   }
 
   // Scrollspy: die zuletzt passierte Section ist der aktive Workspace.

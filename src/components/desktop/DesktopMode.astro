@@ -273,6 +273,7 @@ const keys = [
     color: var(--green);
     font-size: 0.7rem;
     white-space: nowrap;
+    text-decoration: none;
   }
   .wm-window .live[data-state]::before {
     content: '';
@@ -322,109 +323,108 @@ const keys = [
     font-size: 0.76rem;
     font-variant-numeric: tabular-nums;
   }
-  .wm-window .projects-list .meta {
-    display: block;
+  .wm-window .projects-list .links {
     margin-top: 0.4rem;
   }
   .wm-window .projects-list > li { margin-bottom: 1rem; }
   .wm-window .projects-list > li:last-child { margin-bottom: 0; }
-  .wm-window .projects-list > li > a {
+  .wm-window .projects-list > li > .head > a:first-child {
     font-weight: 700;
     text-decoration: none;
   }
   .wm-window .projects-list .desc { margin: 0.15rem 0 0.4rem; }
   .wm-window .projects-list .stack { margin: 0; }
 
-  .wm-window .week-head {
+  :is(.wm-window, .live-drawer) .week-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: 0.2rem 1rem;
   }
-  .wm-window .week-head h3 { margin: 0; }
-  .wm-window .week h4 {
+  :is(.wm-window, .live-drawer) .week-head h3 { margin: 0; }
+  :is(.wm-window, .live-drawer) .week h4 {
     margin: 0.9rem 0 0.45rem;
     color: var(--overlay2);
     font-size: 0.76rem;
     font-weight: 400;
   }
-  .wm-window .week-artists li {
+  :is(.wm-window, .live-drawer) .week-artists li {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr) minmax(3rem, 35%) 3ch;
     align-items: center;
     gap: 0.6rem;
     margin-bottom: 0.35rem;
   }
-  .wm-window .week-artists img,
-  .wm-window .week-artists .noimg {
+  :is(.wm-window, .live-drawer) .week-artists img,
+  :is(.wm-window, .live-drawer) .week-artists .noimg {
     width: 28px;
     height: 28px;
     border-radius: var(--r-chip);
     object-fit: cover;
     background: var(--surface0);
   }
-  .wm-window .week .name {
+  :is(.wm-window, .live-drawer) .week .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .wm-window .week-artists .track {
+  :is(.wm-window, .live-drawer) .week-artists .track {
     height: 6px;
     border-radius: 3px;
     background: var(--surface0);
     overflow: hidden;
   }
-  .wm-window .week-artists .bar {
+  :is(.wm-window, .live-drawer) .week-artists .bar {
     display: block;
     height: 100%;
     border-radius: 3px;
     background: var(--teal);
   }
-  .wm-window .week .count {
+  :is(.wm-window, .live-drawer) .week .count {
     text-align: right;
     color: var(--overlay2);
     font-size: 0.76rem;
     font-variant-numeric: tabular-nums;
   }
-  .wm-window .week-grid {
+  :is(.wm-window, .live-drawer) .week-grid {
     display: grid;
     grid-template-columns: auto repeat(24, minmax(0, 1fr));
     align-items: center;
     gap: 2px;
     margin-top: 1rem;
   }
-  .wm-window .week-grid .day {
+  :is(.wm-window, .live-drawer) .week-grid .day {
     padding-right: 0.4rem;
     color: var(--overlay2);
     font-size: 0.66rem;
     line-height: 1;
   }
-  .wm-window .week-grid .cell {
+  :is(.wm-window, .live-drawer) .week-grid .cell {
     aspect-ratio: 1;
     border-radius: 2px;
     background: var(--surface0);
   }
-  .wm-window .week-grid .cell[data-level='1'] { background: color-mix(in srgb, var(--teal) 30%, var(--surface0)); }
-  .wm-window .week-grid .cell[data-level='2'] { background: color-mix(in srgb, var(--teal) 55%, var(--surface0)); }
-  .wm-window .week-grid .cell[data-level='3'] { background: color-mix(in srgb, var(--teal) 78%, var(--surface0)); }
-  .wm-window .week-grid .cell[data-level='4'] { background: var(--teal); }
-  .wm-window .week-tracks li {
+  :is(.wm-window, .live-drawer) .week-grid .cell[data-level='1'] { background: color-mix(in srgb, var(--teal) 30%, var(--surface0)); }
+  :is(.wm-window, .live-drawer) .week-grid .cell[data-level='2'] { background: color-mix(in srgb, var(--teal) 55%, var(--surface0)); }
+  :is(.wm-window, .live-drawer) .week-grid .cell[data-level='3'] { background: color-mix(in srgb, var(--teal) 78%, var(--surface0)); }
+  :is(.wm-window, .live-drawer) .week-grid .cell[data-level='4'] { background: var(--teal); }
+  :is(.wm-window, .live-drawer) .week-tracks li {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 0.3rem;
   }
-  .wm-window .week-tracks a {
+  :is(.wm-window, .live-drawer) .week-tracks a {
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.5rem;
     min-width: 0;
     text-decoration: none;
   }
-  .wm-window .week-tracks .artist { color: var(--overlay2); }
-  .wm-window .week > .repo {
+  :is(.wm-window, .live-drawer) .week-tracks .artist { color: var(--overlay2); }
+  :is(.wm-window, .live-drawer) .week > .repo {
     display: inline-block;
     margin-top: 0.8rem;
   }
@@ -499,77 +499,77 @@ const keys = [
   }
   .wm-window .changelog > .repo { display: inline-block; }
 
-  .wm-window .cluster [hidden] { display: none; }
-  .wm-window .cluster-stats {
+  :is(.wm-window, .live-drawer) .cluster [hidden] { display: none; }
+  :is(.wm-window, .live-drawer) .cluster-stats {
     display: flex;
     flex-wrap: wrap;
     gap: 0.7rem 1.8rem;
     margin: 0 0 1.2rem;
   }
-  .wm-window .cluster-stats > div {
+  :is(.wm-window, .live-drawer) .cluster-stats > div {
     display: flex;
     flex-direction: column-reverse;
   }
-  .wm-window .cluster-stats dt,
-  .wm-window .cluster-total .label {
+  :is(.wm-window, .live-drawer) .cluster-stats dt,
+  :is(.wm-window, .live-drawer) .cluster-total .label {
     color: var(--overlay2);
     font-size: 0.74rem;
     text-transform: lowercase;
   }
-  .wm-window .cluster-stats dd {
+  :is(.wm-window, .live-drawer) .cluster-stats dd {
     margin: 0;
     color: var(--text);
     font-size: 1.1rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
-  .wm-window .cluster-table {
+  :is(.wm-window, .live-drawer) .cluster-table {
     display: grid;
     grid-template-columns: 0.5rem max-content max-content minmax(3rem, 1fr) max-content;
     gap: 0.5rem 0.75rem;
     margin-bottom: 1.2rem;
     font-size: 0.85rem;
   }
-  .wm-window .cluster-nodes { display: contents; }
-  .wm-window .cluster-nodes li,
-  .wm-window .cluster-total {
+  :is(.wm-window, .live-drawer) .cluster-nodes { display: contents; }
+  :is(.wm-window, .live-drawer) .cluster-nodes li,
+  :is(.wm-window, .live-drawer) .cluster-total {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
   }
-  .wm-window .cluster-total { margin-top: 0.35rem; }
-  .wm-window .cluster-total .label { grid-column: 1 / 4; }
-  .wm-window .cluster .dot {
+  :is(.wm-window, .live-drawer) .cluster-total { margin-top: 0.35rem; }
+  :is(.wm-window, .live-drawer) .cluster-total .label { grid-column: 1 / 4; }
+  :is(.wm-window, .live-drawer) .cluster .dot {
     grid-column: 1;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
     background: var(--surface1);
   }
-  .wm-window .cluster .dot[data-ready='true'] { background: var(--green); }
-  .wm-window .cluster .dot[data-ready='false'] { background: var(--red); }
-  .wm-window .cluster .name { grid-column: 2; color: var(--text); }
-  .wm-window .cluster .up {
+  :is(.wm-window, .live-drawer) .cluster .dot[data-ready='true'] { background: var(--green); }
+  :is(.wm-window, .live-drawer) .cluster .dot[data-ready='false'] { background: var(--red); }
+  :is(.wm-window, .live-drawer) .cluster .name { grid-column: 2; color: var(--text); }
+  :is(.wm-window, .live-drawer) .cluster .up {
     grid-column: 3;
     color: var(--overlay2);
     font-size: 0.76rem;
   }
-  .wm-window .cluster .track {
+  :is(.wm-window, .live-drawer) .cluster .track {
     grid-column: 4;
     height: 6px;
     border-radius: 3px;
     background: var(--surface0);
     overflow: hidden;
   }
-  .wm-window .cluster .bar {
+  :is(.wm-window, .live-drawer) .cluster .bar {
     display: block;
     height: 100%;
     border-radius: 3px;
     background: var(--teal);
   }
-  .wm-window .cluster .bar[data-level='high'] { background: var(--red); }
-  .wm-window .cluster .amount {
+  :is(.wm-window, .live-drawer) .cluster .bar[data-level='high'] { background: var(--red); }
+  :is(.wm-window, .live-drawer) .cluster .amount {
     grid-column: 5;
     color: var(--overlay2);
     font-size: 0.76rem;
@@ -577,25 +577,25 @@ const keys = [
     text-align: right;
   }
   @container (max-width: 520px) {
-    .wm-window .cluster-table { grid-template-columns: 0.5rem max-content minmax(3rem, 1fr) max-content; }
-    .wm-window .cluster-nodes li { row-gap: 0.3rem; }
-    .wm-window .cluster .up { grid-column: 3 / 5; }
-    .wm-window .cluster-nodes .track { grid-column: 3; grid-row: 2; }
-    .wm-window .cluster-nodes .amount { grid-column: 4; grid-row: 2; }
-    .wm-window .cluster-total .label { grid-column: 1 / 3; }
-    .wm-window .cluster-total .track { grid-column: 3; }
-    .wm-window .cluster-total .amount { grid-column: 4; }
+    :is(.wm-window, .live-drawer) .cluster-table { grid-template-columns: 0.5rem max-content minmax(3rem, 1fr) max-content; }
+    :is(.wm-window, .live-drawer) .cluster-nodes li { row-gap: 0.3rem; }
+    :is(.wm-window, .live-drawer) .cluster .up { grid-column: 3 / 5; }
+    :is(.wm-window, .live-drawer) .cluster-nodes .track { grid-column: 3; grid-row: 2; }
+    :is(.wm-window, .live-drawer) .cluster-nodes .amount { grid-column: 4; grid-row: 2; }
+    :is(.wm-window, .live-drawer) .cluster-total .label { grid-column: 1 / 3; }
+    :is(.wm-window, .live-drawer) .cluster-total .track { grid-column: 3; }
+    :is(.wm-window, .live-drawer) .cluster-total .amount { grid-column: 4; }
   }
-  .wm-window .cluster-temps dl {
+  :is(.wm-window, .live-drawer) .cluster-temps dl {
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem 1.6rem;
     margin: 0;
     font-size: 0.85rem;
   }
-  .wm-window .cluster-temps dl > div { display: flex; gap: 0.6rem; }
-  .wm-window .cluster-temps dt { color: var(--overlay2); }
-  .wm-window .cluster-temps dd {
+  :is(.wm-window, .live-drawer) .cluster-temps dl > div { display: flex; gap: 0.6rem; }
+  :is(.wm-window, .live-drawer) .cluster-temps dt { color: var(--overlay2); }
+  :is(.wm-window, .live-drawer) .cluster-temps dd {
     margin: 0;
     color: var(--text);
     font-variant-numeric: tabular-nums;

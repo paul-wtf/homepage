@@ -1,0 +1,303 @@
+---
+import { toLang } from '../data/i18n';
+import { ui } from '../data/ui';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+---
+<section class="live-section section-shell" data-live-drawer hidden>
+  <details class="live-drawer window">
+    <summary aria-label={t.live.drawerToggle}>
+      <span class="drawer-head">
+        <span class="drawer-title">{t.live.drawerTitle}</span>
+        <span class="drawer-pills" data-drawer-pills></span>
+      </span>
+      <span class="drawer-chevron" aria-hidden="true">▸</span>
+    </summary>
+    <div class="drawer-body">
+      <div class="drawer-card drawer-telemetry" data-drawer-telemetry hidden>
+        <div class="drawer-block" data-drawer-server hidden>
+          <h3 class="card-title">{t.live.server}</h3>
+          <div class="drawer-server-body" data-drawer-server-body></div>
+        </div>
+        <div class="drawer-block" data-drawer-weather hidden>
+          <h3 class="card-title">{t.live.weather}</h3>
+          <div class="drawer-weather-body" data-drawer-weather-body></div>
+        </div>
+      </div>
+
+      <div class="drawer-card cluster" data-cluster data-drawer-cluster hidden>
+        <h3 class="card-title">homelab</h3>
+        <dl class="cluster-stats" data-cluster-stats></dl>
+        <div class="cluster-table">
+          <ul class="plain cluster-nodes" data-cluster-nodes></ul>
+          <div class="cluster-total" data-cluster-total hidden></div>
+        </div>
+        <div class="cluster-temps" data-cluster-temps hidden>
+          <span class="cat-label">{t.cluster.temps}</span>
+          <dl></dl>
+        </div>
+      </div>
+
+      <div class="drawer-card week" data-week data-drawer-week hidden>
+        <div class="week-head">
+          <h3>{t.week.title}</h3>
+          <span class="meta" data-week-total></span>
+        </div>
+        <h4>{t.week.artists}</h4>
+        <ol class="plain week-artists" data-week-artists></ol>
+        <div class="week-grid" data-week-grid role="img" aria-label={t.week.grid}></div>
+        <h4>{t.week.tracks}</h4>
+        <ol class="plain week-tracks" data-week-tracks></ol>
+        <a class="repo" data-week-link href="https://tidalwave.paul.wtf" target="_blank" rel="noopener noreferrer">{t.week.link}</a>
+      </div>
+    </div>
+  </details>
+</section>
+
+<style>
+  .live-section[hidden] { display: none; }
+  .live-section {
+    padding-top: 0;
+  }
+
+  .live-drawer {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .live-drawer summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1.25rem;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+  .live-drawer summary::-webkit-details-marker { display: none; }
+  .live-drawer summary:hover { background: var(--surface0); }
+
+  .drawer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.9rem;
+    min-width: 0;
+  }
+  .drawer-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .drawer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .drawer-pills :global(.pill) {
+    font-size: 0.74rem;
+    padding: 0.14rem 0.5rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext1);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .live-drawer summary:hover .drawer-pills :global(.pill) {
+    background: var(--surface1);
+  }
+  .drawer-chevron {
+    color: var(--overlay2);
+    font-size: 0.85rem;
+    transition: transform var(--dur-fast) var(--ease);
+    flex-shrink: 0;
+  }
+  .live-drawer[open] .drawer-chevron {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer-chevron { transition: none; }
+  }
+
+  .drawer-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.25rem;
+    padding: 0.25rem 1.25rem 1.25rem;
+  }
+
+  .drawer-card {
+    min-width: 0;
+    padding: 1rem 1.1rem;
+    border-radius: var(--r-nest);
+    background: var(--mantle);
+    container-type: inline-size;
+  }
+  .drawer-card[hidden],
+  .drawer-block[hidden] { display: none; }
+  .drawer-card h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+  }
+  .drawer-card :global(ul.plain),
+  .drawer-card :global(ol.plain) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--subtext0);
+    font-size: 0.84rem;
+    line-height: 1.6;
+  }
+  .drawer-card :global(a) { color: var(--text); }
+  .drawer-card :global(.repo) {
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    text-decoration: none;
+  }
+  .drawer-card :global(.repo:hover) { color: var(--text); }
+  .drawer-card :global(.meta) {
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .drawer-card :global(.cat-label) {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-size: 0.78rem;
+    text-transform: lowercase;
+    color: var(--overlay2);
+  }
+
+  .drawer-telemetry {
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+  .drawer-card :global(.drawer-kv) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.3rem 1rem;
+    margin: 0;
+    font-size: 0.84rem;
+  }
+  .drawer-card :global(.drawer-kv dt) { color: var(--overlay2); }
+  .drawer-card :global(.drawer-kv dd) {
+    margin: 0;
+    text-align: right;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .drawer-card :global(.spark) {
+    display: block;
+    width: 100%;
+    height: 32px;
+    margin: 0.35rem 0 0.5rem;
+  }
+  .drawer-card :global(.drawer-weather-head) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+    font-size: 1.25rem;
+  }
+  .drawer-card :global(.drawer-weather-head .cond) {
+    color: var(--subtext0);
+    font-size: 0.84rem;
+  }
+  .drawer-card :global(.glyph) { font-variant-emoji: text; }
+</style>
+
+<script>
+  import { latest, subscribe, type Status } from '../scripts/live/status';
+  import { fillCluster } from '../scripts/live/cluster';
+  import { fillWeek } from '../scripts/live/week';
+  import { condition, deg, pct, sparkline, uptime } from '../scripts/live/format';
+  import { ui } from '../data/ui';
+  import { lang } from '../scripts/lang';
+
+  const t = ui[lang].live;
+  const section = document.querySelector<HTMLElement>('[data-live-drawer]');
+  const pillsEl = document.querySelector<HTMLElement>('[data-drawer-pills]');
+  const telemetryEl = document.querySelector<HTMLElement>('[data-drawer-telemetry]');
+  const serverBox = document.querySelector<HTMLElement>('[data-drawer-server]');
+  const serverBody = document.querySelector<HTMLElement>('[data-drawer-server-body]');
+  const weatherBox = document.querySelector<HTMLElement>('[data-drawer-weather]');
+  const weatherBody = document.querySelector<HTMLElement>('[data-drawer-weather-body]');
+  const clusterBox = document.querySelector<HTMLElement>('[data-drawer-cluster]');
+  const weekBox = document.querySelector<HTMLElement>('[data-drawer-week]');
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function kv(pairs: [string, string][]): HTMLDListElement {
+    const dl = el('dl', undefined, 'drawer-kv');
+    for (const [k, v] of pairs) dl.append(el('dt', k), el('dd', v));
+    return dl;
+  }
+
+  function renderDrawer(s: Status | null): void {
+    if (!section) return;
+    const hasServer = !!s?.server;
+    const hasWeather = !!s?.weather;
+    const hasCluster = !!s?.cluster;
+    const hasWeek = !!s?.week;
+    const any = hasServer || hasWeather || hasCluster || hasWeek;
+    section.hidden = !any;
+    if (!any || !s) return;
+
+    if (pillsEl) {
+      const pills: HTMLSpanElement[] = [];
+      if (s.server) pills.push(el('span', `cpu ${pct(s.server.cpu_pct)}`, 'pill'));
+      if (s.weather) {
+        const c = condition(s.weather.code, s.weather.is_day);
+        pills.push(el('span', `${c.glyph} ${deg(s.weather.temp_c)}`, 'pill'));
+      }
+      if (s.cluster && s.cluster.nodes_total !== null) {
+        const nodes = s.cluster.nodes_ready === null ? String(s.cluster.nodes_total) : `${s.cluster.nodes_ready}/${s.cluster.nodes_total}`;
+        pills.push(el('span', `${nodes} ${ui[lang].cluster.nodes}`, 'pill'));
+      }
+      if (s.week) {
+        pills.push(el('span', ui[lang].week.total(s.week.listens, Math.round(s.week.seconds / 3600)), 'pill'));
+      }
+      pillsEl.replaceChildren(...pills);
+    }
+
+    if (telemetryEl) telemetryEl.hidden = !(hasServer || hasWeather);
+    if (serverBox && serverBody) {
+      serverBox.hidden = !hasServer;
+      if (s.server) {
+        const v = s.server;
+        const frag = document.createDocumentFragment();
+        frag.append(kv([['load', v.load1.toFixed(2)], ['cpu', pct(v.cpu_pct)]]));
+        const spark = sparkline(v.cpu_history);
+        if (spark) frag.append(spark);
+        frag.append(kv([[t.memory, pct(v.mem_pct)], ['uptime', uptime(v.uptime_s)]]));
+        serverBody.replaceChildren(frag);
+      }
+    }
+    if (weatherBox && weatherBody) {
+      weatherBox.hidden = !hasWeather;
+      if (s.weather) {
+        const w = s.weather;
+        const c = condition(w.code, w.is_day);
+        const head = el('div', undefined, 'drawer-weather-head');
+        head.append(el('span', c.glyph, 'glyph'), el('span', `${w.temp_c.toFixed(1)} °C`), el('span', c.text, 'cond'));
+        weatherBody.replaceChildren(head, kv([[t.place, 'Bierwang'], ['wind', `${Math.round(w.wind_kmh)} km/h`]]));
+      }
+    }
+    if (clusterBox) clusterBox.hidden = !hasCluster;
+    if (weekBox) weekBox.hidden = !hasWeek;
+    if (hasCluster) fillCluster(section);
+    if (hasWeek) fillWeek(section);
+  }
+
+  subscribe(renderDrawer);
+  renderDrawer(latest());
+</script>

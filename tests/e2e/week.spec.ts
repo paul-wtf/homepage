@@ -62,7 +62,10 @@ test.describe('music window', () => {
     await expect(cells.nth(0)).toHaveAttribute('data-level', '0');
     const track = w.locator('[data-week-tracks] a');
     await expect(track).toHaveText(/Songs für Liam.*Kraftklub/);
-    await expect(track).toHaveAttribute('href', 'https://linkhop.paul.wtf/?q=Kraftklub%20Songs%20f%C3%BCr%20Liam');
+    await expect(track).toHaveAttribute(
+      'href',
+      'https://linkhop.paul.wtf/match?type=track&artist=Kraftklub&title=Songs+f%C3%BCr+Liam'
+    );
     await expect(w.locator('a[data-week-link]')).toHaveAttribute('href', 'https://tidalwave.test/s/tok');
   });
 

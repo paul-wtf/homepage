@@ -50,16 +50,27 @@ const gpg = contacts.find((c) => c.kind === 'gpg')!;
 
     <Email user={emailParts.user} domain={emailParts.domain} label={email.label} placeholder={t.contact.showEmail} hint={t.contact.mailHint} />
 
-    <a class="window window--focusable tile gpg" href={gpg.href}>
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-        <path fill="currentColor" d={contactIcons.gpg}/>
-      </svg>
-      <div>
-        <span class="label">{gpg.label}</span>
-        <span class="value">{gpg.value}</span>
-        <span class="sr-only">{t.contact.keyHint}</span>
-      </div>
-    </a>
+    <div class="gpg-wrap">
+      <a class="window window--focusable tile gpg" href={gpg.href}>
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <path fill="currentColor" d={contactIcons.gpg}/>
+        </svg>
+        <div>
+          <span class="label">{gpg.label}</span>
+          <span class="value">{gpg.value}</span>
+          <span class="sr-only">{t.contact.keyHint}</span>
+        </div>
+      </a>
+      <button
+        type="button"
+        class="window window--focusable gpg-copy"
+        data-gpg-copy={gpg.value}
+        aria-label={t.contact.copyFingerprint}
+        title={t.contact.copyFingerprint}
+      >
+        <span role="status" data-gpg-copy-text>{t.contact.copy}</span>
+      </button>
+    </div>
 
   </div>
 </section>
@@ -95,14 +106,39 @@ const gpg = contacts.find((c) => c.kind === 'gpg')!;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .discord.copied .value { color: var(--green); }
-  .gpg { grid-column: 1 / -1; }
+  .gpg-wrap {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.75rem;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .gpg { flex: 1 1 auto; }
   .gpg .value {
     white-space: normal;
     font-variant-numeric: tabular-nums;
   }
+  .gpg-copy {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 1rem;
+    border: 0;
+    color: var(--subtext0);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .gpg-copy:hover { color: var(--text); }
+  .gpg-copy.copied { color: var(--green); }
 
   @media (max-width: 880px) { .grid { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) {
+    .grid { grid-template-columns: 1fr; }
+    .gpg-wrap { flex-direction: column; }
+    .gpg-copy { justify-content: center; padding: 0.65rem 1rem; }
+  }
 </style>
 
 <script>

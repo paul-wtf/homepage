@@ -42,6 +42,24 @@ test('the published key has the fingerprint the page shows', async ({ request })
   expect(primaryFingerprint(armored)).toBe(FINGERPRINT.replaceAll(' ', ''));
 });
 
+test('WKD serves the binary key and policy', async ({ request }) => {
+  const policy = await request.get('/.well-known/openpgpkey/policy');
+  expect(policy.status()).toBe(200);
+  const res = await request.get('/.well-known/openpgpkey/hu/shib46y9uc85eiunonzgzseeyai9bohc');
+  expect(res.status()).toBe(200);
+  const body = await res.body();
+  expect(body.length).toBeGreaterThan(200);
+});
+
+test('clicking the GPG copy button copies the fingerprint', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const btn = page.locator('#contact [data-gpg-copy]');
+  await btn.click();
+  await expect(btn.locator('[data-gpg-copy-text]')).toHaveText('Kopiert!');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(FINGERPRINT);
+});
+
 test('contact section shows the fingerprint and links the key', async ({ page }) => {
   await page.goto('/');
   const tile = page.locator('#contact a.tile[href="/pubkey.asc"]');

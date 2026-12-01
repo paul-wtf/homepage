@@ -105,7 +105,10 @@ test.describe('live bar', () => {
     await page.goto('/');
     await widget(page, 'music').click();
     const link = popout(page).locator('a[href^="https://linkhop.paul.wtf/"]');
-    await expect(link).toHaveAttribute('href', 'https://linkhop.paul.wtf/?q=Kraftklub%20Songs%20f%C3%BCr%20Liam');
+    await expect(link).toHaveAttribute(
+      'href',
+      'https://linkhop.paul.wtf/match?type=track&artist=Kraftklub&title=Songs+f%C3%BCr+Liam&album=Album'
+    );
     await expect(link).toHaveText('in deinem Dienst öffnen ↗');
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', /noopener/);

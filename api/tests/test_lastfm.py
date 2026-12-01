@@ -142,3 +142,71 @@ async def test_lastfm_error_payload_raises(respx_mock, settings):
         assert "User not found" in str(exc)
         return
     raise AssertionError("expected RuntimeError")
+
+
+async def test_tidalwave_now_playing_takes_precedence(respx_mock):
+    s = Settings(
+        tidalwave_url="https://tidalwave.test",
+        tidalwave_share_token="tok123",
+        lastfm_api_key=None,
+    )
+    respx_mock.get("https://tidalwave.test/shared/tok123/now-playing").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "track": "Nightcall",
+                "artist": "Kavinsky",
+                "album": "OutRun",
+                "image_url": "https://img/cover.jpg",
+            },
+        )
+    )
+    music = await run(s)
+    assert music is not None
+    assert music.state == "playing"
+    assert music.track == "Nightcall"
+    assert music.artist == "Kavinsky"
+    assert music.url == "https://tidalwave.test/s/tok123"
+
+
+async def test_tidalwave_recent_used_when_not_playing_and_no_lastfm(respx_mock):
+    s = Settings(
+        tidalwave_url="https://tidalwave.test",
+        tidalwave_share_token="tok123",
+        lastfm_api_key=None,
+    )
+    played = (NOW - timedelta(hours=1)).isoformat()
+    respx_mock.get("https://tidalwave.test/shared/tok123/now-playing").mock(
+        return_value=httpx.Response(200, text="null")
+    )
+    respx_mock.get("https://tidalwave.test/shared/tok123/recent", params={"limit": 1}).mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                {
+                    "track": "Reckoner",
+                    "artist": "Radiohead",
+                    "album": "In Rainbows",
+                    "played_at": played,
+                    "image_url": None,
+                }
+            ],
+        )
+    )
+    music = await run(s)
+    assert music is not None
+    assert music.state == "recent"
+    assert music.track == "Reckoner"
+
+
+async def test_tidalwave_null_falls_back_to_lastfm(respx_mock, settings):
+    s = settings.model_copy(
+        update={"tidalwave_url": "https://tidalwave.test", "tidalwave_share_token": "tok123"}
+    )
+    respx_mock.get("https://tidalwave.test/shared/tok123/now-playing").mock(
+        return_value=httpx.Response(200, text="null")
+    )
+    mock(respx_mock, payload(track(now_playing=True)))
+    music = await run(s)
+    assert music is not None
+    assert music.track == "Some Track"

@@ -3,9 +3,24 @@
 // dotfiles/wallpapers/firewatchcatpuccinmochagreen.png — fast
 // tonwertgleiche Hügelketten über dem Crust, dazu ein blasser
 // Teal-Mond. Fixed, liegt hinter allem Inhalt im Viewport.
+const STARS: [number, number, number, number][] = [
+  [84, 72, 1.2, 0.35], [162, 148, 0.9, 0.22], [238, 64, 1.5, 0.42], [312, 198, 1.0, 0.25],
+  [394, 92, 1.1, 0.3], [468, 166, 0.9, 0.2], [534, 52, 1.4, 0.38], [612, 134, 1.0, 0.26],
+  [688, 86, 1.3, 0.36], [744, 224, 0.9, 0.2], [818, 62, 1.1, 0.28], [892, 152, 1.5, 0.44],
+  [964, 96, 1.0, 0.24], [1036, 188, 1.2, 0.32], [1096, 58, 0.9, 0.22], [1298, 88, 1.4, 0.4],
+  [1366, 164, 1.0, 0.26], [1428, 68, 1.2, 0.34], [1496, 142, 0.9, 0.2], [1548, 232, 1.1, 0.28],
+  [118, 268, 1.0, 0.24], [276, 312, 1.2, 0.3], [442, 276, 0.9, 0.2], [584, 304, 1.3, 0.34],
+  [736, 344, 1.0, 0.22], [874, 286, 1.1, 0.28], [1018, 326, 0.9, 0.2], [1342, 278, 1.2, 0.32],
+  [1464, 336, 1.0, 0.24], [198, 392, 0.9, 0.18], [516, 376, 1.1, 0.24], [932, 398, 0.9, 0.18],
+];
 ---
 <div class="wallpaper" data-wallpaper aria-hidden="true">
   <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+    <g class="stars" data-stars>
+      {STARS.map(([cx, cy, r, opacity]) => (
+        <circle cx={cx} cy={cy} r={r} opacity={opacity} />
+      ))}
+    </g>
     <g class="orb moon" data-moon>
       <circle cx="1190" cy="300" r="110" opacity="0.09" data-moon-halo />
       <circle cx="1190" cy="300" r="72" opacity="0.24" data-moon-disc />
@@ -30,6 +45,23 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    transition: background var(--dur) var(--ease);
+  }
+  .wallpaper[data-light='golden'] {
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--sun) 16%, transparent) 0%,
+      color-mix(in srgb, var(--red) 7%, transparent) 32%,
+      transparent 65%
+    );
+  }
+  .wallpaper[data-light='twilight'] {
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--red) 11%, color-mix(in srgb, var(--sky) 12%, transparent)) 0%,
+      color-mix(in srgb, var(--sky) 6%, transparent) 38%,
+      transparent 72%
+    );
   }
   svg,
   canvas {
@@ -42,7 +74,15 @@
   canvas { color: var(--text); }
   canvas[hidden] { display: none; }
 
-  .orb { transition: opacity var(--dur) var(--ease); }
+  .stars {
+    fill: var(--text);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .wallpaper[data-stars] .stars { opacity: 1; }
+  .wallpaper[data-stars][data-light='twilight'] .stars { opacity: 0.45; }
+
+  .orb { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
   .moon { fill: var(--teal); }
   .sun {
     display: none;
@@ -50,6 +90,10 @@
   }
   .wallpaper[data-sky='day'] .moon { display: none; }
   .wallpaper[data-sky='day'] .sun { display: inline; }
+  .wallpaper[data-light='golden'] .sun {
+    fill: color-mix(in srgb, var(--sun), var(--red) 28%);
+    transform: translateY(72px);
+  }
   .wallpaper[data-dim] .orb { opacity: 0.5; }
 
   [data-moon-lit] { display: none; }
@@ -65,34 +109,41 @@
   .hill-2 { fill: var(--hill-2); }
   .hill-3 { fill: var(--hill-3); }
   .hill-4 { fill: var(--hill-4); }
+  .wallpaper[data-light='golden'] .hill-1 { fill: color-mix(in srgb, var(--hill-1), var(--sun) 10%); }
+  .wallpaper[data-light='golden'] .hill-2 { fill: color-mix(in srgb, var(--hill-2), var(--sun) 7%); }
+  .wallpaper[data-light='golden'] .hill-3 { fill: color-mix(in srgb, var(--hill-3), var(--sun) 4%); }
+  .wallpaper[data-light='twilight'] .hill-1 { fill: color-mix(in srgb, var(--hill-1), var(--sky) 8%); }
+  .wallpaper[data-light='twilight'] .hill-2 { fill: color-mix(in srgb, var(--hill-2), var(--sky) 5%); }
   .wallpaper[data-weather='fog'] .hill-1 { fill: color-mix(in srgb, var(--hill-1), var(--overlay0) 26%); }
   .wallpaper[data-weather='fog'] .hill-2 { fill: color-mix(in srgb, var(--hill-2), var(--overlay0) 20%); }
   .wallpaper[data-weather='fog'] .hill-3 { fill: color-mix(in srgb, var(--hill-3), var(--overlay0) 14%); }
   .wallpaper[data-weather='fog'] .hill-4 { fill: color-mix(in srgb, var(--hill-4), var(--overlay0) 8%); }
 
   @media (prefers-reduced-motion: reduce) {
+    .wallpaper,
+    .stars,
     .orb,
     .hill { transition: none; }
   }
 </style>
 
 <script>
-  import { subscribe } from '../scripts/live/status';
+  import { latest, subscribe } from '../scripts/live/status';
   import { illumination, moonPath, moonPhase } from '../scripts/wallpaper/moon';
   import { createParticles } from '../scripts/wallpaper/particles';
-  import { sceneFor } from '../scripts/wallpaper/scene';
+  import { sceneFor, WALLPAPER_PREVIEW_EVENT, type Scene, type WallpaperPreview } from '../scripts/wallpaper/scene';
 
   const root = document.querySelector<HTMLElement>('[data-wallpaper]');
   const canvas = root?.querySelector<HTMLCanvasElement>('[data-particles]');
   const disc = root?.querySelector<SVGCircleElement>('[data-moon-disc]');
   const lit = root?.querySelector<SVGPathElement>('[data-moon-lit]');
 
-  function showPhase(el: HTMLElement, night: boolean): void {
+  function showPhase(el: HTMLElement, night: boolean, override?: number): void {
     if (!night || !disc || !lit) {
       el.removeAttribute('data-phase');
       return;
     }
-    const phase = moonPhase(new Date());
+    const phase = override ?? moonPhase(new Date());
     el.dataset.phase = phase.toFixed(3);
     el.style.setProperty('--moon-light', illumination(phase).toFixed(3));
     lit.setAttribute('d', moonPath(phase, disc.cx.baseVal.value, disc.cy.baseVal.value, disc.r.baseVal.value));
@@ -100,21 +151,40 @@
 
   if (root && canvas) {
     const particles = createParticles(canvas);
-    subscribe((status) => {
-      const scene = sceneFor(status?.weather ?? null);
+    let preview: WallpaperPreview | null = null;
+
+    const apply = (scene: Scene | null, moon?: number) => {
       if (!scene) {
         root.removeAttribute('data-sky');
         root.removeAttribute('data-weather');
         root.removeAttribute('data-dim');
+        root.removeAttribute('data-light');
+        root.removeAttribute('data-storm');
+        root.removeAttribute('data-stars');
         showPhase(root, false);
-        particles.set(null, 0);
+        particles.set(null, 0, false);
         return;
       }
-      showPhase(root, scene.sky === 'night');
+      showPhase(root, scene.sky === 'night', moon);
       root.dataset.sky = scene.sky;
       root.dataset.weather = scene.weather;
       root.toggleAttribute('data-dim', scene.dim);
-      particles.set(scene.weather === 'rain' || scene.weather === 'snow' ? scene.weather : null, scene.intensity);
+      root.toggleAttribute('data-storm', scene.storm);
+      root.toggleAttribute('data-stars', scene.stars);
+      if (scene.light) root.dataset.light = scene.light;
+      else root.removeAttribute('data-light');
+      particles.set(scene.weather === 'rain' || scene.weather === 'snow' ? scene.weather : null, scene.intensity, scene.storm);
+    };
+
+    subscribe((status) => {
+      if (preview) return;
+      apply(sceneFor(status?.weather ?? null, new Date()));
+    });
+
+    window.addEventListener(WALLPAPER_PREVIEW_EVENT, (e) => {
+      preview = (e as CustomEvent<WallpaperPreview | null>).detail ?? null;
+      if (preview) apply(preview.scene, preview.moon);
+      else apply(sceneFor(latest()?.weather ?? null, new Date()));
     });
   }
 </script>

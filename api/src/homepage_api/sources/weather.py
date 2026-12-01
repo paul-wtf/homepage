@@ -16,6 +16,8 @@ async def fetch_weather(client: httpx.AsyncClient, settings: Settings) -> Weathe
                 "latitude": settings.weather_lat,
                 "longitude": settings.weather_lon,
                 "current": "temperature_2m,weather_code,is_day,wind_speed_10m",
+                "daily": "sunrise,sunset",
+                "forecast_days": 1,
                 "timezone": "Europe/Berlin",
             },
         )
@@ -27,11 +29,26 @@ async def fetch_weather(client: httpx.AsyncClient, settings: Settings) -> Weathe
         raise RuntimeError(f"Open-Meteo request failed: {type(exc).__name__}") from None
     try:
         current = data["current"]
+        daily = data.get("daily") if isinstance(data.get("daily"), dict) else {}
+        sunrises = daily.get("sunrise")
+        sunsets = daily.get("sunset")
+        sunrise = (
+            sunrises[0]
+            if isinstance(sunrises, list) and sunrises and isinstance(sunrises[0], str)
+            else None
+        )
+        sunset = (
+            sunsets[0]
+            if isinstance(sunsets, list) and sunsets and isinstance(sunsets[0], str)
+            else None
+        )
         return Weather(
             temp_c=current["temperature_2m"],
             code=current["weather_code"],
             is_day=bool(current["is_day"]),
             wind_kmh=current["wind_speed_10m"],
+            sunrise=sunrise,
+            sunset=sunset,
         )
     except (KeyError, TypeError, ValueError):
         raise RuntimeError("Open-Meteo response had an unexpected shape") from None

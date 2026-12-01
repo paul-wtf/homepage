@@ -36,6 +36,22 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
       title={t.desktopTitle}
       hidden
     ><span aria-hidden="true">⊞</span> desktop</button>
+    <div class="desktop-actions">
+      <button
+        type="button"
+        id="desktop-reset"
+        class="desk-btn"
+        aria-label={t.resetDesktop}
+        title={t.resetDesktop}
+      >↺</button>
+      <button
+        type="button"
+        id="desktop-keybinds"
+        class="desk-btn"
+        aria-label={t.keybindsTitle}
+        title={t.keybindsTitle}
+      >?</button>
+    </div>
     <div class="theme-picker" data-theme-picker>
       <button
         type="button"
@@ -180,6 +196,39 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   .toggle[aria-pressed='true'] {
     color: var(--text);
     background: var(--surface0);
+  }
+  .desktop-actions {
+    display: none;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  :global(html.desktop-on) .desktop-actions {
+    display: inline-flex;
+  }
+  .desk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: transparent;
+    color: var(--subtext0);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+  .desk-btn:hover {
+    color: var(--text);
+    background: var(--surface0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .desk-btn { transition: none; }
   }
 
   .theme-picker {

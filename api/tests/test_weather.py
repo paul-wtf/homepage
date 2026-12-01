@@ -17,7 +17,16 @@ def payload(**overrides) -> dict:
         "is_day": 1,
         "wind_speed_10m": 11.2,
     }
-    return {"latitude": 48.13, "longitude": 12.38, "current": {**current, **overrides}}
+    daily = {
+        "sunrise": ["2026-10-27T06:51"],
+        "sunset": ["2026-10-27T16:59"],
+    }
+    return {
+        "latitude": 48.13,
+        "longitude": 12.38,
+        "current": {**current, **overrides},
+        "daily": daily,
+    }
 
 
 def mock(respx_mock: respx.MockRouter, body: dict, status: int = 200) -> respx.Route:
@@ -33,7 +42,14 @@ async def test_weather_current(respx_mock, settings):
     mock(respx_mock, payload())
     weather = await run(settings)
     assert weather is not None
-    assert weather.model_dump() == {"temp_c": 7.4, "code": 3, "is_day": True, "wind_kmh": 11.2}
+    assert weather.model_dump() == {
+        "temp_c": 7.4,
+        "code": 3,
+        "is_day": True,
+        "wind_kmh": 11.2,
+        "sunrise": "2026-10-27T06:51",
+        "sunset": "2026-10-27T16:59",
+    }
 
 
 async def test_weather_night(respx_mock, settings):
@@ -50,6 +66,8 @@ async def test_weather_request_params(respx_mock, settings):
     assert params["latitude"] == str(settings.weather_lat)
     assert params["longitude"] == str(settings.weather_lon)
     assert params["current"] == "temperature_2m,weather_code,is_day,wind_speed_10m"
+    assert params["daily"] == "sunrise,sunset"
+    assert params["forecast_days"] == "1"
     assert params["timezone"] == "Europe/Berlin"
 
 
@@ -87,7 +105,14 @@ async def test_status_returns_weather(client, respx_mock, sources_down):
     sources_down("music", "server")
     mock(respx_mock, payload())
     body = (await client.get("/api/status")).json()
-    assert body["weather"] == {"temp_c": 7.4, "code": 3, "is_day": True, "wind_kmh": 11.2}
+    assert body["weather"] == {
+        "temp_c": 7.4,
+        "code": 3,
+        "is_day": True,
+        "wind_kmh": 11.2,
+        "sunrise": "2026-10-27T06:51",
+        "sunset": "2026-10-27T16:59",
+    }
 
 
 async def test_status_weather_null_on_error(client, respx_mock, sources_down):

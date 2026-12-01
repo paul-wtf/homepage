@@ -45,6 +45,7 @@ def test_projects_default_urls_are_the_public_sites():
     assert Settings().project_urls == {
         "linkhop": "https://linkhop.paul.wtf",
         "tidalwave": "https://tidalwave.paul.wtf",
+        "studyrun": "https://studyrun.paul.wtf",
     }
 
 

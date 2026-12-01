@@ -8,9 +8,10 @@ import httpx
 from fastapi import FastAPI, Request, Response
 
 from homepage_api.cache import CachedSource
-from homepage_api.models import Status
+from homepage_api.models import GitHubData, Status
 from homepage_api.settings import Settings
 from homepage_api.sources.cluster import fetch_cluster
+from homepage_api.sources.github import fetch_changelog, fetch_repos
 from homepage_api.sources.lastfm import fetch_music
 from homepage_api.sources.projects import fetch_projects
 from homepage_api.sources.prometheus import fetch_server
@@ -57,6 +58,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     name="cluster",
                 ),
             }
+            app.state.github_sources = {
+                "repos": CachedSource(
+                    lambda: fetch_repos(client, settings),
+                    ttl=7200,
+                    name="github_repos",
+                ),
+                "changelog": CachedSource(
+                    lambda: fetch_changelog(client, settings),
+                    ttl=7200,
+                    name="github_changelog",
+                ),
+            }
             yield
 
     app = FastAPI(title="homepage-api", lifespan=lifespan)
@@ -68,6 +81,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         results = await asyncio.gather(*(source.get() for source in sources.values()))
         values = dict(zip(sources, results, strict=True))
         return Status(**values, generated_at=datetime.now(UTC))
+
+    @app.get("/api/github", response_model=GitHubData)
+    async def github(request: Request, response: Response) -> GitHubData:
+        response.headers["Cache-Control"] = "public, max-age=3600"
+        sources = request.app.state.github_sources
+        results = await asyncio.gather(*(source.get() for source in sources.values()))
+        values = dict(zip(sources, results, strict=True))
+        return GitHubData(**values, generated_at=datetime.now(UTC))
 
     @app.get("/api/healthz")
     async def healthz() -> dict[str, bool]:

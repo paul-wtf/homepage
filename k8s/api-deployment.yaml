@@ -33,6 +33,12 @@ spec:
                   name: homepage-api-credentials
                   key: TIDALWAVE_SHARE_TOKEN
                   optional: true
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-api-credentials
+                  key: GITHUB_TOKEN
+                  optional: true
           resources:
             requests:
               cpu: 20m

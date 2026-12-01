@@ -120,13 +120,27 @@ async def test_server_empty_vector_fails_whole_server(respx_mock, settings, brok
         await run(settings)
 
 
-async def test_server_empty_history_fails_whole_server(respx_mock, settings):
+async def test_server_empty_history_returns_empty_list(respx_mock, settings):
     wire(
         respx_mock,
         history={"status": "success", "data": {"resultType": "matrix", "result": []}},
     )
-    with pytest.raises(RuntimeError, match="no data"):
-        await run(settings)
+    server = await run(settings)
+    assert server.cpu_pct == 12.3
+    assert server.load1 == 0.46
+    assert server.mem_pct == 45.7
+    assert server.uptime_s == 86400
+    assert server.cpu_history == []
+
+
+async def test_server_history_error_degrades_gracefully(respx_mock, settings, caplog):
+    wire(respx_mock)
+    respx_mock.get(f"{BASE}/api/v1/query_range").mock(return_value=httpx.Response(503))
+    with caplog.at_level(logging.WARNING):
+        server = await run(settings)
+    assert server.cpu_pct == 12.3
+    assert server.cpu_history == []
+    assert any("server history query failed" in r.getMessage() for r in caplog.records)
 
 
 async def test_server_http_error_raises_without_url(respx_mock, settings):

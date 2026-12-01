@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import math
 from datetime import datetime
 
@@ -6,6 +7,8 @@ import httpx
 
 from homepage_api.models import Server
 from homepage_api.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 JOB = 'job="host-monitoring"'
 LOAD_QUERY = f"node_load1{{{JOB}}}"
@@ -20,7 +23,7 @@ HISTORY_POINTS = 30
 async def fetch_server(client: httpx.AsyncClient, settings: Settings, now: datetime) -> Server:
     base = settings.prometheus_url.rstrip("/")
     end = now.timestamp()
-    results = await asyncio.gather(
+    load_r, cpu_r, mem_r, uptime_r, history_r = await asyncio.gather(
         _instant(client, base, LOAD_QUERY),
         _instant(client, base, CPU_QUERY),
         _instant(client, base, MEM_QUERY),
@@ -28,15 +31,21 @@ async def fetch_server(client: httpx.AsyncClient, settings: Settings, now: datet
         _range(client, base, CPU_QUERY, end - HISTORY_WINDOW_S, end),
         return_exceptions=True,
     )
-    for result in results:
+    for result in (load_r, cpu_r, mem_r, uptime_r):
         if isinstance(result, BaseException):
             raise result
-    load1, cpu, mem, uptime, history = results
+    if isinstance(history_r, Exception):
+        logger.warning("server history query failed: %s", history_r)
+        history: list[float] = []
+    elif isinstance(history_r, BaseException):
+        raise history_r
+    else:
+        history = history_r
     return Server(
-        load1=round(load1, 2),
-        cpu_pct=round(cpu * 100, 1),
-        mem_pct=round(mem * 100, 1),
-        uptime_s=int(uptime),
+        load1=round(load_r, 2),
+        cpu_pct=round(cpu_r * 100, 1),
+        mem_pct=round(mem_r * 100, 1),
+        uptime_s=int(uptime_r),
         cpu_history=[round(v * 100, 1) for v in history if math.isfinite(v)][-HISTORY_POINTS:],
     )
 

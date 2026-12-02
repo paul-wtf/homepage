@@ -172,6 +172,42 @@ test.describe('desktop mode', () => {
       await page.keyboard.press('ArrowRight');
       await expect(focused).toHaveAttribute('aria-label', /^(Laptop|Server)$/);
     });
+
+    test('Shift+hjkl swaps windows and Shift+1..6 moves windows across workspaces', async ({ page }) => {
+      await page.goto('/');
+      await enter(page);
+      await page.keyboard.press('4');
+      const ws4 = page.locator('.wm-layer[data-ws="4"] .wm-window');
+      await expect(ws4.first()).toHaveAttribute('aria-label', 'Workstation');
+      const before = await focusedBox(page);
+      await page.keyboard.press('Shift+l');
+      const after = await focusedBox(page);
+      expect(after.x).toBeGreaterThan(before.x + 100);
+      await expect(page.locator('.wm-layer[data-ws="4"] .wm-window.is-focus')).toHaveAttribute('aria-label', 'Workstation');
+
+      const ws3Count = await page.locator('.wm-layer[data-ws="3"] .wm-window').count();
+      await page.keyboard.press('Shift+Digit3');
+      await expect(page.locator('.wm-layer[data-ws="3"]')).toBeVisible();
+      await expect(page.locator('.wm-layer[data-ws="3"] .wm-window')).toHaveCount(ws3Count + 1);
+      await expect(page.locator('.wm-layer[data-ws="3"] .wm-window.is-focus')).toHaveAttribute('aria-label', 'Workstation');
+    });
+
+    test('active workspace persists across language switch and mouse buttons restore/open keybinds', async ({ page }) => {
+      await page.goto('/');
+      await enter(page);
+      await page.keyboard.press('4');
+      await expect(page.locator('.wm-layer[data-ws="4"]')).toBeVisible();
+      await page.locator('#top-nav .langs a[data-lang="en"]').click();
+      await expect(page.locator('html')).toHaveClass(/desktop-on/);
+      await expect(page.locator('.wm-layer[data-ws="4"]')).toBeVisible();
+
+      await page.keyboard.press('q');
+      await expect(page.locator('.wm-layer[data-ws="4"] .wm-window')).toHaveCount(2);
+      await page.locator('#desktop-reset').click();
+      await expect(page.locator('.wm-layer[data-ws="4"] .wm-window')).toHaveCount(3);
+      await page.locator('#desktop-keybinds').click();
+      await expect(page.locator('.wm-layer[data-ws="4"] .wm-window[aria-label="Keybinds"]')).toHaveCount(1);
+    });
   });
 
   test('keys ignored with Ctrl and on the scroll page', async ({ page }) => {

@@ -26,12 +26,15 @@ export function createParticles(canvas: HTMLCanvasElement) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let kind: ParticleKind | null = null;
   let intensity = 0;
+  let storm = false;
   let items: Particle[] = [];
   let color = '';
   let width = 0;
   let height = 0;
   let raf = 0;
   let last = 0;
+  let flash = 0;
+  let nextFlash = 0;
 
   function make(): Particle {
     const rain = kind === 'rain';
@@ -77,6 +80,11 @@ export function createParticles(canvas: HTMLCanvasElement) {
         ctx.fill();
       }
     }
+    if (flash > 0.005) {
+      ctx.globalAlpha = flash;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, height);
+    }
   }
 
   function step(now: number): void {
@@ -88,6 +96,16 @@ export function createParticles(canvas: HTMLCanvasElement) {
       if (p.y > height + p.size) p.y = -p.size;
       if (p.x < -p.size) p.x = width + p.size;
       else if (p.x > width + p.size) p.x = -p.size;
+    }
+    if (storm) {
+      if (now >= nextFlash) {
+        flash = between(0.1, 0.16);
+        nextFlash = now + between(4500, 11000);
+      } else if (flash > 0) {
+        flash = Math.max(0, flash - dt * 0.7);
+      }
+    } else {
+      flash = 0;
     }
     draw();
     raf = requestAnimationFrame(step);
@@ -101,11 +119,13 @@ export function createParticles(canvas: HTMLCanvasElement) {
   function start(): void {
     if (raf || !kind || reduced.matches || document.visibilityState !== 'visible') return;
     last = performance.now();
+    if (storm) nextFlash = last + between(2500, 7000);
     raf = requestAnimationFrame(step);
   }
 
   function refresh(): void {
     stop();
+    flash = 0;
     canvas.hidden = !kind;
     if (!kind) {
       items = [];
@@ -133,10 +153,11 @@ export function createParticles(canvas: HTMLCanvasElement) {
   });
 
   return {
-    set(next: ParticleKind | null, level: number): void {
-      if (next === kind && level === intensity) return;
+    set(next: ParticleKind | null, level: number, hasStorm = false): void {
+      if (next === kind && level === intensity && hasStorm === storm) return;
       kind = next;
       intensity = level;
+      storm = hasStorm;
       refresh();
     },
   };

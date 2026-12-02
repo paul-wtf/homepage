@@ -1,5 +1,6 @@
 import { about } from '../../data/about';
 import { contacts, emailParts } from '../../data/contact';
+import { laptop, server as hardwareServer, workstation } from '../../data/hardware';
 import { projects } from '../../data/projects';
 import { cats, pax, paxAge } from '../../data/sidefacts';
 import { nixLogo, tools } from '../../data/tools';
@@ -8,6 +9,7 @@ import { lang } from '../lang';
 import type { Status } from '../live/status';
 import { bytes, share, stats, storage, temps, uptime } from '../live/cluster';
 import { FLAVORS, currentFlavor, isFlavor, setFlavor } from '../theme';
+import { parseMoonPhase, PREVIEW_PRESETS, PREVIEW_SCENES, setWallpaperPreview } from '../wallpaper/scene';
 
 export type TermOutput = { text: string; tone?: 'err' | 'ok' }[];
 
@@ -18,6 +20,9 @@ export interface TerminalContext {
   live(): Status | null;
   open(url: string): void;
   photo(cat: string): void;
+  lock(): void;
+  overview(): void;
+  reset(): void;
 }
 
 const t = ui[lang].terminal;
@@ -28,12 +33,16 @@ const fox = pax[lang];
 const HOST = 'paul@paul.wtf';
 const PROMPT = `${HOST} ~>`;
 const WORKSPACES = 6;
-const FILES = [paths.about, paths.contact, paths.projects, 'pax', 'pubkey'];
+const FILES = [paths.about, paths.contact, paths.projects, 'hardware', 'tools', 'pax', 'pubkey'];
 const SITE = 'https://paul.wtf';
 const CAT_DIR = paths.cats;
 const CAT_NAMES = cats.map((c) => c.name.toLowerCase());
 const LINKHOP = 'https://linkhop.paul.wtf/api/v1/convert';
+const LINKHOP_SEARCH = 'https://linkhop.paul.wtf/api/v1/search';
+const LINKHOP_WEB = 'https://linkhop.paul.wtf/';
 const LINKHOP_TIMEOUT = 10_000;
+const URL_PATTERN = /https?:\/\/[^\s<>]+/g;
+const TRAILING_PUNCT = /[.,;:!?)}\]]+$/;
 const SERVICES: Record<string, string> = {
   spotify: 'Spotify',
   deezer: 'Deezer',
@@ -57,6 +66,7 @@ const COMMANDS: [string, string][] = [
   ['man paul', t.commands.man],
   ['ws <1-6>', t.commands.ws],
   ['nowplaying', t.commands.nowplaying],
+  ['week', t.commands.week],
   ['uptime', t.commands.uptime],
   ['htop', t.commands.htop],
   ['homelab', t.commands.homelab],
@@ -65,11 +75,14 @@ const COMMANDS: [string, string][] = [
   ['weather', t.commands.weather],
   ['linkhop <url>', t.commands.linkhop],
   ['theme <flavor>', t.commands.theme],
+  ['lock', t.commands.lock],
+  ['overview', t.commands.overview],
+  ['reset', t.commands.reset],
   ['clear', t.commands.clear],
   ['exit', t.commands.exit]
 ];
 
-const COMMAND_NAMES = [...COMMANDS.map(([c]) => c.split(' ')[0]), 'neofetch'];
+const COMMAND_NAMES = [...COMMANDS.map(([c]) => c.split(' ')[0]), 'neofetch', 'music'];
 const SESSION_ONLY = ['clear', 'exit'];
 
 export interface Launchable {
@@ -94,6 +107,7 @@ const ARGUMENTS: Record<string, () => string[]> = {
   open: () => projects.map((p) => p.name),
   man: () => ['paul'],
   theme: () => [...FLAVORS],
+  weather: () => ['--preview'],
 };
 
 function email(): string {
@@ -141,6 +155,23 @@ function cat(file: string | undefined, ctx: TerminalContext): TermOutput {
         ...(p.liveUrl ? [p.liveUrl] : [])
       )
     ]);
+  }
+  if (name === 'hardware') {
+    const srv = hardwareServer[lang];
+    return lines(
+      'Workstation',
+      ...workstation.flatMap((c) => [`  ${c.label}:`, ...c.items.map((item) => `    ${item}`)]),
+      '',
+      'Laptop',
+      `  ${laptop}`,
+      '',
+      `Server (${srv.hostingNote})`,
+      ...srv.lines.map((line) => `  ${line}`)
+    );
+  }
+  if (name === 'tools') {
+    const width = Math.max(...tools.map((item) => item.label.length));
+    return lines(...tools.map((item) => `${item.label.padEnd(width)}  ${item.value}`));
   }
   if (name === 'pax') {
     return lines(
@@ -329,14 +360,84 @@ function til(): TermOutput {
   );
 }
 
+function weekOutput(status: Status | null): TermOutput {
+  const w = status?.week;
+  if (!w) return lines(`week: ${t.unavailable}`);
+  const wt = ui[lang].week;
+  const out: string[] = [`${wt.title}  ${wt.total(w.listens, Math.round(w.seconds / 3600))}`];
+  if (w.artists.length) {
+    out.push('', wt.artists);
+    const width = Math.max(...w.artists.map((a) => a.name.length));
+    for (const a of w.artists) out.push(`  ${a.name.padEnd(width)}  ${a.count}`);
+  }
+  if (w.tracks.length) {
+    out.push('', wt.tracks);
+    for (const tr of w.tracks) out.push(`  ${tr.artist} – ${tr.track} (${tr.count})`);
+  }
+  out.push('', w.url);
+  return lines(...out);
+}
+
+function weatherCmd(args: string[], status: Status | null): TermOutput {
+  if (args[0] !== '--preview') return live('weather', status);
+  const sceneArg = args[1]?.toLowerCase();
+  if (!sceneArg || sceneArg === 'off' || sceneArg === 'live' || sceneArg === 'reset') {
+    setWallpaperPreview(null);
+    return [{ text: t.previewCleared, tone: 'ok' }];
+  }
+  const preset = PREVIEW_PRESETS[sceneArg];
+  if (!preset) return err(t.previewUnknown(args[1], PREVIEW_SCENES.join(', ')));
+  let moon: number | undefined;
+  const moonIdx = args.indexOf('--moon');
+  if (moonIdx >= 0) {
+    const raw = args[moonIdx + 1];
+    const parsed = raw ? parseMoonPhase(raw) : null;
+    if (parsed === null) return err(t.moonInvalid(raw ?? ''));
+    moon = parsed;
+  }
+  setWallpaperPreview({ scene: preset, moon });
+  const label = moon !== undefined ? `${sceneArg} (moon ${moon.toFixed(2)})` : sceneArg;
+  return [{ text: t.previewSet(label), tone: 'ok' }];
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const https = (v: unknown): string | null => (typeof v === 'string' && v.startsWith('https://') ? v : null);
 
-async function linkhop(url: string | undefined): Promise<TermOutput> {
-  if (!url) return err(t.linkhop.missing);
+async function resolveNowPlayingUrl(artist: string, track: string, existingUrl: string | null): Promise<string | null> {
+  if (existingUrl && !existingUrl.includes('last.fm')) return existingUrl;
+  try {
+    const res = await fetch(`${LINKHOP_SEARCH}?q=${encodeURIComponent(`${artist} ${track}`)}`, {
+      signal: AbortSignal.timeout(LINKHOP_TIMEOUT),
+    });
+    if (!res.ok) return null;
+    const data: unknown = await res.json();
+    if (!isObj(data) || !Array.isArray(data.results)) return null;
+    for (const item of data.results) {
+      if (isObj(item)) {
+        const hit = https(item.url);
+        if (hit) return hit;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function linkhop(url: string | undefined, status: Status | null): Promise<TermOutput> {
+  let targetUrl = url;
+  if (!targetUrl) {
+    const m = status?.music;
+    if (!m) return err(t.linkhop.missing);
+    const resolved = await resolveNowPlayingUrl(m.artist, m.track, m.url);
+    if (!resolved) {
+      return lines(`${m.track} · ${m.artist}`, `${LINKHOP_WEB}?q=${encodeURIComponent(`${m.artist} ${m.track}`)}`);
+    }
+    targetUrl = resolved;
+  }
   let res: Response;
   try {
-    res = await fetch(`${LINKHOP}?url=${encodeURIComponent(url)}`, {
+    res = await fetch(`${LINKHOP}?url=${encodeURIComponent(targetUrl)}`, {
       signal: AbortSignal.timeout(LINKHOP_TIMEOUT),
     });
   } catch {
@@ -373,7 +474,14 @@ async function linkhop(url: string | undefined): Promise<TermOutput> {
 export function complete(line: string): { line: string; options: string[] } {
   const words = line.replace(/^\s+/, '').split(/\s+/);
   const last = words[words.length - 1].toLowerCase();
-  const pool = words.length === 1 ? COMMAND_NAMES : words.length === 2 ? (ARGUMENTS[words[0]]?.() ?? []) : [];
+  const pool =
+    words.length === 1
+      ? COMMAND_NAMES
+      : words.length === 2
+        ? (ARGUMENTS[words[0]]?.() ?? [])
+        : words.length === 3 && words[0] === 'weather' && words[1] === '--preview'
+          ? [...PREVIEW_SCENES]
+          : [];
   const hits = pool.filter((c) => c.toLowerCase().startsWith(last)).sort((a, b) => a.localeCompare(b, lang));
   if (hits.length === 0) return { line, options: [] };
   const head = words.slice(0, -1);
@@ -420,8 +528,12 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
       return man(args[0]);
     case 'nowplaying':
     case 'uptime':
-    case 'weather':
       return live(cmd, ctx.live());
+    case 'weather':
+      return weatherCmd(args, ctx.live());
+    case 'week':
+    case 'music':
+      return weekOutput(ctx.live());
     case 'htop':
       return htop(ctx.live());
     case 'homelab':
@@ -431,9 +543,18 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
     case 'til':
       return til();
     case 'linkhop':
-      return linkhop(args[0]);
+      return linkhop(args[0], ctx.live());
     case 'theme':
       return theme(args[0]);
+    case 'lock':
+      ctx.lock();
+      return [];
+    case 'overview':
+      ctx.overview();
+      return [];
+    case 'reset':
+      ctx.reset();
+      return [{ text: t.resetDone, tone: 'ok' }];
     case 'clear':
       ctx.clear();
       return [];
@@ -480,10 +601,33 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
   const history: string[] = [];
   let cursor = 0;
 
+  const appendLinkedText = (el: HTMLElement, text: string) => {
+    let last = 0;
+    for (const m of text.matchAll(URL_PATTERN)) {
+      const start = m.index ?? 0;
+      const raw = m[0];
+      const href = raw.replace(TRAILING_PUNCT, '');
+      if (!href) continue;
+      if (start > last) el.append(text.slice(last, start));
+      const a = document.createElement('a');
+      a.className = 'term-link';
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = href;
+      el.append(a);
+      const trail = raw.slice(href.length);
+      if (trail) el.append(trail);
+      last = start + raw.length;
+    }
+    if (last === 0) el.textContent = text;
+    else if (last < text.length) el.append(text.slice(last));
+  };
+
   const print = (text: string, tone?: string) => {
     const el = document.createElement('div');
     el.className = tone ? `term-row is-${tone}` : 'term-row';
-    el.textContent = text;
+    appendLinkedText(el, text);
     out.append(el);
     return el;
   };
@@ -528,7 +672,10 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
   };
 
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      full.clear();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       input.blur();
@@ -554,7 +701,8 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
     }
   });
 
-  root.addEventListener('click', () => {
+  root.addEventListener('click', (e) => {
+    if ((e.target as Element | null)?.closest('a')) return;
     if (!getSelection()?.toString()) input.focus();
   });
 

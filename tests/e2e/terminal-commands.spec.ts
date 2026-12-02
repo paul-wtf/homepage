@@ -253,5 +253,68 @@ test.describe('terminal commands', () => {
       await expect(term(page).locator('.term-row.is-err').last()).toHaveText('linkhop: URL fehlt');
       expect(hits).toBe(0);
     });
+
+    test('resolves currently playing track when called without arguments', async ({ page }) => {
+      await mockStatus(page);
+      await page.route('https://linkhop.paul.wtf/api/v1/search**', (route) =>
+        route.fulfill({ json: { results: [{ url: SONG }] }, headers: cors })
+      );
+      await page.route(CONVERT, (route) => route.fulfill({ json: converted, headers: cors }));
+      await page.goto('/');
+      await expect(page.locator('[data-live="music"]')).toBeVisible();
+      await page.keyboard.press('d');
+      await page.keyboard.press('Enter');
+      await expect(input(page)).toBeFocused();
+      await run(page, 'linkhop');
+      await expect(term(page)).toContainText('Never Gonna Give You Up · Rick Astley');
+      await expect(term(page).locator('a.term-link[href="https://www.deezer.com/track/15646529"]')).toHaveCount(1);
+    });
+  });
+
+  test('renders clickable links, cat hardware/tools, week, Ctrl+L and weather --preview', async ({ page }) => {
+    await mockStatus(
+      page,
+      status({
+        week: {
+          listens: 120,
+          seconds: 21600,
+          artists: [{ name: 'Radiohead', count: 40, image: null }],
+          tracks: [{ track: 'Reckoner', artist: 'Radiohead', count: 12 }],
+          grid: Array.from({ length: 7 }, () => Array(24).fill(0)),
+          url: 'https://tidalwave.paul.wtf/s/demo',
+        },
+      })
+    );
+    await page.goto('/');
+    await expect(page.locator('[data-live="server"]')).toBeVisible();
+    await page.keyboard.press('d');
+    await page.keyboard.press('Enter');
+    await expect(input(page)).toBeFocused();
+
+    await run(page, 'cat kontakt');
+    await expect(term(page).locator('a.term-link[href^="https://github.com/"]')).toHaveCount(1);
+
+    await run(page, 'cat hardware');
+    await expect(term(page)).toContainText('Ryzen 9 9950X3D');
+    await expect(term(page)).toContainText('MacBook Pro');
+
+    await run(page, 'cat tools');
+    await expect(term(page)).toContainText('Neovim');
+
+    await run(page, 'week');
+    await expect(term(page)).toContainText('Meine Woche');
+
+    await run(page, 'weather --preview storm');
+    await expect(page.locator('[data-wallpaper]')).toHaveAttribute('data-storm', '');
+    await run(page, 'weather --preview golden');
+    await expect(page.locator('[data-wallpaper]')).toHaveAttribute('data-light', 'golden');
+    await run(page, 'weather --preview night --moon full');
+    await expect(page.locator('[data-wallpaper]')).toHaveAttribute('data-stars', '');
+    await expect(page.locator('[data-wallpaper]')).toHaveAttribute('data-phase', '0.500');
+    await run(page, 'weather --preview off');
+    await expect(page.locator('[data-wallpaper]')).not.toHaveAttribute('data-storm');
+
+    await page.keyboard.press('Control+l');
+    await expect(term(page).locator('.term-row')).toHaveCount(0);
   });
 });

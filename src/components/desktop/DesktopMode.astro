@@ -6,8 +6,10 @@ const lang = toLang(Astro.currentLocale);
 const t = ui[lang];
 const keys = [
   { keys: ['1', '–', '6'], action: t.desktop.keys.workspace },
+  { keys: ['Shift', '1', '–', '6'], action: t.desktop.keys.moveWs },
   { keys: ['Tab'], action: t.desktop.keys.overview },
   { keys: ['h', 'j', 'k', 'l'], action: t.desktop.keys.focus },
+  { keys: ['Shift', 'h', 'j', 'k', 'l'], action: t.desktop.keys.swap },
   { keys: ['Enter'], action: t.desktop.keys.terminal },
   { keys: ['Shift', 'Enter'], action: t.desktop.keys.launcher },
   { keys: ['S'], action: t.desktop.keys.scratchpad },
@@ -754,6 +756,12 @@ const keys = [
   }
   .wm-window .term-row.is-err { color: var(--red); }
   .wm-window .term-row.is-ok { color: var(--green); }
+  .wm-window .term-link {
+    color: var(--teal);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .wm-window .term-link:hover { color: var(--sky); }
   .wm-window .term-prompt { color: var(--subtext0); }
   .wm-window .term-line {
     display: flex;

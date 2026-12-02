@@ -27,6 +27,8 @@ class Weather(BaseModel):
     code: int
     is_day: bool
     wind_kmh: float
+    sunrise: str | None = None
+    sunset: str | None = None
 
 
 class WeekArtist(BaseModel):

@@ -11,6 +11,7 @@ import { fillCluster } from '../live/cluster';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
 import { FLAVORS, setFlavor } from '../theme';
+import { setWallpaperPreview } from '../wallpaper/scene';
 
 export interface DesktopApi {
   enter(ws?: number): void;
@@ -44,6 +45,7 @@ const OVERVIEW_LABEL = 34;
 const SCRATCH_SCALE = 0.8;
 const MODE_KEY = 'paulwtf:mode';
 const SEEN_KEY = 'paulwtf:keybinds-seen';
+const WS_KEY = 'paulwtf:ws';
 const INTERACTIVE = 'button, a, input, textarea, select, [contenteditable]';
 const QUALIFIES = '(min-width: 900px) and (pointer: fine)';
 
@@ -66,6 +68,26 @@ function writeStore(key: string, value: string): void {
   } catch {}
 }
 
+function readSession(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {}
+}
+
+function removeSession(key: string): void {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {}
+}
+
 function isTyping(el: Element | null): boolean {
   return (
     el instanceof HTMLInputElement ||
@@ -84,6 +106,8 @@ export function initDesktop(): DesktopApi {
   const wm = document.querySelector<HTMLElement>('[data-wm]')!;
   const main = document.querySelector<HTMLElement>('main');
   const toggle = document.querySelector<HTMLButtonElement>('#desktop-toggle');
+  const resetBtn = document.querySelector<HTMLButtonElement>('#desktop-reset');
+  const keybindsBtn = document.querySelector<HTMLButtonElement>('#desktop-keybinds');
   const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('#top-nav a[data-section]'));
   const strings = ui[lang];
   const media = matchMedia(QUALIFIES);
@@ -289,6 +313,7 @@ export function initDesktop(): DesktopApi {
     if (!overview || !ws(n)) return;
     overview = false;
     cur = n;
+    writeSession(WS_KEY, String(cur));
     wm.classList.remove('is-overview');
     overviewEl.hidden = true;
     for (const space of spaces) space.layer.inert = false;
@@ -438,7 +463,14 @@ export function initDesktop(): DesktopApi {
       return;
     }
     clearTimeout(clearTimer);
-    cur = n && n >= 1 && n <= WORKSPACES ? n : scrollSection();
+    const saved = Number(readSession(WS_KEY));
+    cur =
+      n && n >= 1 && n <= WORKSPACES
+        ? n
+        : Number.isInteger(saved) && saved >= 1 && saved <= WORKSPACES
+          ? saved
+          : scrollSection();
+    writeSession(WS_KEY, String(cur));
     build();
     for (const space of spaces) {
       if (space !== ws(cur)) for (const el of space.wins) el.classList.remove('is-pre');
@@ -489,7 +521,10 @@ export function initDesktop(): DesktopApi {
     overviewEl.hidden = true;
     launcher.close();
     lock.disarm();
-    if (remember) writeStore(MODE_KEY, 'scroll');
+    if (remember) {
+      writeStore(MODE_KEY, 'scroll');
+      removeSession(WS_KEY);
+    }
     for (const el of ws(cur)?.wins ?? []) el.classList.add('is-pre');
     wm.classList.add('is-leaving');
     html.classList.remove('desktop-on');
@@ -520,6 +555,7 @@ export function initDesktop(): DesktopApi {
     const dir = n > cur ? 1 : -1;
     const prev = cur;
     cur = n;
+    writeSession(WS_KEY, String(cur));
 
     layout(to);
     to.layer.style.transition = 'none';
@@ -601,6 +637,23 @@ export function initDesktop(): DesktopApi {
     if (on) add(makeWindow(content, content.dataset.label ?? ''));
   }
 
+  function resetDesktop(): void {
+    if (!on) return;
+    hideScratch();
+    if (overview) closeOverview();
+    setWallpaperPreview(null);
+    build();
+    for (const space of spaces) {
+      if (space !== ws(cur)) for (const el of space.wins) el.classList.remove('is-pre');
+    }
+    const space = ws(cur)!;
+    space.layer.classList.remove('is-parked');
+    layout(space);
+    popIn(space.wins, 20);
+    setFocus(space.focus ?? space.wins[0]);
+    refreshBar();
+  }
+
   function openTerminal(): Terminal | null {
     let win: HTMLElement | null = null;
     const term = createTerminal({
@@ -609,6 +662,9 @@ export function initDesktop(): DesktopApi {
       live: latest,
       open: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
       photo: openPhoto,
+      lock: () => lock.now(),
+      overview: openOverview,
+      reset: resetDesktop,
     });
     openWindow(term.el);
     win = term.el.closest<HTMLElement>('.wm-window');
@@ -684,6 +740,7 @@ export function initDesktop(): DesktopApi {
       });
     }
     entries.push(
+      { label: kind.reset, kind: kind.action, run: resetDesktop },
       { label: kind.leave, kind: kind.action, run: () => leave() },
       { label: kind.lock, kind: kind.action, run: () => lock.now() }
     );
@@ -742,13 +799,8 @@ export function initDesktop(): DesktopApi {
     return { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 };
   }
 
-  function moveFocus(dx: number, dy: number): void {
-    const space = active();
-    if (!space) return;
-    if (!space.focus) {
-      setFocus(space.wins[0]);
-      return;
-    }
+  function findNeighbor(space: Workspace, dx: number, dy: number): HTMLElement | null {
+    if (!space.focus) return null;
     const c = center(space.focus);
     let best: HTMLElement | null = null;
     let bestScore = Infinity;
@@ -765,7 +817,42 @@ export function initDesktop(): DesktopApi {
         best = w;
       }
     }
+    return best;
+  }
+
+  function moveFocus(dx: number, dy: number): void {
+    const space = active();
+    if (!space) return;
+    if (!space.focus) {
+      setFocus(space.wins[0]);
+      return;
+    }
+    const best = findNeighbor(space, dx, dy);
     if (best) setFocus(best);
+  }
+
+  function swapWindow(dx: number, dy: number): void {
+    const space = active();
+    if (!space?.focus) return;
+    const neighbor = findNeighbor(space, dx, dy);
+    if (!neighbor) return;
+    const i = space.wins.indexOf(space.focus);
+    const j = space.wins.indexOf(neighbor);
+    if (i < 0 || j < 0) return;
+    [space.wins[i], space.wins[j]] = [space.wins[j], space.wins[i]];
+    space.layer.replaceChildren(...space.wins);
+    layout(space);
+    setFocus(space.focus);
+  }
+
+  function moveFocusedTo(n: number): void {
+    const from = active();
+    const to = ws(n);
+    const win = from?.focus;
+    if (!on || !from || !to || !win || from === to) return;
+    moveWindow(win, from, to);
+    if (scratchOn) hideScratch();
+    go(n);
   }
 
   const directions: Record<string, [number, number]> = {
@@ -779,14 +866,17 @@ export function initDesktop(): DesktopApi {
     if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
     if (isTyping(document.activeElement) || !media.matches) return;
     const k = e.key.toLowerCase();
+    const digitMatch = /^Digit([1-6])$/.exec(e.code);
+    const wsKey = digitMatch ? Number(digitMatch[1]) : /^[1-6]$/.test(k) ? Number(k) : 0;
     if (k === 'd') {
       if (e.repeat) return;
       if (on) leave();
       else enter();
     } else if (!on) {
       return;
-    } else if (/^[1-6]$/.test(k)) {
-      go(Number(k));
+    } else if (wsKey > 0) {
+      if (e.shiftKey) moveFocusedTo(wsKey);
+      else go(wsKey);
     } else if (k === 'tab') {
       if (e.shiftKey || (!overview && (e.target as Element | null)?.closest?.(INTERACTIVE))) return;
       if (overview) closeOverview();
@@ -813,7 +903,8 @@ export function initDesktop(): DesktopApi {
     } else if (k === '?') {
       openKeybinds();
     } else if (directions[k]) {
-      moveFocus(...directions[k]);
+      if (e.shiftKey) swapWindow(...directions[k]);
+      else moveFocus(...directions[k]);
     } else {
       return;
     }
@@ -832,6 +923,8 @@ export function initDesktop(): DesktopApi {
     if (on) leave();
     else enter();
   });
+  resetBtn?.addEventListener('click', resetDesktop);
+  keybindsBtn?.addEventListener('click', openKeybinds);
 
   new ResizeObserver(() => {
     if (!on) return;

@@ -21,6 +21,8 @@ export interface Weather {
   code: number;
   is_day: boolean;
   wind_kmh: number;
+  sunrise?: string | null;
+  sunset?: string | null;
 }
 
 export type ProjectState = 'up' | 'down';
@@ -126,7 +128,14 @@ function server(v: unknown): Server | null {
 
 function weather(v: unknown): Weather | null {
   if (!isObj(v) || !isNum(v.temp_c) || !isNum(v.code) || !isNum(v.wind_kmh)) return null;
-  return { temp_c: v.temp_c, code: v.code, is_day: v.is_day !== false, wind_kmh: v.wind_kmh };
+  return {
+    temp_c: v.temp_c,
+    code: v.code,
+    is_day: v.is_day !== false,
+    wind_kmh: v.wind_kmh,
+    sunrise: strOrNull(v.sunrise),
+    sunset: strOrNull(v.sunset),
+  };
 }
 
 function projects(v: unknown): Record<string, ProjectState> | null {

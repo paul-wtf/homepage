@@ -190,8 +190,10 @@ test.describe('english desktop mode', () => {
     await expect(keys.locator('h3')).toHaveText('Keybinds');
     await expect(keys.locator('dd')).toHaveText([
       'switch workspace',
+      'move window to workspace',
       'overview of all workspaces',
       'move focus (arrow keys work too)',
+      'swap window',
       'open a terminal',
       'open the launcher',
       'toggle the scratchpad with the terminal',
@@ -290,7 +292,9 @@ test.describe('english terminal', () => {
   test('files carry english names and contents', async ({ page }) => {
     await terminal(page);
     await run(page, 'ls');
-    await expect(term(page).locator('.term-row').last()).toHaveText('about  contact  projects  pax  pubkey  cats/');
+    await expect(term(page).locator('.term-row').last()).toHaveText(
+      'about  contact  projects  hardware  tools  pax  pubkey  cats/'
+    );
     await run(page, 'ls cats');
     await expect(term(page).locator('.term-row').last()).toHaveText('eddy  lily  lucky  jessy');
     await run(page, 'whoami');
@@ -330,7 +334,7 @@ test.describe('english terminal', () => {
       'DESCRIPTION',
       'ENVIRONMENT',
       'FILES',
-      '~/about  ~/contact  ~/projects  ~/pax  ~/pubkey  ~/cats/',
+      '~/about  ~/contact  ~/projects  ~/hardware  ~/tools  ~/pax  ~/pubkey  ~/cats/',
       'SEE ALSO',
       'None known. Reports go to "cat contact".',
     ]) {
@@ -358,7 +362,7 @@ test.describe('english terminal', () => {
     await run(page, 'open nope');
     await expect(term(page).locator('.term-row').last()).toHaveText('open: nope: no such project');
     await run(page, 'linkhop');
-    await expect(term(page).locator('.term-row').last()).toHaveText('linkhop: missing URL');
+    await expect(term(page).locator('.term-row').last()).toHaveText('https://linkhop.paul.wtf/?q=Artist%20Track');
     await run(page, 'sudo rm -rf /');
     await expect(term(page).locator('.term-row').last()).toHaveText(
       'paul is not in the sudoers file. This incident will be reported.'

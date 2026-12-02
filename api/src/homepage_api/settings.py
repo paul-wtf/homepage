@@ -12,6 +12,18 @@ class Settings(BaseSettings):
     project_urls: dict[str, str] = {
         "linkhop": "https://linkhop.paul.wtf",
         "tidalwave": "https://tidalwave.paul.wtf",
+        "studyrun": "https://studyrun.paul.wtf",
     }
     tidalwave_url: str = "https://tidalwave.paul.wtf"
     tidalwave_share_token: str | None = None
+    github_token: str | None = None
+    github_repos: dict[str, str] = {
+        "linkhop": "paul-wtf/linkhop",
+        "tidalwave": "paul-wtf/tidalwave",
+        "studyrun": "paul-wtf/studyrun",
+        "luna-plugins": "paul-wtf/luna-plugins",
+        "streamcontroller-tidal": "paul-wtf/streamcontroller-tidal",
+        "rodecaster-volume-bridge": "paul-wtf/rodecaster-volume-bridge",
+        "System-Setup": "paul-wtf/nixos",
+    }
+    github_changelog_repo: str | None = "paul-wtf/homepage"

@@ -8,7 +8,7 @@ export const tools: Tool[] = [
   { label: 'WM',        value: 'Hyprland' },
   { label: 'Bar/Shell', value: 'Quickshell' },
   { label: 'Shell',     value: 'fish' },
-  { label: 'Editor',    value: 'Vim' },
+  { label: 'Editor',    value: 'Neovim' },
   { label: 'Terminal',  value: 'kitty' },
   { label: 'Browser',   value: 'Brave' },
   { label: 'Music',     value: 'Tidal' }

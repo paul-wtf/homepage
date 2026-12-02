@@ -10,6 +10,7 @@ import { fillWeek } from '../live/week';
 import { fillCluster } from '../live/cluster';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
+import { FLAVORS, setFlavor } from '../theme';
 
 export interface DesktopApi {
   enter(ws?: number): void;
@@ -673,6 +674,14 @@ export function initDesktop(): DesktopApi {
     }
     for (const c of launchable) {
       entries.push({ label: c.usage, detail: c.description, kind: kind.command, run: () => runInTerminal(c.line, c.complete) });
+    }
+    for (const flavor of FLAVORS) {
+      entries.push({
+        label: `theme ${flavor}`,
+        detail: 'Catppuccin',
+        kind: kind.theme,
+        run: () => setFlavor(flavor),
+      });
     }
     entries.push(
       { label: kind.leave, kind: kind.action, run: () => leave() },

@@ -125,4 +125,33 @@ test.describe('theme', () => {
     await page.keyboard.press('Tab');
     await expect(page.locator('.term input')).toHaveValue('theme latte ');
   });
+
+  test('nav theme switcher changes flavor in scroll mode and on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const toggle = page.locator('#theme-toggle');
+    const menu = page.locator('#theme-menu');
+    await expect(toggle).toBeVisible();
+    await expect(menu).toBeHidden();
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('[data-flavor="mocha"]')).toHaveAttribute('aria-checked', 'true');
+    await menu.locator('[data-flavor="latte"]').click();
+    await expect(menu).toBeHidden();
+    await expect(html(page)).toHaveAttribute('data-theme', 'latte');
+    expect(await stored(page)).toBe('latte');
+    await page.reload();
+    await expect(html(page)).toHaveAttribute('data-theme', 'latte');
+  });
+
+  test('launcher switches flavor directly without opening a terminal', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('d');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('frappe');
+    await expect(page.locator('[data-launcher] [role="option"][aria-selected="true"]')).toContainText('theme frappe');
+    await page.keyboard.press('Enter');
+    await expect(html(page)).toHaveAttribute('data-theme', 'frappe');
+    await expect(page.locator('.term')).toHaveCount(0);
+  });
 });

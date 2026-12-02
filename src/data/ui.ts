@@ -22,6 +22,8 @@ const de = {
     desktopTitle: 'Desktop-Modus (D)',
     language: 'Sprache',
     languages: { de: 'Deutsch', en: 'English' },
+    theme: 'Farbschema',
+    themeLabel: (flavor: string) => `Farbschema: ${flavor}`,
   },
   hero: {
     cta: 'Projekte ansehen →',
@@ -93,6 +95,9 @@ const de = {
     toastPlaying: 'läuft jetzt',
     toastRecent: 'zuletzt gehört',
     toastClose: 'Benachrichtigung schließen',
+    drawerTitle: 'Live-Status',
+    drawerToggle: 'Server, Wetter, Homelab und Musik-Woche ein- oder ausklappen',
+    homelab: 'Homelab',
   },
   week: {
     title: 'Meine Woche',
@@ -153,6 +158,7 @@ const de = {
     workspace: 'workspace',
     window: 'fenster',
     command: 'befehl',
+    theme: 'theme',
     action: 'aktion',
     leave: 'desktop verlassen',
     lock: 'sperren',
@@ -270,6 +276,8 @@ const en: Ui = {
     desktopTitle: 'Desktop mode (D)',
     language: 'Language',
     languages: { de: 'Deutsch', en: 'English' },
+    theme: 'Theme',
+    themeLabel: (flavor) => `Theme: ${flavor}`,
   },
   hero: {
     cta: 'See the projects →',
@@ -341,6 +349,9 @@ const en: Ui = {
     toastPlaying: 'now playing',
     toastRecent: 'last played',
     toastClose: 'Close notification',
+    drawerTitle: 'Live status',
+    drawerToggle: 'Expand or collapse server, weather, homelab and music week',
+    homelab: 'Homelab',
   },
   week: {
     title: 'My week',
@@ -401,6 +412,7 @@ const en: Ui = {
     workspace: 'workspace',
     window: 'window',
     command: 'command',
+    theme: 'theme',
     action: 'action',
     leave: 'leave desktop',
     lock: 'lock',

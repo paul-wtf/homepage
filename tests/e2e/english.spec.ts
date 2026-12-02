@@ -74,7 +74,7 @@ test.describe('english scroll page', () => {
     await expect(tidalwave).toContainText('"On this day"');
     await expect(tidalwave.locator('.meta')).toHaveText('last commit 2026-11-07');
     await expect(tidalwave.locator('.live')).toHaveText('down · tidalwave.paul.wtf');
-    await expect(page.locator('#projects .pcard')).toHaveCount(6);
+    await expect(page.locator('#projects .pcard')).toHaveCount(7);
     await expect(page.locator('#hardware')).toContainText('Hosted at TubeHosting');
     await expect(page.locator('#hardware')).toContainText('2× 4 TB NVMe (RAID 1, VM storage)');
   });

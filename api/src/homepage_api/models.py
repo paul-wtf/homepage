@@ -89,3 +89,31 @@ class Status(BaseModel):
     @field_serializer("generated_at")
     def _serialize_generated_at(self, value: datetime) -> str:
         return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class RepoMeta(BaseModel):
+    release: str | None = None
+    last_commit: str | None = None
+
+
+class ChangelogEntry(BaseModel):
+    type: Literal["feat", "fix", "perf"]
+    scope: str | None = None
+    subject: str
+
+
+class ChangelogRelease(BaseModel):
+    tag: str
+    base: str | None = None
+    date: str | None = None
+    changes: list[ChangelogEntry]
+
+
+class GitHubData(BaseModel):
+    repos: dict[str, RepoMeta] | None = None
+    changelog: list[ChangelogRelease] | None = None
+    generated_at: datetime
+
+    @field_serializer("generated_at")
+    def _serialize_generated_at(self, value: datetime) -> str:
+        return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

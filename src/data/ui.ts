@@ -52,6 +52,8 @@ const de = {
   contact: {
     showEmail: '(Email anzeigen)',
     copied: 'Kopiert!',
+    copy: 'Kopieren',
+    copyFingerprint: 'GPG-Fingerprint kopieren',
     copyHint: '— Benutzernamen in Zwischenablage kopieren',
     mailHint: '— in Mail-Client öffnen',
     keyHint: '— öffentlichen Schlüssel herunterladen',
@@ -320,6 +322,8 @@ const en: Ui = {
   contact: {
     showEmail: '(show email)',
     copied: 'Copied!',
+    copy: 'Copy',
+    copyFingerprint: 'Copy GPG fingerprint',
     copyHint: ', copy the username to the clipboard',
     mailHint: ', open in your mail client',
     keyHint: ', download the public key',

@@ -54,7 +54,8 @@ function tracks(w: Week): HTMLLIElement[] {
   return w.tracks.map((tr) => {
     const li = el('li');
     const a = el('a');
-    a.href = `${LINKHOP}?q=${encodeURIComponent(`${tr.artist} ${tr.track}`)}`;
+    const matchParams = new URLSearchParams({ type: 'track', artist: tr.artist, title: tr.track });
+    a.href = `${LINKHOP}match?${matchParams.toString()}`;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.setAttribute('aria-label', t.trackLabel(tr.track, tr.artist));

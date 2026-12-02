@@ -1,0 +1,100 @@
+---
+import { toLang } from '../data/i18n';
+import { loadTil } from '../data/til-load';
+import { ui } from '../data/ui';
+
+const lang = toLang(Astro.currentLocale);
+const items = loadTil(lang);
+const fmt = new Intl.DateTimeFormat(ui[lang].locale, {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'UTC',
+});
+---
+{items.length > 0 && (
+  <section id="til" class="til-section section-shell" data-reveal>
+    <div class="til-head">
+      <h2 class="section-title">{ui[lang].windows.til}</h2>
+      <a class="feed-link" href="/til.xml">RSS</a>
+    </div>
+    <div class="window til-card">
+      <ol class="til-list">
+        {items.map((item) => (
+          <li>
+            <time datetime={item.date}>
+              {lang === 'de' ? fmt.format(new Date(`${item.date}T00:00:00Z`)) : item.date}
+            </time>
+            <p set:html={item.html} />
+            {item.link && (
+              <a class="source" href={item.link} target="_blank" rel="noopener noreferrer">
+                {item.host} ↗
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+)}
+
+<style>
+  .til-head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .til-head .section-title {
+    flex: 1;
+    margin: 0;
+  }
+  .feed-link {
+    padding: 0.22rem 0.55rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext0);
+    font-size: 0.76rem;
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .feed-link:hover { color: var(--teal); }
+  .til-card { padding: 1.25rem 1.4rem; }
+  .til-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .til-list time {
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .til-list p {
+    margin: 0;
+    color: var(--subtext0);
+    font-size: 0.9rem;
+  }
+  .til-list :global(code) {
+    padding: 0 0.3rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--text);
+    font-size: 0.84em;
+  }
+  .til-list :global(strong) { color: var(--text); }
+  .til-list :global(a) { color: var(--teal); }
+  .til-list .source {
+    display: inline-block;
+    margin-top: 0.2rem;
+    font-size: 0.78rem;
+    color: var(--overlay2);
+    text-decoration: none;
+  }
+  .til-list .source:hover { color: var(--text); }
+</style>

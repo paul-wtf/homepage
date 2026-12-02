@@ -61,4 +61,19 @@ test.describe('TIL window', () => {
     await expect(w.locator('.til > li time')).toHaveText(['2026-11-11', '2026-11-03', '2026-10-01']);
     await expect(w.locator('.til > li').nth(0).locator('p')).toHaveText('Fixture entry in English with bold and a link.');
   });
+
+  test('til.xml serves an RSS feed and scroll mode shows TIL entries', async ({ page, request }) => {
+    const res = await request.get('/til.xml');
+    expect(res.status()).toBe(200);
+    const xml = await res.text();
+    expect(xml).toContain('<rss version="2.0"');
+    expect(xml).toContain('Fixture-Eintrag auf Deutsch');
+
+    await page.goto('/');
+    await expect(page.locator('#til .til-list > li')).toHaveCount(3);
+    await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
+      'href',
+      '/til.xml'
+    );
+  });
 });

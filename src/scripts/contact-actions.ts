@@ -26,6 +26,26 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  const gpgBtn = target?.closest<HTMLElement>('[data-gpg-copy]');
+  const fp = gpgBtn?.dataset.gpgCopy;
+  if (gpgBtn && fp) {
+    try {
+      await navigator.clipboard.writeText(fp);
+    } catch {
+      return;
+    }
+    const span = gpgBtn.querySelector<HTMLElement>('[data-gpg-copy-text]');
+    if (!span || gpgBtn.classList.contains('copied')) return;
+    const original = span.textContent ?? ui[lang].contact.copy;
+    span.textContent = ui[lang].contact.copied;
+    gpgBtn.classList.add('copied');
+    setTimeout(() => {
+      span.textContent = original;
+      gpgBtn.classList.remove('copied');
+    }, 1500);
+    return;
+  }
+
   const btn = target?.closest<HTMLElement>('[data-discord]');
   const username = btn?.dataset.discord;
   if (!btn || !username) return;

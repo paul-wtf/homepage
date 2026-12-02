@@ -336,7 +336,9 @@
         text.append(a);
       };
       if (m.url) link(t.lastfm, m.url);
-      link(t.linkhop, `${LINKHOP}?q=${encodeURIComponent(`${m.artist} ${m.track}`)}`);
+      const matchParams = new URLSearchParams({ type: 'track', artist: m.artist, title: m.track });
+      if (m.album) matchParams.set('album', m.album);
+      link(t.linkhop, `${LINKHOP}match?${matchParams.toString()}`);
       box.append(text);
       return box;
     }

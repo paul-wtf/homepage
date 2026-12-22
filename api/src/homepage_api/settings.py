@@ -7,8 +7,8 @@ class Settings(BaseSettings):
     lastfm_api_key: str | None = None
     lastfm_user: str = "SpotifyNutzeer"
     prometheus_url: str = "http://monitoring-kube-prometheus-prometheus.monitoring:9090"
-    weather_lat: float | None = 48.1271
-    weather_lon: float | None = 12.3827
+    weather_lat: float | None = None
+    weather_lon: float | None = None
     project_urls: dict[str, str] = {
         "linkhop": "https://linkhop.paul.wtf",
         "tidalwave": "https://tidalwave.paul.wtf",

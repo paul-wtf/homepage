@@ -357,7 +357,7 @@
       const head = el('div', undefined, 'pop-weather');
       head.append(el('span', c.glyph, 'glyph'), el('span', `${w.temp_c.toFixed(1)} °C`), el('span', c.text, 'cond'));
       const frag = document.createDocumentFragment();
-      frag.append(head, rows([[t.place, 'Bierwang'], ['wind', `${Math.round(w.wind_kmh)} km/h`]]));
+      frag.append(head, rows([[t.place, t.atHome], ['wind', `${Math.round(w.wind_kmh)} km/h`]]));
       return frag;
     }
     return null;

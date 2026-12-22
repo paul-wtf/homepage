@@ -129,6 +129,7 @@ test.describe('english scroll page', () => {
     await expect(page.locator('[data-live="weather"]')).toHaveAttribute('aria-label', 'Weather: 4°, overcast');
     await expect(pop).toContainText('overcast');
     await expect(pop).toContainText('place');
+    await expect(pop).toContainText('at home');
     await page.keyboard.press('Escape');
 
     body = status({ music: { ...status().music, track: 'Two', state: 'recent', played_at: '2026-11-12T19:00:00Z' } });

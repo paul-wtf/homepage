@@ -121,7 +121,7 @@ uv run ruff check
 | `LASTFM_API_KEY` | unset | Last.fm API key. Without it `music` is `null`. |
 | `LASTFM_USER` | `SpotifyNutzeer` | Last.fm user whose tracks are shown. |
 | `PROMETHEUS_URL` | `http://monitoring-kube-prometheus-prometheus.monitoring:9090` | Prometheus base URL for the server load and the cluster. |
-| `WEATHER_LAT`, `WEATHER_LON` | coordinates of Bierwang | Location for the weather. |
+| `WEATHER_LAT`, `WEATHER_LON` | unset | Coordinates for the weather. Without them `weather` is `null`. |
 | `PROJECT_URLS` | `{"linkhop": "https://linkhop.paul.wtf", "tidalwave": "https://tidalwave.paul.wtf"}` | JSON object of project name and the URL to check. `{}` turns the check off. |
 | `TIDALWAVE_URL` | `https://tidalwave.paul.wtf` | Base URL of tidalwave, used for the share and the link to its page. |
 | `TIDALWAVE_SHARE_TOKEN` | unset | Token of the tidalwave share. Without it `week` is `null`. |

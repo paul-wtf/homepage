@@ -36,8 +36,7 @@ function findTarget(target: string): { place: number; project?: string } | null 
 }
 
 function setUpDialog(dialog: HTMLDialogElement): void {
-  // Chromium hands the focus back without the caret when a click moved the selection,
-  // and the field then ignores what is typed.
+  // After a click closes a dialog, the refocused field ignores typing until its selection is set again.
   dialog.addEventListener('close', () => {
     const el = document.activeElement;
     if (el instanceof HTMLInputElement) el.setSelectionRange(el.selectionStart, el.selectionEnd);

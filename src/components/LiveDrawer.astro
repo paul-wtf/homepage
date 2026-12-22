@@ -289,7 +289,7 @@ const t = ui[lang];
         const c = condition(w.code, w.is_day);
         const head = el('div', undefined, 'drawer-weather-head');
         head.append(el('span', c.glyph, 'glyph'), el('span', `${w.temp_c.toFixed(1)} °C`), el('span', c.text, 'cond'));
-        weatherBody.replaceChildren(head, kv([[t.place, 'Bierwang'], ['wind', `${Math.round(w.wind_kmh)} km/h`]]));
+        weatherBody.replaceChildren(head, kv([[t.place, t.atHome], ['wind', `${Math.round(w.wind_kmh)} km/h`]]));
       }
     }
     if (clusterBox) clusterBox.hidden = !hasCluster;

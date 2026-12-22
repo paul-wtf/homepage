@@ -123,6 +123,7 @@ test.describe('live bar', () => {
     await expect(popout(page).locator('svg polyline')).toHaveCount(1);
     await widget(page, 'weather').click();
     await expect(popout(page)).toContainText('bewölkt');
+    await expect(popout(page)).toContainText('zuhause');
     await expect(widget(page, 'server')).toHaveAttribute('aria-expanded', 'false');
     await page.mouse.click(700, 600);
     await expect(popout(page)).toBeHidden();
@@ -350,7 +351,7 @@ test.describe('live bar', () => {
 
     await drawer.locator('summary').click();
     await expect(drawer.locator('[data-drawer-server]')).toBeVisible();
-    await expect(drawer.locator('[data-drawer-weather]')).toContainText('Bierwang');
+    await expect(drawer.locator('[data-drawer-weather]')).toContainText('zuhause');
     await expect(drawer.locator('[data-drawer-cluster]')).toContainText('server01');
     await expect(drawer.locator('[data-drawer-week]')).toContainText('Kraftklub');
   });

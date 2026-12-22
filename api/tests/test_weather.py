@@ -71,10 +71,11 @@ async def test_weather_request_params(respx_mock, settings):
     assert params["timezone"] == "Europe/Berlin"
 
 
-def test_weather_default_coordinates_are_bierwang():
-    settings = Settings()
-    assert settings.weather_lat == pytest.approx(48.13, abs=0.05)
-    assert settings.weather_lon == pytest.approx(12.39, abs=0.05)
+async def test_weather_without_coordinates_is_none(respx_mock, monkeypatch):
+    monkeypatch.delenv("WEATHER_LAT", raising=False)
+    monkeypatch.delenv("WEATHER_LON", raising=False)
+    assert await run(Settings()) is None
+    assert not respx_mock.calls
 
 
 async def test_weather_http_error_raises(respx_mock, settings):

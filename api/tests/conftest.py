@@ -10,7 +10,13 @@ from homepage_api.settings import Settings
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(lastfm_api_key="test-key", lastfm_user="someone", project_urls={})
+    return Settings(
+        lastfm_api_key="test-key",
+        lastfm_user="someone",
+        project_urls={},
+        weather_lat=50.0,
+        weather_lon=10.0,
+    )
 
 
 @pytest.fixture

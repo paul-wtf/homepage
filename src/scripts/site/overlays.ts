@@ -1,4 +1,5 @@
-import { PLACES } from '../../data/places';
+import { LANGS } from '../../data/i18n';
+import { PANES, PLACES, type PaneId } from '../../data/places';
 import { projects } from '../../data/projects';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
@@ -21,7 +22,21 @@ export interface Overlays {
 
 const strings = ui[lang];
 
-function findTarget(target: string): { place: number; project?: string } | null {
+interface Target {
+  place: number;
+  pane?: PaneId;
+  project?: string;
+}
+
+function findPane(name: string): Target | null {
+  for (const place of ['setup', 'sidefacts'] as const) {
+    const pane = PANES[place].find((id) => id === name || LANGS.some((l) => ui[l].panes[id] === name));
+    if (pane && (pane !== 'music' || latest()?.week)) return { place: PLACES.indexOf(place), pane };
+  }
+  return null;
+}
+
+function findTarget(target: string): Target | null {
   const [head, name, ...rest] = target.trim().toLowerCase().split('/');
   if (rest.length) return null;
   const wanted = head.replaceAll('-', ' ');
@@ -29,7 +44,7 @@ function findTarget(target: string): { place: number; project?: string } | null 
     ? Number(head)
     : PLACES.findIndex((id) => id === wanted || strings.places[id] === wanted);
   const id = PLACES[place];
-  if (!id) return null;
+  if (!id) return name === undefined ? findPane(wanted) : null;
   if (name === undefined) return { place };
   const project = id === 'projects' && projects.find((p) => p.name.toLowerCase() === name);
   return project ? { place, project: project.name } : null;
@@ -89,11 +104,12 @@ export function createOverlays(nav: Navigator, entries: () => LauncherEntry[]): 
   }
 
   function openText(id: TextId): boolean {
-    const template = document.querySelector<HTMLTemplateElement>(`template[data-text="${CSS.escape(id)}"]`);
-    if (!template) return false;
+    const source = document.querySelector<HTMLElement>(`:is(section, template)[data-text="${CSS.escape(id)}"]`);
+    if (!source) return false;
     launcher.close();
-    textBox.replaceChildren(template.content.cloneNode(true));
-    text.setAttribute('aria-label', template.dataset.label ?? '');
+    const { childNodes } = source instanceof HTMLTemplateElement ? source.content : source;
+    textBox.replaceChildren(...[...childNodes].map((node) => node.cloneNode(true)));
+    text.setAttribute('aria-label', source.dataset.label ?? '');
     if (!text.open) text.showModal();
     textBox.scrollTop = 0;
     textBox.focus({ preventScroll: true });
@@ -104,7 +120,7 @@ export function createOverlays(nav: Navigator, entries: () => LauncherEntry[]): 
     const term = createTerminal({
       go(target) {
         const found = findTarget(target);
-        if (found) nav.go(found.place, { project: found.project });
+        if (found) nav.go(found.place, { pane: found.pane, project: found.project });
         return !!found;
       },
       close: closeTerminal,

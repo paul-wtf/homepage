@@ -1,16 +1,25 @@
 import { ui } from '../data/ui';
 import { lang } from './lang';
 
-function reveal(btn: HTMLElement): string | null {
-  const { emailUser, emailDomain } = btn.dataset;
+function reveal(el: HTMLElement): string | null {
+  const { emailUser, emailDomain } = el.dataset;
   if (!emailUser || !emailDomain) return null;
   const email = `${emailUser}@${emailDomain}`;
-  const span = btn.querySelector<HTMLElement>('[data-email-text]');
-  if (span) span.textContent = email;
+  el.querySelector('[data-email-text]')?.replaceChildren(
+    emailUser,
+    document.createElement('wbr'),
+    `@${emailDomain}`
+  );
+  if (el instanceof HTMLAnchorElement) el.href = `mailto:${email}`;
   return email;
 }
 
-document.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
+export function revealEmail(): void {
+  document.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
+}
+
+// Without an href a link is no tab stop.
+for (const link of document.querySelectorAll<HTMLElement>('a[data-email-user]')) link.tabIndex = 0;
 
 document.addEventListener('click', async (event) => {
   const target = event.target as Element | null;
@@ -18,7 +27,7 @@ document.addEventListener('click', async (event) => {
   const mail = target?.closest<HTMLElement>('[data-email-user]');
   if (mail) {
     const email = reveal(mail);
-    if (email) window.location.href = `mailto:${email}`;
+    if (email && !(mail instanceof HTMLAnchorElement)) window.location.href = `mailto:${email}`;
     return;
   }
 

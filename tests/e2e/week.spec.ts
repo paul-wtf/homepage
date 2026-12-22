@@ -1,49 +1,29 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, prepare, status } from './term';
+import { mockStatus, pane, prepare, status, tab, week } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-const grid = () => {
-  const g = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
-  g[2][21] = 6;
-  g[5][14] = 3;
-  return g;
-};
+const card = (page: Page) => pane(page, 'music').locator('[data-week]');
 
-export const week = (over: Record<string, unknown> = {}) => ({
-  listens: 312,
-  seconds: 64_800,
-  artists: [
-    { name: 'Kraftklub', count: 40, image: 'https://img.test/k.svg' },
-    { name: 'AnnenMayKantereit', count: 20, image: null },
-  ],
-  tracks: [{ track: 'Songs für Liam', artist: 'Kraftklub', count: 9 }],
-  grid: grid(),
-  url: 'https://tidalwave.test/s/tok',
-  ...over,
-});
-
-const drawer = (page: Page) => page.locator('[data-live-drawer]');
-const card = (page: Page) => drawer(page).locator('[data-week]');
-
-async function openDrawer(page: Page, path = '/') {
+async function open(page: Page, path = '/') {
   await page.goto(path);
-  await drawer(page).locator('summary').click();
-  await expect(drawer(page).locator('[data-drawer-server]')).toBeVisible();
+  await expect(page.locator('[data-live="server"]')).toBeVisible();
 }
 
-test.describe('week in the live drawer', () => {
+test.describe('week in the music pane', () => {
   test.beforeEach(async ({ page }) => prepare(page));
 
   test('is absent without a week', async ({ page }) => {
     await mockStatus(page, status());
-    await openDrawer(page);
+    await open(page);
+    await expect(tab(page, 'musik')).toHaveCount(0);
     await expect(card(page)).toBeHidden();
   });
 
   test('shows the top artists, the grid and the link', async ({ page }) => {
     await mockStatus(page, status({ week: week() }));
-    await openDrawer(page);
+    await open(page);
+    await tab(page, 'musik').click();
     const w = card(page);
     await expect(w).toBeVisible();
     await expect(w.locator('[data-week-total]')).toHaveText('312 Scrobbles · 18 Std.');
@@ -77,10 +57,11 @@ test.describe('week in the live drawer', () => {
       route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' })
     );
     await page.route('**/api/status', (route) => route.fulfill({ json: body }));
-    await openDrawer(page);
+    await open(page);
     await expect(card(page)).toBeHidden();
     body = status({ week: week() });
     await page.clock.runFor(30_000);
+    await tab(page, 'musik').click();
     await expect(card(page).locator('[data-week-total]')).toHaveText('312 Scrobbles · 18 Std.');
     body = status({ week: week({ listens: 400 }) });
     await page.clock.runFor(30_000);
@@ -88,18 +69,20 @@ test.describe('week in the live drawer', () => {
     body = status({ week: null });
     await page.clock.runFor(30_000);
     await expect(card(page)).toBeHidden();
-    await expect(drawer(page)).toBeVisible();
+    await expect(page.locator('#sidefacts [data-win]')).toBeVisible();
   });
 
   test('ignores a malformed week', async ({ page }) => {
     await mockStatus(page, status({ week: week({ grid: [[1, 2]] }) }));
-    await openDrawer(page);
+    await open(page);
+    await expect(tab(page, 'musik')).toHaveCount(0);
     await expect(card(page)).toBeHidden();
   });
 
   test('english', async ({ page }) => {
     await mockStatus(page, status({ week: week() }));
-    await openDrawer(page, '/en');
+    await open(page, '/en');
+    await tab(page, 'music').click();
     const w = card(page);
     await expect(w.locator('[data-week-total]')).toHaveText('312 scrobbles · 18 h');
     await expect(w.locator('a[data-week-link]')).toHaveText('More on tidalwave');

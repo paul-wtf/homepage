@@ -1,29 +1,62 @@
-import { contacts } from '../../data/contact';
-import { PLACES } from '../../data/places';
+import { contacts, type ContactEntry } from '../../data/contact';
+import { PANES, PLACES, type PaneId, type PlaceId } from '../../data/places';
 import { projects } from '../../data/projects';
 import { ui } from '../../data/ui';
+import { revealEmail } from '../contact-actions';
 import { lang } from '../lang';
-import { initScrollFocus } from '../scroll-focus';
+import { latest } from '../live/status';
 import { FLAVORS, setFlavor } from '../theme';
 import { bindKeys } from './keys';
 import type { LauncherEntry } from './launcher';
 import { createNavigator } from './navigator';
 import { createOverlays, type TextId } from './overlays';
+import { createPanes } from './panes';
 
-const { launcher: kind, paths, places } = ui[lang];
+const { launcher: kind, panes: paneNames, paths, places, windows } = ui[lang];
+const CONTACT = PLACES.indexOf('contact');
 
-const nav = createNavigator();
+const panes = createPanes(document);
+const nav = createNavigator((place, { pane, project }) => {
+  if (pane) panes.show(PLACES[place], pane);
+  if (project) panes.selectProject(project);
+});
 const overlays = createOverlays(nav, entries);
 
-function showContact(label: string): void {
-  const place = PLACES.indexOf('contact');
-  nav.go(place);
-  const tiles = [...document.querySelectorAll<HTMLElement>('#contact .tile')];
-  tiles.find((t) => t.querySelector('.label')?.textContent === label)?.focus({ preventScroll: true });
+const goTo = (place: PlaceId, pane?: string): void => nav.go(PLACES.indexOf(place), { pane });
+
+function showProject(name: string): void {
+  goTo('projects');
+  panes.selectProject(name, { focus: true });
+}
+
+function showContact(contact: ContactEntry['kind']): void {
+  revealEmail();
+  goTo('contact');
+  document.querySelector<HTMLElement>(`[data-contact="${contact}"]`)?.focus({ preventScroll: true });
+}
+
+function windowEntries(): LauncherEntry[] {
+  const pane = (place: keyof typeof PANES, id: PaneId, label: string): LauncherEntry => ({
+    label,
+    detail: `~/${places[place]}/${paneNames[id]}`,
+    kind: kind.window,
+    run: () => goTo(place, id),
+  });
+  return [
+    { label: windows.portrait, detail: `~/${paths.about}/portrait`, kind: kind.window, run: () => goTo('about') },
+    pane('setup', 'hardware', windows.workstation),
+    pane('setup', 'hardware', windows.laptop),
+    pane('setup', 'tools', windows.tools),
+    pane('sidefacts', 'car', windows.car),
+    pane('sidefacts', 'pax', windows.pax),
+    pane('sidefacts', 'cats', windows.cats),
+    ...(latest()?.week ? [pane('sidefacts', 'music', windows.music)] : []),
+    { label: windows.server, detail: `~/${places.homelab}/server`, kind: kind.window, run: () => goTo('homelab') },
+  ];
 }
 
 function entries(): LauncherEntry[] {
-  const texts = [...document.querySelectorAll<HTMLTemplateElement>('template[data-text]')];
+  const texts = [...document.querySelectorAll<HTMLElement>(':is(section, template)[data-text]')];
   return [
     ...PLACES.map((id, place) => ({
       label: `${place} ${places[id]}`,
@@ -34,8 +67,9 @@ function entries(): LauncherEntry[] {
       label: p.name,
       detail: `~/${paths.projects}/${p.name}`,
       kind: kind.project,
-      run: () => nav.go(PLACES.indexOf('projects'), { project: p.name }),
+      run: () => showProject(p.name),
     })),
+    ...windowEntries(),
     ...texts.map(({ dataset }) => ({
       label: dataset.label ?? '',
       detail: dataset.path,
@@ -46,7 +80,7 @@ function entries(): LauncherEntry[] {
       label: c.label,
       detail: `~/${paths.contact}/${c.kind}`,
       kind: kind.contact,
-      run: () => showContact(c.label),
+      run: () => showContact(c.kind),
     })),
     ...FLAVORS.map((flavor) => ({
       label: `theme ${flavor}`,
@@ -57,6 +91,25 @@ function entries(): LauncherEntry[] {
   ];
 }
 
+function arrive(place: number): void {
+  const id = PLACES[place];
+  for (const link of document.querySelectorAll<HTMLElement>('#top-nav [data-section]')) {
+    if (link.dataset.section === id) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
+  for (const win of document.querySelectorAll('[data-win]')) {
+    win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
+  }
+  if (place === CONTACT) revealEmail();
+}
+
+nav.onChange(arrive);
+arrive(nav.current);
 bindKeys(nav, overlays);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
-initScrollFocus();
+for (const link of document.querySelectorAll<HTMLElement>('[data-opens]')) {
+  link.addEventListener('click', (e) => {
+    if (overlays.openText(link.dataset.opens as TextId)) e.preventDefault();
+  });
+}
+if (location.hash === '#til') overlays.openText('til');

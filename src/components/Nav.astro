@@ -6,22 +6,21 @@
 // Workspace-Nummern übrig.
 import LiveWidgets from './live/LiveWidgets.astro';
 import { LANGS, localizedPath, toLang } from '../data/i18n';
+import { PLACES } from '../data/places';
 import { ui } from '../data/ui';
 import { FLAVORS } from '../scripts/theme';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang].nav;
-const sections = ['about', 'projects', 'tools', 'hardware', 'sidefacts', 'contact'] as const;
-const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
 ---
 <nav id="top-nav" aria-label={t.label}>
-  <a class="brand" href="#top">paul.wtf</a>
+  <a class="brand" href="#start">paul.wtf</a>
   <ul>
-    {links.map(({ href, label }, i) => (
+    {PLACES.slice(1).map((id, i) => (
       <li>
-        <a href={href} data-section={href.slice(1)}>
+        <a href={`#${id}`} data-section={id}>
           <span class="num" aria-hidden="true">{i + 1}</span>
-          <span class="label">{label}</span>
+          <span class="label">{ui[lang].places[id]}</span>
         </a>
       </li>
     ))}
@@ -181,7 +180,6 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     background: var(--surface0);
   }
   .search:hover kbd { background: var(--surface1); }
-  :global(html:not(.js)) .search { display: none; }
   @media (prefers-reduced-motion: reduce) {
     .search { transition: none; }
   }
@@ -406,43 +404,4 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     window.addEventListener(THEME_EVENT, syncThemeMenu);
     syncThemeMenu();
   }
-
-  // Scrollspy: die zuletzt passierte Section ist der aktive Workspace.
-  const navLinks = Array.from(
-    document.querySelectorAll<HTMLAnchorElement>('nav a[data-section]')
-  );
-  const sections = navLinks
-    .map((a) => document.getElementById(a.dataset.section ?? ''))
-    .filter((el): el is HTMLElement => el !== null);
-
-  let raf = 0;
-  const updateActive = () => {
-    raf = 0;
-    const probe = window.innerHeight * 0.35;
-    let current: string | null = null;
-    for (const s of sections) {
-      if (s.getBoundingClientRect().top <= probe) current = s.id;
-    }
-    // Letzte Section (kontakt) ist zu kurz, um die Probe-Linie je zu
-    // erreichen — am Seitenende gilt sie trotzdem als aktiv.
-    if (
-      sections.length &&
-      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-    ) {
-      current = sections[sections.length - 1].id;
-    }
-    for (const s of sections) s.classList.toggle('is-current', s.id === current);
-    for (const a of navLinks) {
-      if (a.dataset.section === current) a.setAttribute('aria-current', 'true');
-      else a.removeAttribute('aria-current');
-    }
-  };
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (!raf) raf = requestAnimationFrame(updateActive);
-    },
-    { passive: true }
-  );
-  updateActive();
 </script>

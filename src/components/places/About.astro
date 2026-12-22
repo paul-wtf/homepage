@@ -1,0 +1,43 @@
+---
+import { Image } from 'astro:assets';
+import portrait from '../../assets/profilepicture.png';
+import { about } from '../../data/about';
+import { toLang } from '../../data/i18n';
+import { loadTil } from '../../data/til-load';
+import { ui } from '../../data/ui';
+import Place from './Place.astro';
+import Window from './Window.astro';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+---
+<Place id="about">
+  <Window place="about">
+    <div class="about">
+      <Image
+        src={portrait}
+        alt={t.about.portraitAlt}
+        widths={[240, 480, 720]}
+        sizes="(min-width: 861px) 180px, 38vw"
+        decoding="async"
+      />
+      {about[lang].paragraphs.map((p) => <p>{p}</p>)}
+    </div>
+    {loadTil(lang).length > 0 && <a class="text-link" href="#til" data-opens="til">{t.windows.til}</a>}
+  </Window>
+</Place>
+
+<style>
+  .about { display: flow-root; }
+  .about :global(img) {
+    float: right;
+    width: 38%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    margin: 4px 0 12px 18px;
+    border-radius: var(--r-chip);
+    object-fit: cover;
+  }
+  .about p { font-size: 0.88rem; }
+  .about p + p { margin-top: 0.8rem; }
+</style>

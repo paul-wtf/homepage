@@ -76,10 +76,11 @@ function render(root: HTMLElement, w: Week): void {
   if (link) link.href = w.url;
 }
 
-export function fillWeek(scope: ParentNode = document): void {
+function fillWeek(): void {
+  const root = document.querySelector<HTMLElement>('[data-week]');
   const w = latest()?.week;
-  if (!w) return;
-  for (const root of scope.querySelectorAll<HTMLElement>('[data-week]')) render(root, w);
+  if (root && w) render(root, w);
 }
 
-subscribe(() => fillWeek());
+subscribe(fillWeek);
+fillWeek();

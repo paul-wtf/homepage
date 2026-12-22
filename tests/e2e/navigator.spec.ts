@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import ts from 'typescript';
 import type { Navigator as Places } from '../../src/scripts/site/navigator';
-import { mockStatus, prepare } from './term';
+import { prepare } from './term';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -47,7 +47,7 @@ test('scrolling by hand reports positions between two places', async ({ page }) 
   await start(page);
   await page.evaluate(() => {
     const top = (s: string) => document.querySelector(s)!.getBoundingClientRect().top + scrollY;
-    scrollTo(0, (top('#projects') + top('#tools')) / 2);
+    scrollTo(0, (top('#projects') + top('#setup')) / 2);
   });
   await expect.poll(() => position(page)).toBeGreaterThan(2.3);
   expect(await position(page)).toBeLessThan(2.7);
@@ -55,26 +55,16 @@ test('scrolling by hand reports positions between two places', async ({ page }) 
   expect(await places(page)).toEqual([2]);
 });
 
-test('step goes one place on, over a homelab without data, and stops at the ends', async ({ page }) => {
+test('step goes one place on and stops at the ends', async ({ page }) => {
   await start(page);
   const step = (direction: 1 | -1) =>
     page.evaluate((d) => (window as unknown as Win).probe.nav.step(d), direction);
   await step(-1);
   expect(await current(page)).toBe(0);
-  for (const place of [1, 2, 3, 4, 6, 6]) {
+  for (const place of [1, 2, 3, 4, 5, 6, 6]) {
     await step(1);
     await expect.poll(() => current(page)).toBe(place);
   }
   await step(-1);
-  await expect.poll(() => current(page)).toBe(4);
-});
-
-test('homelab is a place of its own once there is data', async ({ page }) => {
-  await mockStatus(page);
-  await start(page);
-  await expect(page.locator('[data-live-drawer]')).toBeVisible();
-  await page.evaluate(() => (window as unknown as Win).probe.nav.go(4));
-  await expect.poll(() => current(page)).toBe(4);
-  await page.evaluate(() => (window as unknown as Win).probe.nav.step(1));
-  await expect.poll(() => page.locator('.live-drawer').getAttribute('open')).toBe('');
+  await expect.poll(() => current(page)).toBe(5);
 });

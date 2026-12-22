@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Request, type Route } from '@playwright/test';
-import { run, showTerminal } from './term';
+import { pane, run, showTerminal, tab } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -314,7 +314,7 @@ test.describe('live bar', () => {
     await expect(page.locator('[data-terminal]')).toBeHidden();
   });
 
-  test('scroll-mode live drawer exposes server, weather, cluster and week on mobile', async ({ page }) => {
+  test('the places show server, weather, cluster and week on mobile', async ({ page }) => {
     const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
     grid[0][12] = 5;
     await mock(
@@ -345,16 +345,12 @@ test.describe('live bar', () => {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    const drawer = page.locator('[data-live-drawer]');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('cpu 7.5%');
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('3/3 nodes');
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('210 Scrobbles');
-
-    await drawer.locator('summary').click();
-    await expect(drawer.locator('[data-drawer-server]')).toBeVisible();
-    await expect(drawer.locator('[data-drawer-weather]')).toContainText('zuhause');
-    await expect(drawer.locator('[data-drawer-cluster]')).toContainText('server01');
-    await expect(drawer.locator('[data-drawer-week]')).toContainText('Kraftklub');
+    await expect(page.locator('#start [data-weather-line]')).toContainText('zuhause');
+    await expect(page.locator('#homelab [data-server]')).toContainText('7.5%');
+    await expect(page.locator('#homelab [data-cluster-stats]')).toContainText('3/3');
+    await expect(page.locator('#homelab [data-cluster]')).toContainText('server01');
+    await tab(page, 'musik').click();
+    await expect(pane(page, 'music')).toContainText('210 Scrobbles');
+    await expect(pane(page, 'music')).toContainText('Kraftklub');
   });
 });

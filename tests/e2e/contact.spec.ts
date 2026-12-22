@@ -6,11 +6,11 @@ test('email address is not in the served HTML', async ({ request }) => {
   expect(html).not.toMatch(/paul\.reitmayer\s*(@|&#64;|&commat;)/);
 });
 
-test('scroll page text unchanged', async ({ page }) => {
-  await page.goto('/');
+test('about and contact text', async ({ page }) => {
+  await page.goto('/#contact');
   await expect(page.locator('#about')).toContainText('Erdgasspeicher von Uniper Energy Storage');
   await expect(page.locator('#contact')).toContainText('paul-wtf');
-  await expect(page.locator('#contact .tile.email [data-email-text]')).toHaveText('paul.reitmayer@paul.wtf');
+  await expect(page.locator('#contact [data-email-text]')).toHaveText('paul.reitmayer@paul.wtf');
 });
 
 test('discord tile copies and shows Kopiert!', async ({ page, context }) => {

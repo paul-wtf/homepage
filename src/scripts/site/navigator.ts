@@ -1,53 +1,48 @@
+export interface GoOptions {
+  pane?: string;
+  project?: string;
+  instant?: boolean;
+}
+
 export interface Navigator {
-  go(place: number, opts?: { pane?: string; project?: string; instant?: boolean }): void;
+  go(place: number, opts?: GoOptions): void;
   step(direction: 1 | -1): void;
   readonly current: number;
   onChange(cb: (place: number) => void): void;
   onScroll(cb: (position: number) => void): void;
 }
 
-const SECTIONS = ['#top', '#about', '#projects', '#tools', '#sidefacts', '[data-live-drawer]', '#contact'];
-const HOMELAB = 5;
 const PROBE = 0.35;
 
-export function createNavigator(): Navigator {
-  const sections = SECTIONS.map((s) => document.querySelector<HTMLElement>(s));
+/** `prepare` runs before each jump, so that the place already shows the wanted pane or project. */
+export function createNavigator(prepare?: (place: number, opts: GoOptions) => void): Navigator {
+  const sections = [...document.querySelectorAll<HTMLElement>('[data-place]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const changed: ((place: number) => void)[] = [];
   const scrolled: ((position: number) => void)[] = [];
 
-  const visible = (place: number): boolean => !!sections[place]?.getClientRects().length;
-
   function measure(): { current: number; position: number } {
     const end = document.documentElement.scrollHeight - window.innerHeight;
     const y = window.scrollY;
-    const spots = sections.flatMap((el, place) => {
-      if (!el || !visible(place)) return [];
+    const spots = sections.map((el) => {
       const { top } = el.getBoundingClientRect();
       const at = y + top - parseFloat(getComputedStyle(el).scrollMarginTop);
-      return [{ place, top, at: Math.min(end, Math.max(0, at)) }];
+      return { top, at: Math.min(end, Math.max(0, at)) };
     });
     let current = 0;
     let position = 0;
-    spots.forEach((spot, i) => {
-      if (spot.top <= window.innerHeight * PROBE) current = spot.place;
-      if (y < spot.at) return;
-      const next = spots[i + 1];
-      const part = next && next.at > spot.at ? Math.min(1, (y - spot.at) / (next.at - spot.at)) : 0;
-      position = spot.place + part * ((next?.place ?? spot.place) - spot.place);
+    spots.forEach(({ top, at }, place) => {
+      if (top <= window.innerHeight * PROBE) current = place;
+      if (y < at) return;
+      const next = spots[place + 1];
+      position = place + (next && next.at > at ? Math.min(1, (y - at) / (next.at - at)) : 0);
     });
-    // The last section is too short to ever reach the probe line.
-    if (end > 0 && y >= end - 2) current = sections.length - 1;
     return { current, position };
   }
 
-  function go(place: number, opts: { instant?: boolean } = {}): void {
-    let target = sections[place];
-    if (place === HOMELAB) {
-      if (visible(place)) target?.querySelector('details')?.setAttribute('open', '');
-      else target = document.querySelector<HTMLElement>('#hardware');
-    }
-    target?.scrollIntoView({ behavior: opts.instant || reduced.matches ? 'instant' : 'smooth' });
+  function go(place: number, opts: GoOptions = {}): void {
+    prepare?.(place, opts);
+    sections[place]?.scrollIntoView({ behavior: opts.instant || reduced.matches ? 'instant' : 'smooth' });
   }
 
   let last = measure().current;
@@ -69,8 +64,7 @@ export function createNavigator(): Navigator {
   return {
     go,
     step(direction) {
-      let place = measure().current + direction;
-      while (sections[place] && !visible(place)) place += direction;
+      const place = measure().current + direction;
       if (sections[place]) go(place);
     },
     get current() {

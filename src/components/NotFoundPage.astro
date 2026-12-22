@@ -9,7 +9,7 @@ const t = ui[lang].notFound;
 <Layout title={t.title} description={t.description}>
   <!-- Rot ist für Kritisches reserviert — das hier ist der eine Fall. -->
   <main>
-    <div class="window box">
+    <div class="window is-focus box">
       <h1 class="sr-only">{t.heading}</h1>
       <p class="line"><span class="prompt">paul@paul.wtf ~&gt;</span> <span data-path>{t.path}</span></p>
       <p class="err">fish: Unknown command: <span data-path>{t.path}</span></p>
@@ -56,9 +56,6 @@ const t = ui[lang].notFound;
   </style>
 
   <script>
-    import { initScrollFocus } from '../scripts/scroll-focus';
-    initScrollFocus();
-
     let path = location.pathname;
     try {
       path = decodeURIComponent(path);

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { expectAt, launcher, mockStatus, openTerminal, options, prepare, run, selected, showLauncher, status, textWindow } from './term';
+import { expectAt, launcher, mockStatus, openTerminal, options, prepare, project, run, selected, showLauncher, status, textWindow } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Berlin' });
 
@@ -24,58 +24,61 @@ test.describe('english scroll page', () => {
     expect(hit && text.slice(Math.max(0, hit.index - 60), hit.index + 60)).toBeNull();
   });
 
-  test('bar, hero and section titles', async ({ page }) => {
+  test('bar, start and section titles', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('#top-nav')).toHaveAttribute('aria-label', 'Main navigation');
     await expect(page.locator('#top-nav a[data-section] .label')).toHaveText([
       'about',
       'projects',
-      'tools',
-      'hardware',
+      'setup',
       'sidefacts',
+      'homelab',
       'contact',
     ]);
     await expect(page.locator('#search-open .label')).toHaveText('Search');
     await expect(page.locator('h1')).toHaveText(/Paul\s+Reitmayer/);
-    await expect(page.locator('.hero .tagline')).toHaveText(
+    await expect(page.locator('#start .tagline')).toHaveText(
       'Electrical technician at the Bierwang gas storage facility. Software engineering as a hobby.'
     );
-    await expect(page.locator('.hero .btn')).toHaveText('See the projects →');
-    await expect(page.locator('.hero img')).toHaveAttribute('alt', 'Photo of Paul Reitmayer');
-    await expect(page.locator('#about h2')).toHaveText('1About');
-    await expect(page.locator('#projects h2')).toHaveText('2Projects');
-    await expect(page.locator('#sidefacts h2 .t-long')).toHaveText('When I am away from the screen');
-    await expect(page.locator('#contact h2')).toHaveText('6Contact');
+    await expect(page.locator('#about img')).toHaveAttribute('alt', 'Photo of Paul Reitmayer');
+    await expect(page.locator('main h2')).toHaveText([
+      'About',
+      'Projects',
+      'Setup',
+      'When I am away from the screen',
+      'Homelab',
+      'Contact',
+    ]);
     await expect(page.locator('#top-nav .clock')).toHaveText(/^\d\d:\d\d$/);
   });
 
-  test('about, projects and hardware', async ({ page }) => {
+  test('about, projects and the server', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('#about')).toContainText('By day I am an electrical technician');
     await expect(page.locator('#about')).toContainText('black boxes that somebody else hosts');
-    const linkhop = page.locator('#projects .pcard', { hasText: 'linkhop' }).first();
+    const linkhop = project(page, 'linkhop');
     await expect(linkhop).toContainText('Converts music links between streaming services.');
     await expect(linkhop.locator('img')).toHaveAttribute('alt', 'Preview of linkhop');
     await expect(linkhop.locator('.meta')).toHaveText('v9.9.9 · last commit 2026-09-17');
-    await expect(linkhop.locator('.live')).toHaveText('live · linkhop.paul.wtf');
-    const tidalwave = page.locator('#projects .pcard', { hasText: 'tidalwave' }).first();
+    await expect(linkhop.locator('.live')).toHaveText('live');
+    const tidalwave = project(page, 'tidalwave');
     await expect(tidalwave).toContainText('"On this day"');
     await expect(tidalwave.locator('.meta')).toHaveText('last commit 2026-11-07');
-    await expect(tidalwave.locator('.live')).toHaveText('down · tidalwave.paul.wtf');
-    await expect(page.locator('#projects .pcard')).toHaveCount(7);
+    await expect(tidalwave.locator('.live')).toHaveText('down');
+    await expect(page.locator('[data-project-pane]')).toHaveCount(7);
     await expect(page.locator('#projects')).toContainText('Custom plugins for Tidal Luna.');
-    await expect(page.locator('#hardware')).toContainText('Hosted at TubeHosting');
-    await expect(page.locator('#hardware')).toContainText('2× 4 TB NVMe (RAID 1, VM storage)');
+    await expect(page.locator('#homelab')).toContainText('Hosted at TubeHosting');
+    await expect(page.locator('#homelab')).toContainText('2× 4 TB NVMe (RAID 1, VM storage)');
   });
 
   test('sidefacts and contact', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/en');
+    await page.goto('/en#contact');
     const facts = page.locator('#sidefacts');
     await expect(facts).toContainText('My first electric car.');
-    await expect(facts.locator('.pax .meta')).toHaveText('Arctic fox · he/him · 22');
-    await expect(facts.locator('.pax .tag-label')).toHaveText(['likes', 'dislikes']);
-    await expect(facts.locator('.pax .tags').first()).toContainText('poking at things labeled "do not touch"');
+    await expect(facts.locator('#pax .meta')).toHaveText('Arctic fox · he/him · 22');
+    await expect(facts.locator('#pax .cat-label')).toHaveText(['likes', 'dislikes']);
+    await expect(facts.locator('#pax .tags').first()).toContainText('poking at things labeled "do not touch"');
     await expect(facts.locator('.cat', { hasText: 'Jessy' })).toContainText('Asleep more often than awake.');
     await expect(facts).toContainText('A little cuddle princess.');
     await expect(facts.locator('.cat img').first()).toHaveAttribute('alt', 'Eddy the cat');

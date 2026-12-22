@@ -1,23 +1,12 @@
 ---
 import { Image } from 'astro:assets';
-import { changelog, compareUrl, REPO } from '../data/changelog';
-import { commitDate } from '../data/github';
 import { toLang } from '../data/i18n';
 import { catImages } from '../data/sidefact-images';
 import { cats } from '../data/sidefacts';
-import { loadTil } from '../data/til-load';
 import { ui } from '../data/ui';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang];
-const keys = [
-  { key: '/', action: t.keybinds.launcher },
-  { key: 'T', action: t.keybinds.terminal },
-  { key: '?', action: t.keybinds.help },
-  { key: 'Esc', action: t.keybinds.close },
-];
-const releases = await changelog();
-const til = loadTil(lang);
 ---
 <section class="terminal overlay-window" data-terminal aria-label="Terminal" hidden>
   <button type="button" class="terminal-close" data-terminal-close aria-label={t.terminal.close} title={t.terminal.close}>✕</button>
@@ -58,57 +47,9 @@ const til = loadTil(lang);
   <p class="lock-track" data-lock-track hidden><span class="note" aria-hidden="true">♪</span> <span data-lock-track-text></span></p>
 </div>
 
-{til.length > 0 && (
-  <template data-text="til" data-label={t.windows.til} data-path="~/til">
-    <span class="path">~/til</span>
-    <h3>{t.windows.til}</h3>
-    <ol class="plain til">
-      {til.map((e) => (
-        <li>
-          <time datetime={e.date}>{commitDate(e.date, lang)}</time>
-          <p set:html={e.html} />
-          {e.link && <a class="repo source" href={e.link} target="_blank" rel="noopener noreferrer">{e.host} ↗</a>}
-        </li>
-      ))}
-    </ol>
-  </template>
-)}
-
-{releases && (
-  <template data-text="changelog" data-label={t.windows.changelog} data-path="~/tools/changelog">
-    <span class="path">~/tools/changelog</span>
-    <div class="changelog">
-      <h3>{t.changelog.title}</h3>
-      <ol class="plain releases">
-        {releases.map((r) => (
-          <li class="release">
-            <div class="release-head">
-              <a class="tag" href={compareUrl(r)} target="_blank" rel="noopener noreferrer" aria-label={t.changelog.compare(r.tag)}>{r.tag}</a>
-              {r.date && <time datetime={r.date}>{commitDate(r.date, lang)}</time>}
-            </div>
-            {r.changes.length > 0 ? (
-              <ul class="plain changes">
-                {r.changes.map((c) => (
-                  <li data-type={c.type}>
-                    <span class="kind">{t.changelog.kinds[c.type]}</span>
-                    <span class="text">{c.scope && <span class="scope">{c.scope}</span>}<span class="subject">{c.subject}</span></span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p class="maintenance">{t.changelog.maintenance}</p>
-            )}
-          </li>
-        ))}
-      </ol>
-      <a class="repo" href={`https://github.com/${REPO}/tags`} target="_blank" rel="noopener noreferrer">{t.changelog.all}</a>
-    </div>
-  </template>
-)}
-
 {cats.map((c) => {
   const id = c.name.toLowerCase();
-  const path = `~/sidefacts/${t.paths.cats}/${id}`;
+  const path = `~/sidefacts/${t.panes.cats}/${id}`;
   return (
     <template data-text={`cat:${id}`} data-label={c.name} data-path={path}>
       <span class="path">{path}</span>
@@ -116,19 +57,6 @@ const til = loadTil(lang);
     </template>
   );
 })}
-
-<template data-text="keys" data-label={t.keybinds.title} data-path="~/keybinds">
-  <span class="path">~/keybinds</span>
-  <h3>{t.keybinds.title}</h3>
-  <dl class="keys">
-    {keys.map(({ key, action }) => (
-      <div class="row">
-        <dt><kbd>{key}</kbd></dt>
-        <dd>{action}</dd>
-      </div>
-    ))}
-  </dl>
-</template>
 
 <style is:global>
   .overlay {

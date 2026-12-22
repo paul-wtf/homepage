@@ -121,10 +121,13 @@ function render(root: HTMLElement, c: Cluster): void {
   }
 }
 
-export function fillCluster(scope: ParentNode = document): void {
+function fillCluster(): void {
+  const root = document.querySelector<HTMLElement>('[data-cluster]');
+  if (!root) return;
   const c = latest()?.cluster;
-  if (!c) return;
-  for (const root of scope.querySelectorAll<HTMLElement>('[data-cluster]')) render(root, c);
+  root.hidden = !c;
+  if (c) render(root, c);
 }
 
-subscribe(() => fillCluster());
+subscribe(fillCluster);
+fillCluster();

@@ -1,0 +1,139 @@
+---
+import { toLang } from '../../data/i18n';
+import type { PaneId, PlaceId } from '../../data/places';
+import { ui } from '../../data/ui';
+
+interface Props {
+  place: Exclude<PlaceId, 'start'>;
+  tabs?: readonly PaneId[];
+}
+
+const { place, tabs } = Astro.props;
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+---
+<article class="window win" data-win>
+  <p class="path">~/{t.places[place].replaceAll(' ', '-')}</p>
+  {tabs && (
+    <div class="tabs js-only" role="tablist" aria-label={t.sections[place]}>
+      {tabs.map((id, i) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${id}`}
+          aria-controls={id}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          hidden={id === 'music'}
+        >{t.panes[id]}</button>
+      ))}
+    </div>
+  )}
+  <slot />
+</article>
+
+<style is:global>
+  .win {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(520px, 42cqw);
+    min-width: 0;
+    padding: 14px 22px 20px;
+    border-radius: var(--r-window);
+  }
+  /* Centred, the tabs would move away from the pointer with each change of height. */
+  .win:has(> .panes) {
+    align-self: start;
+    margin-top: clamp(0px, 5svh, 60px);
+  }
+  .win .path {
+    color: var(--overlay2);
+    font-size: 0.72rem;
+  }
+  .win p {
+    margin: 0;
+    color: var(--subtext0);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .win h3 { font-size: 1.1rem; }
+  .win .plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--subtext0);
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+  .win .cat-label {
+    display: block;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    text-transform: lowercase;
+  }
+  .win .meta {
+    color: var(--overlay2);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .win .text-link {
+    width: fit-content;
+    color: var(--teal);
+    font-size: 0.82rem;
+    text-underline-offset: 3px;
+  }
+  .win .text-link:hover { color: var(--text); }
+  .win .wide {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 7;
+    border-radius: var(--r-chip);
+    background: var(--crust);
+    object-fit: cover;
+  }
+
+  .win :is(.tabs, .houses) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .win :is(.tabs, .houses) button {
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext1);
+    font: inherit;
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+  .win :is(.tabs, .houses) button:hover {
+    background: var(--surface1);
+    color: var(--text);
+  }
+  .win :is(.tabs, .houses) button:is([aria-selected='true'], [aria-pressed='true']) {
+    background: var(--teal);
+    color: var(--crust);
+    font-weight: 700;
+  }
+  .win :is(.tabs, .houses) button[hidden] { display: none; }
+
+  html:not(.js) .panes > * + * { margin-top: 2rem; }
+  html.js .panes:not([data-ready]) > :not(:first-child) { display: none; }
+
+  @media (max-width: 860px) {
+    .win {
+      width: 100%;
+      padding: 14px 16px 18px;
+    }
+    .win:has(> .panes) { margin-top: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .win :is(.tabs, .houses) button { transition: none; }
+  }
+</style>

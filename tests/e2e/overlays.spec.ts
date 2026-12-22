@@ -200,9 +200,10 @@ test.describe('overlay stack', () => {
 
   test('every text starts with its path and carries no ids', async ({ page }) => {
     await page.goto('/');
-    const texts = await page.$$eval('template[data-text]', (els) =>
+    const texts = await page.$$eval(':is(section, template)[data-text]', (els) =>
       els.map((e) => {
-        const { content, dataset } = e as HTMLTemplateElement;
+        const { dataset } = e as HTMLElement;
+        const content = e instanceof HTMLTemplateElement ? e.content : e;
         const first = content.firstElementChild;
         return {
           text: `${dataset.text} ${dataset.label} ${dataset.path}`,
@@ -214,11 +215,11 @@ test.describe('overlay stack', () => {
     expect(texts.map((t) => t.text)).toEqual([
       'til Heute gelernt ~/til',
       'changelog Changelog ~/tools/changelog',
+      'keys Tastenkürzel ~/keybinds',
       'cat:eddy Eddy ~/sidefacts/katzen/eddy',
       'cat:lily Lily ~/sidefacts/katzen/lily',
       'cat:lucky Lucky ~/sidefacts/katzen/lucky',
       'cat:jessy Jessy ~/sidefacts/katzen/jessy',
-      'keys Tastenkürzel ~/keybinds',
     ]);
     for (const t of texts) expect(t).toMatchObject({ startsWithPath: true, bad: 0 });
   });
@@ -339,7 +340,6 @@ test.describe('keys', () => {
     expect(await scrolled(page)).toBe(0);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('main')).not.toHaveAttribute('inert');
-    await expect(page.locator('.window.is-focus')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 
@@ -370,13 +370,13 @@ test.describe('go', () => {
       ['go über mich', '#about'],
       ['ws 2', '#projects'],
       ['go über-mich', '#about'],
-      ['go 3', '#tools'],
-      ['go setup', '#tools'],
+      ['go 3', '#setup'],
+      ['go setup', '#setup'],
       ['go sidefacts', '#sidefacts'],
       ['go projects/linkhop', '#projects'],
-      ['go start', '#top'],
+      ['go start', '#start'],
       ['go projekte/System-Setup', '#projects'],
-      ['go 0', '#top'],
+      ['go 0', '#start'],
     ]) {
       await run(page, line);
       await expect(page.locator('.term-row').last()).toHaveClass(/is-ok/);
@@ -386,20 +386,20 @@ test.describe('go', () => {
     await expect(page.locator('.term-row.is-err')).toHaveCount(0);
   });
 
-  test('homelab opens the live drawer, and leads to the hardware without data', async ({ page }) => {
+  test('homelab is reached with and without data', async ({ page }) => {
     await mockStatus(page);
     await page.goto('/');
     await expect(page.locator('[data-live="server"]')).toBeVisible();
     await showTerminal(page);
     await run(page, 'go homelab');
-    await expectAt(page, '[data-live-drawer]');
-    await expect(page.locator('[data-drawer-server]')).toBeVisible();
+    await expectAt(page, '#homelab');
+    await expect(page.locator('#homelab [data-server]')).toBeVisible();
 
     await page.unroute('**/api/status');
     await page.route('**/api/status', (route) => route.abort());
     await openTerminal(page);
     await run(page, 'go 5');
-    await expectAt(page, '#hardware');
+    await expectAt(page, '#homelab');
   });
 
   test('unknown and missing places are errors', async ({ page }) => {

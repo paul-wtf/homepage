@@ -1,0 +1,167 @@
+---
+import { contactIcons, contacts, emailParts } from '../../data/contact';
+import { toLang } from '../../data/i18n';
+import { ui } from '../../data/ui';
+import Place from './Place.astro';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang].contact;
+const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg'] as const).map(
+  (kind) => contacts.find((c) => c.kind === kind)!
+);
+---
+<Place id="contact">
+  <div class="reach">
+    <a class="mail" data-contact="email" data-email-user={emailParts.user} data-email-domain={emailParts.domain}>
+      <span data-email-text>{t.showEmail}</span>
+    </a>
+
+    <div class="cards">
+      <a class="window window--focusable tile" data-contact="github" href={github.href} target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.github} /></svg>
+        <span class="text">
+          <span class="label">{github.label}</span>
+          <span class="value">{github.value}</span>
+        </span>
+      </a>
+
+      <button type="button" class="window window--focusable tile" data-contact="discord" data-discord={discord.value}>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.discord} /></svg>
+        <span class="text">
+          <span class="label">{discord.label}</span>
+          <span class="value" role="status" data-discord-text>{discord.value}</span>
+          <span class="sr-only">{t.copyHint}</span>
+        </span>
+      </button>
+      <noscript>
+        <div class="window tile">
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.discord} /></svg>
+          <span class="text">
+            <span class="label">{discord.label}</span>
+            <span class="value">{discord.value}</span>
+          </span>
+        </div>
+      </noscript>
+
+      <a class="window window--focusable tile" data-contact="youtube" href={youtube.href} target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.youtube} /></svg>
+        <span class="text">
+          <span class="label">{youtube.label}</span>
+          <span class="value">{youtube.value}</span>
+        </span>
+      </a>
+
+      <div class="window gpg">
+        <a class="window--focusable tile" data-contact="gpg" href={gpg.href}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.gpg} /></svg>
+          <span class="text">
+            <span class="label">{gpg.label}</span>
+            <span class="value">{gpg.value}</span>
+            <span class="sr-only">{t.keyHint}</span>
+          </span>
+        </a>
+        <button type="button" class="copy" data-gpg-copy={gpg.value} aria-label={t.copyFingerprint} title={t.copyFingerprint}>
+          <span role="status" data-gpg-copy-text>{t.copy}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</Place>
+
+<style>
+  .reach {
+    align-self: end;
+    width: 100%;
+    padding-bottom: clamp(4px, 5svh, 48px);
+  }
+  .mail {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 1.6rem;
+    color: var(--ink);
+    font-size: clamp(1.6rem, 6.4vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 1.1;
+    text-decoration: none;
+  }
+  .mail[href]:hover { color: var(--ink-accent); }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr);
+    gap: 10px;
+  }
+  noscript { display: contents; }
+  .cards .window { border-radius: var(--r-window); }
+  .tile {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+    padding: 0.8rem 1rem;
+    border: 0;
+    border-radius: var(--r-window);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+  }
+  button.tile { cursor: pointer; }
+  .tile svg {
+    flex-shrink: 0;
+    color: var(--teal);
+  }
+  .text { min-width: 0; }
+  .label {
+    display: block;
+    color: var(--overlay2);
+    font-size: 0.72rem;
+  }
+  .value {
+    display: block;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 0.86rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .copied .value { color: var(--green); }
+
+  .gpg {
+    display: flex;
+    min-width: 0;
+  }
+  .gpg .tile { flex: 1; }
+  .gpg .value {
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+  }
+  .copy {
+    flex-shrink: 0;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--r-window);
+    background: none;
+    color: var(--subtext0);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease);
+  }
+  .copy:hover { color: var(--text); }
+  .copy.copied { color: var(--green); }
+
+  @media (max-width: 1080px) {
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gpg { grid-column: 1 / -1; }
+  }
+  @media (max-width: 860px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cards > [data-contact='youtube'] { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .copy { transition: none; }
+  }
+</style>

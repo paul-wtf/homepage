@@ -1,29 +1,34 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Nav from './Nav.astro';
-import Hero from './Hero.astro';
-import About from './About.astro';
-import Projects from './Projects.astro';
-import Tools from './Tools.astro';
-import Hardware from './Hardware.astro';
-import Sidefacts from './Sidefacts.astro';
-import TilSection from './TilSection.astro';
-import LiveDrawer from './LiveDrawer.astro';
-import Contact from './Contact.astro';
 import Overlays from './Overlays.astro';
+import About from './places/About.astro';
+import Contact from './places/Contact.astro';
+import Extras from './places/Extras.astro';
+import Homelab from './places/Homelab.astro';
+import Projects from './places/Projects.astro';
+import Setup from './places/Setup.astro';
+import Sidefacts from './places/Sidefacts.astro';
+import Start from './places/Start.astro';
 ---
 <Layout>
   <Nav />
   <main>
-    <Hero />
+    <Start />
     <About />
     <Projects />
-    <Tools />
-    <Hardware />
+    <Setup />
     <Sidefacts />
-    <TilSection />
-    <LiveDrawer />
+    <Homelab />
     <Contact />
+    <Extras />
   </main>
   <Overlays />
 </Layout>
+
+<style>
+  main {
+    margin: 0 var(--frame) var(--frame);
+    container-type: inline-size;
+  }
+</style>

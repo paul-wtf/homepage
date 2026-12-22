@@ -1,43 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, prepare, run, showTerminal, status } from './term';
+import { cluster, mockStatus, node, prepare, run, showTerminal, status } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-const node = (name: string, over: Record<string, unknown> = {}) => ({
-  name,
-  ready: true,
-  uptime_s: 286_980,
-  storage_used: 153_792_188_416,
-  storage_total: 528_343_535_616,
-  ...over,
-});
+const card = (page: Page) => page.locator('#homelab [data-cluster]');
 
-export const cluster = (over: Record<string, unknown> = {}) => ({
-  nodes_total: 3,
-  nodes_ready: 3,
-  pods: 168,
-  workloads: 75,
-  services: 15,
-  kubernetes: { version: '1.36', distribution: 'RKE2' },
-  nodes: [
-    node('server01'),
-    node('server02', { uptime_s: 283_616, storage_used: 177_507_315_712, storage_total: 316_967_923_712 }),
-    node('server03', { uptime_s: 199_955, storage_used: 154_977_693_696, storage_total: 211_181_367_296 }),
-  ],
-  storage_used: 486_277_197_824,
-  storage_total: 1_056_492_826_624,
-  cpu_temp_c: 75.2,
-  nvme_temp_c: 72.9,
-  ...over,
-});
-
-const drawer = (page: Page) => page.locator('[data-live-drawer]');
-const card = (page: Page) => drawer(page).locator('[data-cluster]');
-
-async function openDrawer(page: Page, path = '/') {
+async function openHomelab(page: Page, path = '/') {
   await page.goto(path);
-  await drawer(page).locator('summary').click();
-  await expect(drawer(page).locator('[data-drawer-server]')).toBeVisible();
+  await expect(page.locator('#homelab [data-server]')).toBeVisible();
 }
 
 async function openTerminal(page: Page) {
@@ -46,21 +16,21 @@ async function openTerminal(page: Page) {
   await showTerminal(page);
 }
 
-test.describe('homelab in the live drawer', () => {
+test.describe('cluster in the homelab window', () => {
   test.beforeEach(async ({ page }) => prepare(page));
 
   test('is absent without a cluster', async ({ page }) => {
     await mockStatus(page, status());
-    await openDrawer(page);
+    await openHomelab(page);
     await expect(card(page)).toBeHidden();
   });
 
   test('shows the summary, the nodes, the storage and the temperatures', async ({ page }) => {
     await mockStatus(page, status({ cluster: cluster() }));
-    await openDrawer(page);
+    await openHomelab(page);
     const w = card(page);
     await expect(w).toBeVisible();
-    await expect(w.locator('h3')).toHaveText('homelab');
+    await expect(w.locator('h3')).toHaveText('Cluster');
     const stats = w.locator('[data-cluster-stats] > div');
     await expect(stats.locator('dt')).toHaveText(['nodes', 'pods', 'workloads', 'dienste', 'kubernetes']);
     await expect(stats.locator('dd')).toHaveText(['3/3', '168', '75', '15', '1.36 · RKE2']);
@@ -85,7 +55,7 @@ test.describe('homelab in the live drawer', () => {
       page,
       status({ cluster: cluster({ nodes_ready: 2, nodes: [node('server01'), node('server02', { ready: false })] }) })
     );
-    await openDrawer(page);
+    await openHomelab(page);
     const w = card(page);
     await expect(w.locator('[data-cluster-stats] dd').first()).toHaveText('2/3');
     const dot = w.locator('[data-cluster-nodes] li').nth(1).locator('.dot');
@@ -103,7 +73,7 @@ test.describe('homelab in the live drawer', () => {
         },
       })
     );
-    await openDrawer(page);
+    await openHomelab(page);
     const w = card(page);
     await expect(w.locator('[data-cluster-stats] dt')).toHaveText(['pods']);
     await expect(w.locator('[data-cluster-stats] dd')).toHaveText(['12']);
@@ -123,7 +93,7 @@ test.describe('homelab in the live drawer', () => {
       route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' })
     );
     await page.route('**/api/status', (route) => route.fulfill({ json: body }));
-    await openDrawer(page);
+    await openHomelab(page);
     await expect(card(page)).toBeHidden();
     body = status({ cluster: cluster() });
     await page.clock.runFor(30_000);
@@ -135,7 +105,7 @@ test.describe('homelab in the live drawer', () => {
 
   test('ignores a malformed cluster', async ({ page }) => {
     await mockStatus(page, status({ cluster: { nodes: 'three', pods: 'many' } }));
-    await openDrawer(page);
+    await openHomelab(page);
     await expect(card(page)).toBeHidden();
   });
 
@@ -160,7 +130,7 @@ test.describe('homelab in the live drawer', () => {
 
   test('english', async ({ page }) => {
     await mockStatus(page, status({ cluster: cluster() }));
-    await openDrawer(page, '/en');
+    await openHomelab(page, '/en');
     const w = card(page);
     await expect(w.locator('[data-cluster-stats] dt')).toHaveText(['nodes', 'pods', 'workloads', 'services', 'kubernetes']);
     await expect(w.locator('[data-cluster-nodes] li').nth(0).locator('.up')).toHaveText('up 3 days');

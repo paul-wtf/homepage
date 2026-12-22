@@ -11,14 +11,6 @@ const de = {
   },
   nav: {
     label: 'Hauptnavigation',
-    sections: {
-      about: 'über mich',
-      projects: 'projekte',
-      tools: 'tools',
-      hardware: 'hardware',
-      sidefacts: 'sidefacts',
-      contact: 'kontakt',
-    },
     language: 'Sprache',
     languages: { de: 'Deutsch', en: 'English' },
     theme: 'Farbschema',
@@ -33,22 +25,30 @@ const de = {
     homelab: 'homelab',
     contact: 'kontakt',
   },
-  hero: {
-    cta: 'Projekte ansehen →',
-    portraitAlt: 'Foto von Paul Reitmayer',
+  panes: {
+    hardware: 'hardware',
+    tools: 'tools',
+    car: 'auto',
+    pax: 'pax',
+    cats: 'katzen',
+    music: 'musik',
   },
   sections: {
     about: 'Über mich',
     projects: 'Projekte',
-    tools: 'Tools',
-    hardware: 'Hardware',
+    setup: 'Setup',
     sidefacts: 'Wenn ich nicht vor dem Bildschirm sitze',
-    sidefactsShort: 'Sidefacts',
+    homelab: 'Homelab',
     contact: 'Kontakt',
+  },
+  about: {
+    portraitAlt: 'Foto von Paul Reitmayer',
   },
   projects: {
     previewAlt: (name: string) => `Vorschau von ${name}`,
     lastCommit: 'letzter Commit',
+    choose: 'Projekt wählen',
+    next: 'nächstes Haus',
   },
   sidefacts: {
     likes: 'mag',
@@ -61,7 +61,6 @@ const de = {
     copy: 'Kopieren',
     copyFingerprint: 'GPG-Fingerprint kopieren',
     copyHint: '— Benutzernamen in Zwischenablage kopieren',
-    mailHint: '— in Mail-Client öffnen',
     keyHint: '— öffentlichen Schlüssel herunterladen',
   },
   live: {
@@ -106,9 +105,6 @@ const de = {
     toastPlaying: 'läuft jetzt',
     toastRecent: 'zuletzt gehört',
     toastClose: 'Benachrichtigung schließen',
-    drawerTitle: 'Live-Status',
-    drawerToggle: 'Server, Wetter, Homelab und Musik-Woche ein- oder ausklappen',
-    homelab: 'Homelab',
   },
   week: {
     title: 'Meine Woche',
@@ -121,6 +117,7 @@ const de = {
     link: 'Mehr auf tidalwave',
   },
   cluster: {
+    title: 'Cluster',
     nodes: 'nodes',
     pods: 'pods',
     workloads: 'workloads',
@@ -170,11 +167,19 @@ const de = {
   windows: {
     changelog: 'Changelog',
     til: 'Heute gelernt',
+    portrait: 'Porträt',
+    workstation: 'Workstation',
+    laptop: 'Laptop',
+    tools: 'Tools',
+    car: 'BMW',
+    pax: 'Pax',
+    cats: 'Katzen',
+    music: 'Musik',
+    server: 'Server',
   },
   paths: {
     about: 'über-mich',
     projects: 'projekte',
-    cats: 'katzen',
     contact: 'kontakt',
   },
   terminal: {
@@ -267,14 +272,6 @@ const en: Ui = {
   },
   nav: {
     label: 'Main navigation',
-    sections: {
-      about: 'about',
-      projects: 'projects',
-      tools: 'tools',
-      hardware: 'hardware',
-      sidefacts: 'sidefacts',
-      contact: 'contact',
-    },
     language: 'Language',
     languages: { de: 'Deutsch', en: 'English' },
     theme: 'Theme',
@@ -289,22 +286,30 @@ const en: Ui = {
     homelab: 'homelab',
     contact: 'contact',
   },
-  hero: {
-    cta: 'See the projects →',
-    portraitAlt: 'Photo of Paul Reitmayer',
+  panes: {
+    hardware: 'hardware',
+    tools: 'tools',
+    car: 'car',
+    pax: 'pax',
+    cats: 'cats',
+    music: 'music',
   },
   sections: {
     about: 'About',
     projects: 'Projects',
-    tools: 'Tools',
-    hardware: 'Hardware',
+    setup: 'Setup',
     sidefacts: 'When I am away from the screen',
-    sidefactsShort: 'Sidefacts',
+    homelab: 'Homelab',
     contact: 'Contact',
+  },
+  about: {
+    portraitAlt: 'Photo of Paul Reitmayer',
   },
   projects: {
     previewAlt: (name) => `Preview of ${name}`,
     lastCommit: 'last commit',
+    choose: 'Pick a project',
+    next: 'next house',
   },
   sidefacts: {
     likes: 'likes',
@@ -317,7 +322,6 @@ const en: Ui = {
     copy: 'Copy',
     copyFingerprint: 'Copy GPG fingerprint',
     copyHint: ', copy the username to the clipboard',
-    mailHint: ', open in your mail client',
     keyHint: ', download the public key',
   },
   live: {
@@ -362,9 +366,6 @@ const en: Ui = {
     toastPlaying: 'now playing',
     toastRecent: 'last played',
     toastClose: 'Close notification',
-    drawerTitle: 'Live status',
-    drawerToggle: 'Expand or collapse server, weather, homelab and music week',
-    homelab: 'Homelab',
   },
   week: {
     title: 'My week',
@@ -377,6 +378,7 @@ const en: Ui = {
     link: 'More on tidalwave',
   },
   cluster: {
+    title: 'Cluster',
     nodes: 'nodes',
     pods: 'pods',
     workloads: 'workloads',
@@ -426,11 +428,19 @@ const en: Ui = {
   windows: {
     changelog: 'Changelog',
     til: 'Today I learned',
+    portrait: 'Portrait',
+    workstation: 'Workstation',
+    laptop: 'Laptop',
+    tools: 'Tools',
+    car: 'BMW',
+    pax: 'Pax',
+    cats: 'Cats',
+    music: 'Music',
+    server: 'Server',
   },
   paths: {
     about: 'about',
     projects: 'projects',
-    cats: 'cats',
     contact: 'contact',
   },
   terminal: {

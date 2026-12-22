@@ -52,7 +52,7 @@ test.describe('TIL window', () => {
     await expect(w.locator('.til > li').nth(0).locator('p')).toHaveText('Fixture entry in English with bold and a link.');
   });
 
-  test('til.xml serves an RSS feed and scroll mode shows TIL entries', async ({ page, request }) => {
+  test('til.xml serves an RSS feed and the page carries the TIL entries', async ({ page, request }) => {
     const res = await request.get('/til.xml');
     expect(res.status()).toBe(200);
     const xml = await res.text();
@@ -60,7 +60,7 @@ test.describe('TIL window', () => {
     expect(xml).toContain('Fixture-Eintrag auf Deutsch');
 
     await page.goto('/');
-    await expect(page.locator('#til .til-list > li')).toHaveCount(3);
+    await expect(page.locator('#til .til > li')).toHaveCount(3);
     await expect(page.locator('head link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
       'href',
       '/til.xml'

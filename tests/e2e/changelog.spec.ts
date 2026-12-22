@@ -61,6 +61,6 @@ test.describe('changelog window', () => {
     await expect(w.locator('.release').nth(0).locator('.kind')).toHaveText(['new', 'new', 'fix']);
     await expect(w.locator('.release').nth(0).locator('.subject').first()).toHaveText('fixture window with a launcher entry');
     await expect(w.locator('.maintenance')).toHaveText('maintenance only');
-    await expect(w.locator('.changelog > .repo')).toHaveText('all tags on GitHub');
+    await expect(w.locator('.repo')).toHaveText('all tags on GitHub');
   });
 });

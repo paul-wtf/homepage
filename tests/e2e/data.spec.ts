@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { parse } from '../../src/scripts/live/status';
-import { showLauncher, textWindow } from './term';
+import { project, showLauncher, textWindow } from './term';
 
 test('snow depth parses to a number, or null when the API does not send it', () => {
   const snow = (extra: object) => parse({ weather: { temp_c: -2, code: 71, wind_kmh: 5, ...extra } }).weather?.snow_cm;
@@ -27,9 +27,8 @@ test('projects with live urls link both live site and github repo', async ({ pag
     ['tidalwave', 'https://tidalwave.paul.wtf', 'https://github.com/paul-wtf/tidalwave'],
     ['studyrun', 'https://studyrun.paul.wtf', 'https://github.com/paul-wtf/studyrun'],
   ]) {
-    const card = page.locator('#projects .pcard', { hasText: name }).first();
-    await expect(card.locator('a.primary-link')).toHaveAttribute('href', live);
-    await expect(card.locator('a.repo')).toHaveAttribute('href', repo);
+    await expect(project(page, name).locator('a.btn')).toHaveAttribute('href', live);
+    await expect(project(page, name).locator('a.repo')).toHaveAttribute('href', repo);
   }
 });
 
@@ -41,8 +40,8 @@ test('tools list Neovim as the editor', async ({ page }) => {
 
 test('the rodecaster bridge carries its current name and targets', async ({ page }) => {
   await page.goto('/');
-  const card = page.locator('#projects .pcard', { hasText: 'rodecaster-volume-bridge' });
-  await expect(card).toHaveAttribute('href', 'https://github.com/paul-wtf/rodecaster-volume-bridge');
+  const card = project(page, 'rodecaster-volume-bridge');
+  await expect(card.locator('a')).toHaveAttribute('href', 'https://github.com/paul-wtf/rodecaster-volume-bridge');
   await expect(card).toContainText('Spotify');
   await expect(card).toContainText('Tidal');
   await expect(page.locator('#projects')).not.toContainText('rodecaster-tidal-bridge');
@@ -50,16 +49,16 @@ test('the rodecaster bridge carries its current name and targets', async ({ page
 
 test('tidalwave mentions the insights page', async ({ page }) => {
   await page.goto('/');
-  const card = page.locator('#projects .pcard', { hasText: 'tidalwave' }).first();
+  const card = project(page, 'tidalwave');
   for (const word of ['Insights', 'Streaks', 'Rekorde', 'Heatmap', 'Entdeckungen', 'An diesem Tag']) {
     await expect(card).toContainText(word);
   }
 });
 
 test.describe('project meta from the build', () => {
-  test('release tag and last commit show on the card', async ({ page }) => {
+  test('release tag and last commit show on the project', async ({ page }) => {
     await page.goto('/');
-    const meta = page.locator('#projects .pcard', { hasText: 'linkhop' }).first().locator('.meta');
+    const meta = project(page, 'linkhop').locator('.meta');
     await expect(meta).toContainText('v9.9.9');
     await expect(meta).toContainText('letzter Commit 17.09.2026');
     await expect(meta.locator('time')).toHaveAttribute('datetime', '2026-09-17T17:20:54Z');
@@ -67,15 +66,15 @@ test.describe('project meta from the build', () => {
 
   test('a project without a release only shows the commit date, in Berlin time', async ({ page }) => {
     await page.goto('/');
-    const meta = page.locator('#projects .pcard', { hasText: 'tidalwave' }).first().locator('.meta');
+    const meta = project(page, 'tidalwave').locator('.meta');
     await expect(meta).toHaveText('letzter Commit 07.11.2026');
   });
 
   test('a project without data renders no meta element', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#projects .pcard')).toHaveCount(7);
-    await expect(page.locator('#projects .pcard .meta')).toHaveCount(2);
-    await expect(page.locator('#projects .pcard', { hasText: 'System-Setup' }).locator('.meta')).toHaveCount(0);
+    await expect(page.locator('[data-project-pane]')).toHaveCount(7);
+    await expect(page.locator('[data-project-pane] .meta')).toHaveCount(2);
+    await expect(project(page, 'System-Setup').locator('.meta')).toHaveCount(0);
   });
 
   test('live /api/github refreshes repo meta and changelog', async ({ page }) => {
@@ -101,9 +100,9 @@ test.describe('project meta from the build', () => {
     );
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto('/');
-    const linkhop = page.locator('#projects .pcard', { hasText: 'linkhop' }).first().locator('.meta');
+    const linkhop = project(page, 'linkhop').locator('.meta');
     await expect(linkhop).toHaveText('v10.0.0 · letzter Commit 01.12.2026');
-    const studyrun = page.locator('#projects .pcard', { hasText: 'studyrun' }).first().locator('.meta');
+    const studyrun = project(page, 'studyrun').locator('.meta');
     await expect(studyrun).toHaveText('v0.1.0 · letzter Commit 01.12.2026');
 
     await showLauncher(page, 'changelog');

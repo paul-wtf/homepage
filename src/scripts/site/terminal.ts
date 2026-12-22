@@ -1,13 +1,13 @@
 import { about } from '../../data/about';
 import { contacts, emailParts } from '../../data/contact';
 import { laptop, server as hardwareServer, workstation } from '../../data/hardware';
-import { PLACES } from '../../data/places';
+import { PANES, PLACES } from '../../data/places';
 import { projects } from '../../data/projects';
 import { cats, pax, paxAge } from '../../data/sidefacts';
 import { nixLogo, tools } from '../../data/tools';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
-import type { Status } from '../live/status';
+import { latest, type Status } from '../live/status';
 import { bytes, share, stats, storage, temps, uptime } from '../live/cluster';
 import { FLAVORS, currentFlavor, isFlavor, setFlavor } from '../theme';
 import { parseMoonPhase, PREVIEW_PRESETS, PREVIEW_SCENES, setWallpaperPreview } from '../wallpaper/scene';
@@ -34,7 +34,7 @@ const PROMPT = `${HOST} ~>`;
 const PLACE_NAMES = PLACES.map((id) => ui[lang].places[id].replaceAll(' ', '-'));
 const FILES = [paths.about, paths.contact, paths.projects, 'hardware', 'tools', 'pax', 'pubkey'];
 const SITE = 'https://paul.wtf';
-const CAT_DIR = paths.cats;
+const CAT_DIR = ui[lang].panes.cats;
 const CAT_NAMES = cats.map((c) => c.name.toLowerCase());
 const LINKHOP = 'https://linkhop.paul.wtf/api/v1/convert';
 const LINKHOP_SEARCH = 'https://linkhop.paul.wtf/api/v1/search';
@@ -99,10 +99,16 @@ export const launchable: Launchable[] = COMMANDS.filter(([usage]) => !SESSION_ON
 
 export const isCommand = (name: string): boolean => [...COMMAND_NAMES, ...UNLISTED].includes(name);
 
+const paneNames = (): string[] =>
+  Object.values(PANES)
+    .flat()
+    .filter((id) => id !== 'music' || latest()?.week)
+    .map((id) => ui[lang].panes[id]);
+
 const ARGUMENTS: Record<string, () => string[]> = {
   cat: () => [...FILES, ...CAT_NAMES, ...CAT_NAMES.map((n) => `${CAT_DIR}/${n}`)],
   ls: () => [`${CAT_DIR}/`],
-  go: () => [...PLACE_NAMES, ...projects.map((p) => `${paths.projects}/${p.name}`)],
+  go: () => [...PLACE_NAMES, ...paneNames(), ...projects.map((p) => `${paths.projects}/${p.name}`)],
   open: () => projects.map((p) => p.name),
   man: () => ['paul'],
   theme: () => [...FLAVORS],
@@ -335,11 +341,11 @@ function homelab(status: Status | null): TermOutput {
 const text = (el: Element | null | undefined): string => el?.textContent?.trim() ?? '';
 
 function changelog(): TermOutput {
-  const tpl = document.querySelector<HTMLTemplateElement>('template[data-text="changelog"]');
-  if (!tpl) return lines(`changelog: ${t.unavailable}`);
+  const releases = document.querySelectorAll('#changelog .release');
+  if (!releases.length) return lines(`changelog: ${t.unavailable}`);
   const width = Math.max(...Object.values(ui[lang].changelog.kinds).map((k) => k.length));
   const out: string[] = [];
-  for (const r of tpl.content.querySelectorAll('.release')) {
+  for (const r of releases) {
     if (out.length) out.push('');
     out.push([text(r.querySelector('.tag')), text(r.querySelector('time'))].filter(Boolean).join('  '));
     const changes = [...r.querySelectorAll('.changes li')];
@@ -353,10 +359,10 @@ function changelog(): TermOutput {
 }
 
 function til(): TermOutput {
-  const tpl = document.querySelector<HTMLTemplateElement>('template[data-text="til"]');
-  if (!tpl) return lines(`til: ${t.unavailable}`);
+  const items = [...document.querySelectorAll('#til .til > li')];
+  if (!items.length) return lines(`til: ${t.unavailable}`);
   return lines(
-    ...[...tpl.content.querySelectorAll('.til > li')].flatMap((li) => {
+    ...items.flatMap((li) => {
       const date = text(li.querySelector('time'));
       const link = li.querySelector<HTMLAnchorElement>('a.source')?.href;
       return [`${date}  ${text(li.querySelector('p'))}`, ...(link ? [`${' '.repeat(date.length + 2)}${link}`] : [])];

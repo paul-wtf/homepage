@@ -1,0 +1,78 @@
+---
+import { about } from '../../data/about';
+import { toLang } from '../../data/i18n';
+import Place from './Place.astro';
+
+const lang = toLang(Astro.currentLocale);
+---
+<Place id="start">
+  <div class="hello">
+    <h1>Paul <em>Reitmayer</em></h1>
+    <p class="tagline">{about[lang].tagline}</p>
+    <p class="weather" data-weather-line hidden></p>
+  </div>
+</Place>
+
+<style>
+  .hello {
+    align-self: start;
+    padding-top: clamp(4px, 6svh, 70px);
+  }
+  h1 {
+    color: var(--ink);
+    font-size: clamp(2.8rem, min(8.4vw, 17svh), 8rem);
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.96;
+  }
+  h1 em {
+    display: block;
+    color: var(--ink-accent);
+    font-style: normal;
+  }
+  p {
+    margin: 0;
+    max-width: 44ch;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .tagline {
+    margin-top: 1.4rem;
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  .weather {
+    margin-top: 0.8rem;
+    font-size: 0.9rem;
+  }
+  @media (min-width: 961px) {
+    .weather { display: none; }
+  }
+  @media (max-width: 860px) {
+    .hello { padding: 14px 4px 0; }
+    .tagline { font-size: 1rem; }
+  }
+</style>
+
+<script>
+  import { ui } from '../../data/ui';
+  import { lang } from '../../scripts/lang';
+  import { condition, deg } from '../../scripts/live/format';
+  import { latest, subscribe } from '../../scripts/live/status';
+
+  const line = document.querySelector<HTMLElement>('[data-weather-line]')!;
+
+  function render(): void {
+    const weather = latest()?.weather;
+    line.hidden = !weather;
+    if (!weather) return;
+    line.textContent = [
+      deg(weather.temp_c),
+      condition(weather.code, weather.is_day).text,
+      ui[lang].live.atHome,
+    ].join(', ');
+  }
+
+  subscribe(render);
+  render();
+</script>

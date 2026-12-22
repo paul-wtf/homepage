@@ -14,6 +14,12 @@ export function revealEmail(): void {
     ?.replaceChildren(emailUser, document.createElement('wbr'), `@${emailDomain}`);
 }
 
+// The link can be on screen before its place is reached. The browser then follows the new href.
+mail?.addEventListener('click', revealEmail);
+mail?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') revealEmail();
+});
+
 document.addEventListener('click', async (event) => {
   const target = event.target as Element | null;
 

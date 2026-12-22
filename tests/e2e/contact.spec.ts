@@ -48,7 +48,8 @@ test.describe('the mail link before the place is reached', () => {
     },
   };
 
-  for (const [width, height] of [[390, 844], [320, 640], [1280, 600]]) {
+  // Low enough to scroll without snapping, the only way to rest above the contact place.
+  for (const [width, height] of [[390, 540], [320, 540], [700, 400]]) {
     for (const [name, use] of Object.entries(ways)) {
       test(`${name} reveals the address and follows it at ${width}x${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
@@ -59,8 +60,8 @@ test.describe('the mail link before the place is reached', () => {
         client.on('Page.frameRequestedNavigation', (e) => opened.push(e.url));
         await page.goto('/');
         await page.evaluate(() => {
-          const { top } = document.querySelector('#contact')!.getBoundingClientRect();
-          scrollTo(0, scrollY + top - innerHeight * 0.36);
+          document.querySelector('#contact .mail')!.scrollIntoView({ block: 'end' });
+          document.querySelector('#view')!.scrollBy(0, 4);
         });
         const mail = page.locator('#contact .mail');
         await expect(page.locator('#top-nav [data-section="homelab"]')).toHaveAttribute('aria-current', 'true');

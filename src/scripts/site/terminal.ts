@@ -515,7 +515,8 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
         ...COMMANDS.map(([c, d]) => `${c.padEnd(width)}  ${d}`),
         '',
         t.helpTab,
-        t.helpClose
+        t.helpClose,
+        t.helpKeys
       );
     }
     case 'whoami':

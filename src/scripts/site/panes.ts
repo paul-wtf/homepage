@@ -29,6 +29,7 @@ export function createPanes(root: ParentNode): Panes {
   const listeners: ((state: { place: PlaceId; pane: string }) => void)[] = [];
   const groups = new Map<PlaceId, Group>();
   let chosen = false;
+  let musicWanted = false;
 
   for (const box of root.querySelectorAll<HTMLElement>('.panes')) {
     const section = box.closest<HTMLElement>('[data-place]')!;
@@ -74,7 +75,9 @@ export function createPanes(root: ParentNode): Panes {
 
   function pick(group: Group, item: Item): void {
     if (group === projects) chosen = true;
+    if (group.place === 'sidefacts') musicWanted = false;
     activate(group, item);
+    item.panel.closest('[data-win]')?.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function step(group: Group, direction: 1 | -1): Item {
@@ -110,6 +113,7 @@ export function createPanes(root: ParentNode): Panes {
     if (music.control.hidden === gone) return;
     const focused = music.control === document.activeElement || music.panel.contains(document.activeElement);
     music.control.hidden = gone;
+    if (musicWanted) return pick(group, music);
     if (group.active !== music) return render(group);
     const [first] = group.items;
     activate(group, first);
@@ -132,6 +136,7 @@ export function createPanes(root: ParentNode): Panes {
     show(place, pane) {
       const found = find(place, pane);
       if (found) pick(...found);
+      else if (pane === music.name) musicWanted = true;
       return !!found;
     },
     selectProject(name, { focus = false } = {}) {

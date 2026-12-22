@@ -5,6 +5,7 @@ import { ui } from '../../data/ui';
 import { revealEmail } from '../contact-actions';
 import { lang } from '../lang';
 import { FLAVORS, setFlavor } from '../theme';
+import { parseHash, type Target } from './anchors';
 import { bindKeys } from './keys';
 import type { LauncherEntry } from './launcher';
 import { createNavigator } from './navigator';
@@ -15,11 +16,13 @@ const { launcher: kind, panes: paneNames, paths, places, windows } = ui[lang];
 const CONTACT = PLACES.indexOf('contact');
 
 const panes = createPanes(document);
-const nav = createNavigator((place, { pane, project }) => {
+const nav = createNavigator(document.querySelector<HTMLElement>('#view')!);
+const overlays = createOverlays(nav, entries);
+
+nav.beforeGo((place, { pane, project }) => {
   if (pane) panes.show(PLACES[place], pane);
   if (project) panes.selectProject(project);
 });
-const overlays = createOverlays(nav, entries);
 
 const goTo = (place: PlaceId, pane?: string): void => nav.go(PLACES.indexOf(place), { pane });
 
@@ -100,17 +103,50 @@ function arrive(place: number): void {
     win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
   }
   if (place === CONTACT) revealEmail();
+  history.replaceState({ place }, '');
 }
 
+function follow({ text, place, ...opts }: Target, instant = false): void {
+  nav.go(place, { ...opts, instant });
+  if (text) overlays.openText(text);
+}
+
+/** Tab goes on from the element that had the focus last, as after a link the browser follows itself. */
+function tabFrom(el: HTMLElement): void {
+  el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+  el.blur();
+  el.removeAttribute('tabindex');
+}
+
+/** The place the visitor left this entry of the history at. */
+const saved = (): number | undefined => history.state?.place;
+
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+  const target = link && parseHash(link.hash);
+  if (!target) return;
+  e.preventDefault();
+  if (!target.text) {
+    if (link.hash !== location.hash) history.pushState({ place: target.place }, '', link.hash);
+    tabFrom(document.getElementById(PLACES[target.place])!);
+  }
+  follow(target);
+});
+
+window.addEventListener('hashchange', () => {
+  const target = parseHash(location.hash);
+  const place = saved();
+  if (target) follow(target);
+  else if (place !== undefined) nav.go(place);
+});
+
+const start = parseHash(location.hash);
+const left = saved();
 nav.onChange(arrive);
 arrive(nav.current);
+if (left !== undefined && left !== start?.place) nav.go(left, { instant: true });
+else if (start) follow(start, true);
 bindKeys(nav, overlays);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
-for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-opens]')) {
-  const open = () => overlays.openText(link.dataset.opens as TextId);
-  link.addEventListener('click', (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    if (open()) e.preventDefault();
-  });
-  if (link.hash === location.hash) open();
-}

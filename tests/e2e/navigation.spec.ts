@@ -1,0 +1,781 @@
+import { readFileSync } from 'node:fs';
+import { test, expect, type Page } from '@playwright/test';
+import ts from 'typescript';
+import { PLACES } from '../../src/data/places';
+import type { Navigator as Places } from '../../src/scripts/site/navigator';
+import {
+  expectPlace,
+  mockStatus,
+  openTerminal,
+  pane,
+  prepare,
+  project,
+  restingPlace,
+  showLauncher,
+  status,
+  tab,
+  textWindow,
+  week,
+} from './term';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const LAST = PLACES.length - 1;
+const barLink = (page: Page, place: number) => page.locator(`#top-nav a[data-section="${PLACES[place]}"]`);
+const win = (page: Page, place: number) => page.locator(`#${PLACES[place]} [data-win]`);
+const hash = (page: Page) => page.evaluate(() => location.hash);
+const scrollTop = (page: Page) => page.locator('#view').evaluate((e) => e.scrollTop);
+
+const rest = (page: Page, place: number) =>
+  win(page, place).evaluate((e) => Math.round(e.scrollHeight - e.clientHeight - e.scrollTop));
+
+/** Jumps without motion, so that a test starts where it wants to. */
+async function startAt(page: Page, place: number, path = '/') {
+  await page.goto(path);
+  await page.keyboard.press('Home');
+  if (place) await page.keyboard.press(String(place));
+  await expectPlace(page, place);
+}
+
+/** One notch, once the last one is `after` ms old. The page counts, so a slow machine cannot shorten the pause. */
+async function notch(page: Page, delta: number, after = 710) {
+  await page.waitForFunction((ms) => {
+    const w = window as unknown as { lastWheel?: number };
+    if (w.lastWheel === undefined) {
+      w.lastWheel = -Infinity;
+      addEventListener('wheel', (e) => (w.lastWheel = e.timeStamp), { capture: true, passive: true });
+    }
+    return performance.now() - w.lastWheel > ms;
+  }, after);
+  await page.mouse.wheel(0, delta);
+}
+
+test.describe('one gesture, one place', () => {
+  test('the wheel leads through all places and back', async ({ page }) => {
+    await page.goto('/');
+    await page.mouse.move(1200, 400);
+    for (let place = 1; place <= LAST; place++) {
+      await notch(page, 100);
+      await expectPlace(page, place);
+    }
+    await notch(page, 100);
+    await expectPlace(page, LAST);
+    for (let place = LAST - 1; place >= 0; place--) {
+      await notch(page, -100);
+      await expectPlace(page, place);
+    }
+  });
+
+  test('five quick notches lead one place on, over a window too', async ({ page }) => {
+    await startAt(page, 2);
+    await page.mouse.move(300, 300);
+    await page.evaluate(() => {
+      const target = document.elementFromPoint(300, 300)!;
+      for (let i = 0; i < 5; i++) {
+        target.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+      }
+    });
+    await expectPlace(page, 3);
+  });
+
+  test('the wheel works above the bar and the frame, zooming and sideways turns stay with the browser', async ({ page }) => {
+    await page.goto('/');
+    await page.mouse.move(700, 20);
+    await notch(page, 100);
+    await expectPlace(page, 1);
+    await page.mouse.move(1437, 500);
+    await notch(page, 100);
+    await expectPlace(page, 2);
+    const left = await page.evaluate(() =>
+      [{ deltaY: 100, ctrlKey: true }, { deltaX: 100 }, { deltaX: 100, deltaY: 30 }].map((init) =>
+        document.querySelector('#view')!.dispatchEvent(new WheelEvent('wheel', { ...init, bubbles: true, cancelable: true }))
+      )
+    );
+    expect(left).toEqual([true, true, true]);
+    await expectPlace(page, 2);
+  });
+
+  for (const [next, previous] of [['ArrowDown', 'ArrowUp'], ['PageDown', 'PageUp']]) {
+    test(`${next} and ${previous} go one place on and back`, async ({ page }) => {
+      await page.goto('/');
+      await page.keyboard.press(previous);
+      await expectPlace(page, 0);
+      for (let place = 1; place <= LAST; place++) {
+        await page.keyboard.press(next);
+        await expectPlace(page, place);
+      }
+      await page.keyboard.press(next);
+      await expectPlace(page, LAST);
+      await page.keyboard.press(previous);
+      await expectPlace(page, LAST - 1);
+    });
+  }
+
+  test('Home, End and the numbers go straight there', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('End');
+    await expectPlace(page, LAST);
+    await page.keyboard.press('Home');
+    await expectPlace(page, 0);
+    for (const place of [3, 1, 6, 2, 5, 4]) {
+      await page.keyboard.press(String(place));
+      await expectPlace(page, place);
+    }
+  });
+
+  test('the bar and the brand go straight there', async ({ page }) => {
+    await page.goto('/');
+    for (const place of [4, 2, 6, 1, 5, 3]) {
+      await barLink(page, place).click();
+      await expectPlace(page, place);
+      expect(await hash(page)).toBe(`#${PLACES[place]}`);
+    }
+    await page.locator('#top-nav .brand').click();
+    await expectPlace(page, 0);
+  });
+
+  test('quick presses and clicks count from the target', async ({ page }) => {
+    await page.goto('/');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 3);
+    await page.evaluate(() => {
+      for (const key of ['ArrowDown', 'ArrowUp']) {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      }
+    });
+    await expectPlace(page, 3);
+    await barLink(page, 6).click();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expectPlace(page, 4);
+    await page.keyboard.press('End');
+    await page.keyboard.press('1');
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 2);
+  });
+
+  test('a held key goes one place on', async ({ page }) => {
+    await page.goto('/');
+    for (let i = 0; i < 6; i++) await page.keyboard.down('ArrowDown');
+    await page.keyboard.up('ArrowDown');
+    await expectPlace(page, 1);
+  });
+
+  test('keys rest while typing, with a modifier and under a text window', async ({ page }) => {
+    await startAt(page, 2);
+    for (const key of ['Control+End', 'Alt+ArrowDown', 'Meta+ArrowDown', 'Shift+ArrowDown', 'Control+1']) {
+      await page.keyboard.press(key);
+    }
+    await page.keyboard.press('?');
+    await expect(textWindow(page)).toBeVisible();
+    for (const key of ['ArrowDown', 'PageDown', 'End', '5']) await page.keyboard.press(key);
+    await page.keyboard.press('Escape');
+    await expect(textWindow(page)).toBeHidden();
+    await showLauncher(page, '5');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('t');
+    await expect(page.locator('.term input')).toBeFocused();
+    for (const key of ['ArrowDown', 'PageDown', 'Home', '4']) await page.keyboard.press(key);
+    await expect(page.locator('.term input')).toHaveValue('4');
+    await expectPlace(page, 2);
+  });
+
+  test('with the terminal open the wheel over the page and the bar still move', async ({ page }) => {
+    await openTerminal(page);
+    await page.mouse.move(300, 300);
+    await notch(page, 100);
+    await expectPlace(page, 1);
+    await barLink(page, 5).click();
+    await expectPlace(page, 5);
+    await expect(page.locator('[data-terminal]')).toBeVisible();
+    await page.mouse.move(1200, 750);
+    await notch(page, 100);
+    await notch(page, 100);
+    await expectPlace(page, 5);
+  });
+});
+
+test.describe('a window with more to show', () => {
+  test.use({ viewport: { width: 1000, height: 600 } });
+
+  test('scrolls to its end under the wheel before the page moves on', async ({ page }) => {
+    await startAt(page, 3);
+    const box = (await win(page, 3).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    let before = await rest(page, 3);
+    expect(before).toBeGreaterThan(40);
+    while (before > 0) {
+      await notch(page, 30, 300);
+      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+      await expectPlace(page, 3);
+      before = await rest(page, 3);
+    }
+    await notch(page, 30, 300);
+    await expectPlace(page, 4);
+
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await notch(page, -30, 300);
+    await expect.poll(() => rest(page, 3)).toBeGreaterThan(0);
+    await expectPlace(page, 3);
+  });
+
+  test('scrolls with the keys while it holds the focus', async ({ page }) => {
+    await startAt(page, 3);
+    await tab(page, 'hardware').focus();
+    await expect.poll(() => rest(page, 3)).toBeGreaterThan(40);
+    for (let before = await rest(page, 3); before > 2; before = await rest(page, 3)) {
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+      await expectPlace(page, 3);
+    }
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 4);
+    await page.keyboard.press('ArrowUp');
+    await expectPlace(page, 3);
+    await page.keyboard.press('PageUp');
+    await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBe(0);
+    await expectPlace(page, 3);
+    await page.keyboard.press('PageUp');
+    await expectPlace(page, 2);
+  });
+
+  test('scrolls with the keys after a click on its text, a click beside it moves on', async ({ page }) => {
+    await startAt(page, 3);
+    await page.locator('#hardware h3').first().click();
+    const before = await rest(page, 3);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+    await expectPlace(page, 3);
+    await page.mouse.click(900, 300);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 4);
+  });
+
+  test('a held key stops at the end of the window', async ({ page }) => {
+    await startAt(page, 3);
+    await tab(page, 'hardware').focus();
+    await expect(async () => {
+      await page.keyboard.down('ArrowDown');
+      expect(await rest(page, 3)).toBeLessThanOrEqual(1);
+    }).toPass();
+    for (let i = 0; i < 5; i++) await page.keyboard.down('ArrowDown');
+    await expectPlace(page, 3);
+    await page.keyboard.up('ArrowDown');
+  });
+
+  test('without the focus the keys move on at once', async ({ page }) => {
+    await startAt(page, 3);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 4);
+  });
+
+  test('starts at its top with every pane', async ({ page }) => {
+    await startAt(page, 3);
+    await win(page, 3).evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    await page.evaluate(() => (location.hash = '#tools'));
+    await expect(pane(page, 'tools')).toBeVisible();
+    await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBe(0);
+  });
+});
+
+const ANCHORS: [string, number, string?][] = [
+  ['#top', 0],
+  ['#about', 1],
+  ['#projects', 2],
+  ['#projects/tidalwave', 2, 'tidalwave'],
+  ['#projects/nope', 2],
+  ['#setup', 3],
+  ['#tools', 3, 'tools'],
+  ['#hardware', 3, 'hardware'],
+  ['#sidefacts', 4],
+  ['#car', 4, 'car'],
+  ['#pax', 4, 'pax'],
+  ['#cats', 4, 'cats'],
+  ['#music', 4, 'music'],
+  ['#homelab', 5],
+  ['#contact', 6],
+];
+
+test.describe('anchors', () => {
+  test.beforeEach(async ({ page }) => mockStatus(page, status({ week: week() })));
+
+  const expectShown = async (page: Page, place: number, name?: string) => {
+    await expectPlace(page, place);
+    if (name) await expect(place === 2 ? project(page, name) : pane(page, name)).not.toHaveAttribute('hidden');
+  };
+
+  for (const [anchor, place, name] of ANCHORS) {
+    test(`${anchor} leads to its place on load`, async ({ page }) => {
+      await page.goto(`/${anchor}`);
+      await expectShown(page, place, name);
+      expect(await hash(page)).toBe(anchor);
+    });
+  }
+
+  test('all of them work when the address changes', async ({ page }) => {
+    await page.goto('/');
+    for (const [anchor, place, name] of [...ANCHORS].reverse()) {
+      await page.evaluate((h) => (location.hash = h), anchor);
+      await expectShown(page, place, name);
+      expect(await hash(page)).toBe(anchor);
+    }
+  });
+
+  test('an unknown anchor moves nothing', async ({ page }) => {
+    await startAt(page, 3);
+    for (const anchor of ['#nope', '#%E0%A4%A']) {
+      await page.evaluate((h) => (location.hash = h), anchor);
+      await expectPlace(page, 3);
+    }
+    await page.goto('/en#%E0%A4%A');
+    await expectPlace(page, 0);
+  });
+
+  for (const [anchor, place, label] of [['#til', 1, 'Heute gelernt'], ['#changelog', 3, 'Changelog']] as const) {
+    test(`${anchor} opens its text above the place that links to it`, async ({ page }) => {
+      await page.goto(`/${anchor}`);
+      await expect(textWindow(page)).toHaveAttribute('aria-label', label);
+      await expectPlace(page, place);
+      await page.keyboard.press('Escape');
+      await expect(textWindow(page)).toBeHidden();
+      await page.goto('/#contact');
+      await page.evaluate((h) => (location.hash = h), anchor);
+      await expect(textWindow(page)).toHaveAttribute('aria-label', label);
+      await expectPlace(page, place);
+    });
+  }
+
+  test('moving by hand leaves the address alone', async ({ page }) => {
+    await page.goto('/#about');
+    await expectPlace(page, 1);
+    const entries = await page.evaluate(() => history.length);
+    await page.mouse.move(1200, 400);
+    await notch(page, 100);
+    await expectPlace(page, 2);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('5');
+    await expectPlace(page, 5);
+    expect(await hash(page)).toBe('#about');
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test('going back leads to the anchor before', async ({ page }) => {
+    await startAt(page, 2);
+    await barLink(page, 1).click();
+    await expectPlace(page, 1);
+    await barLink(page, 5).click();
+    await expectPlace(page, 5);
+    await barLink(page, 5).click();
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 6);
+    await page.goBack();
+    expect(await hash(page)).toBe('#about');
+    await expectPlace(page, 1);
+    await page.goBack();
+    expect(await hash(page)).toBe('');
+    await expectPlace(page, 2);
+    await page.goForward();
+    await expectPlace(page, 1);
+    await page.goForward();
+    await expectPlace(page, 5);
+  });
+
+  test('a visitor who moves on while the page still loads is not pulled back', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/profilepicture/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/#about', { waitUntil: 'commit' });
+    await expectPlace(page, 1);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 2);
+    release();
+    await page.waitForLoadState('load');
+    await expectPlace(page, 2);
+  });
+});
+
+test.describe('focus and page search', () => {
+  test('Tab into another place scrolls there, both ways', async ({ page }) => {
+    await startAt(page, 1);
+    await page.locator('#about a').last().focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#projects [data-next-house]')).toBeFocused();
+    await expectPlace(page, 2);
+    await page.keyboard.press('Shift+Tab');
+    await expectPlace(page, 1);
+    await startAt(page, 5);
+    await page.locator('#contact .mail').evaluate((e) => e.focus({ preventScroll: true }));
+    await expectPlace(page, 5);
+    await page.keyboard.press('Shift+Tab');
+    await expectPlace(page, 4);
+  });
+
+  test('after a bar link Tab goes on in its place', async ({ page }) => {
+    await page.goto('/');
+    await barLink(page, 3).focus();
+    await page.keyboard.press('Enter');
+    await expectPlace(page, 3);
+    await page.keyboard.press('Tab');
+    await expect(tab(page, 'hardware')).toBeFocused();
+    await expectPlace(page, 3);
+  });
+
+  test('focus that returns from an overlay leaves the page where it is', async ({ page }) => {
+    await startAt(page, 1);
+    await page.locator('#about a').last().focus();
+    await page.keyboard.press('t');
+    await barLink(page, 4).click();
+    await page.locator('.term input').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#about a').last()).toBeFocused();
+    await expectPlace(page, 4);
+  });
+
+  test('a match of the page search in another place scrolls there', async ({ page }) => {
+    await page.goto('/');
+    await pane(page, 'cats').dispatchEvent('beforematch');
+    await expectPlace(page, 4);
+    await expect(pane(page, 'cats')).not.toHaveAttribute('hidden');
+  });
+
+  // Playwright cannot open the search of the browser. A text fragment finds and scrolls the same way.
+  for (const [text, place] of [['Anlagensteuerung', 1], ['TubeHosting', 5], ['spotifynutzer', 6]] as const) {
+    test(`the browser scrolls to the place that says ${text}`, async ({ page }) => {
+      await page.goto(`/#:~:text=${text}`);
+      await expectPlace(page, place);
+    });
+  }
+});
+
+test.describe('without snapping', () => {
+  test.use({ viewport: { width: 1000, height: 500 } });
+
+  test('the page scrolls freely and no window scrolls inside', async ({ page }) => {
+    await page.goto('/');
+    await page.mouse.move(700, 300);
+    await page.mouse.wheel(0, 130);
+    await expect.poll(() => scrollTop(page)).toBe(130);
+    expect(await restingPlace(page)).toBe(-1);
+    await page.mouse.wheel(0, 90);
+    await expect.poll(() => scrollTop(page)).toBe(220);
+    expect(await restingPlace(page)).toBe(-1);
+    const inner = await page.$$eval('[data-win]', (els) => els.map((e) => e.scrollHeight - e.clientHeight));
+    expect(Math.max(...inner)).toBeLessThanOrEqual(0);
+  });
+
+  test('the arrow and page keys scroll, the others lead to a place', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => scrollTop(page)).toBe(40);
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(() => scrollTop(page)).toBe(0);
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(350);
+    expect(await scrollTop(page)).toBeLessThan(446);
+    for (const place of [3, 5]) {
+      await page.keyboard.press(String(place));
+      await expectPlace(page, place);
+    }
+    await page.keyboard.press('End');
+    await expectPlace(page, LAST);
+    await page.keyboard.press('Home');
+    await expectPlace(page, 0);
+    await page.goto('/#tools');
+    await expectPlace(page, 3);
+  });
+
+  test('a browser zoom that leaves too little height counts too', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startAt(page, 3);
+    const align = () => page.locator('#setup').evaluate((e) => getComputedStyle(e).scrollSnapAlign);
+    expect(await align()).toBe('start');
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
+    await expect.poll(align).toBe('none');
+    await expectPlace(page, 3);
+  });
+});
+
+test.describe('the place stays', () => {
+  for (const path of ['/', '/#about']) {
+    test(`${path}: on reload and when coming back from another page`, async ({ page }) => {
+      await startAt(page, 4, path);
+      await page.reload();
+      await expectPlace(page, 4);
+      await page.goto('/en');
+      await expectPlace(page, 0);
+      await page.goBack();
+      await expectPlace(page, 4);
+    });
+  }
+
+  test('when the window changes its size', async ({ page }) => {
+    await startAt(page, 4);
+    for (const [width, height] of [[900, 700], [390, 844], [844, 390], [390, 844], [1000, 500], [700, 480], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height]);
+      await expectPlace(page, 4);
+    }
+  });
+
+  test('when the page is printed, which shows all places below each other', async ({ page }) => {
+    await startAt(page, 4);
+    await page.emulateMedia({ media: 'print' });
+    const boxes = await page.$$eval('[data-place]', (els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.bottom])
+    );
+    for (const [i, [top, bottom]] of boxes.entries()) {
+      expect(bottom - top, PLACES[i]).toBeGreaterThan(60);
+      if (i) expect(top, PLACES[i]).toBeGreaterThanOrEqual(boxes[i - 1][1]);
+    }
+    const { height, inner } = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      inner: [document.querySelector('#view')!, ...document.querySelectorAll('[data-win]')].map((e) => e.scrollHeight - e.clientHeight),
+    }));
+    expect(height).toBeGreaterThanOrEqual(boxes[LAST][1] - boxes[0][0]);
+    expect(Math.max(...inner)).toBeLessThanOrEqual(1);
+    await expect(page.locator('#top-nav')).toBeHidden();
+    await page.emulateMedia({ media: null });
+    await expectPlace(page, 4);
+    await page.pdf();
+    await expectPlace(page, 4);
+  });
+});
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  async function swipe(page: Page, from: number, distance: number, steps = 10) {
+    const client = await page.context().newCDPSession(page);
+    const send = (type: string, y?: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: y === undefined ? [] : [{ x: 200, y }],
+      });
+    await send('touchStart', from);
+    for (let i = 1; i <= steps; i++) await send('touchMove', from - (distance * i) / steps);
+    await send('touchEnd');
+  }
+
+  test('one swipe is one place, however long it is', async ({ page }) => {
+    await page.goto('/');
+    await swipe(page, 700, 450);
+    await expectPlace(page, 1);
+    await swipe(page, 780, 700);
+    await expectPlace(page, 2);
+    await swipe(page, 200, -450);
+    await expectPlace(page, 1);
+  });
+
+  test('a swipe scrolls a window with more to show, the next one after its end moves on', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await startAt(page, 3);
+    expect(await rest(page, 3)).toBeGreaterThan(100);
+    while ((await rest(page, 3)) > 1) {
+      const before = await rest(page, 3);
+      await swipe(page, 450, 300, 30);
+      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+      await expectPlace(page, 3);
+    }
+    await swipe(page, 450, 300);
+    await expectPlace(page, 4);
+  });
+});
+
+test.describe('layout', () => {
+  test('nothing runs out of the page at any place from 320 to 1920px', async ({ page }) => {
+    await prepare(page);
+    await mockStatus(page);
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      for (const place of PLACES.keys()) {
+        await page.keyboard.press(place ? String(place) : 'Home');
+        await expectPlace(page, place);
+        const over = await page.evaluate(() => {
+          const view = document.querySelector('#view')!;
+          return [document.documentElement.scrollWidth - innerWidth, view.scrollWidth - view.clientWidth];
+        });
+        expect(Math.max(...over), `place ${place} at ${width}px`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
+  for (const [width, height] of [[320, 568], [390, 844], [1000, 600], [1440, 900]]) {
+    test(`start and contact can be read in full at ${width}x${height}`, async ({ page }) => {
+      await prepare(page);
+      await mockStatus(page);
+      await page.setViewportSize({ width, height });
+      for (const [place, parts] of [[0, '#start :is(h1, .tagline, [data-weather-line])'], [6, '#contact :is(.mail, .tile)']] as const) {
+        await startAt(page, place);
+        if (place === 0 && width < 960) await expect(page.locator('[data-weather-line]')).toBeVisible();
+        const area = (await page.locator('#view').boundingBox())!;
+        for (const part of await page.locator(parts).locator('visible=true').all()) {
+          const box = (await part.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(area.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+        }
+      }
+    });
+  }
+
+  test('every place is one screen high, the container is the main landmark and shows no focus ring', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto('/');
+    const heights = await page.$$eval('[data-place]', (els) => els.map((e) => e.getBoundingClientRect().height));
+    const view = page.locator('main#view');
+    expect(new Set(heights)).toEqual(new Set([await view.evaluate((e) => e.clientHeight)]));
+    await page.mouse.click(200, 650);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 1);
+    await expect(view).toHaveCSS('outline-style', 'none');
+    await page.locator('.langs a').focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.matches('main a'))).toBe(true);
+  });
+});
+
+test.describe('navigator', () => {
+  type Probe = { nav: Places; places: number[]; positions: number[]; times: number[] };
+  type Win = Window & { probe: Probe };
+
+  const source = ['gesture', 'navigator']
+    .map((name) => readFileSync(`src/scripts/site/${name}.ts`, 'utf8').replace(/^import .*;$/gm, ''))
+    .join('\n');
+  const script = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+
+  async function start(page: Page) {
+    await page.goto('/');
+    await page.addScriptTag({
+      type: 'module',
+      content: `${script}
+        const nav = createNavigator(document.querySelector('#view'));
+        window.probe = { nav, places: [], positions: [], times: [] };
+        nav.onChange((place) => window.probe.places.push(place));
+        nav.onScroll((position) => {
+          window.probe.positions.push(position);
+          window.probe.times.push(performance.now());
+        });`,
+    });
+    await page.waitForFunction(() => !!(window as unknown as Win).probe);
+  }
+
+  const probe = (page: Page) =>
+    page.evaluate(() => {
+      const { nav, places, positions, times } = (window as unknown as Win).probe;
+      return { current: nav.current, places, positions, times };
+    });
+  const go = (page: Page, place: number, instant = false) =>
+    page.evaluate(([p, i]) => (window as unknown as Win).probe.nav.go(p, { instant: i }), [place, instant] as [number, boolean]);
+  const at = async (page: Page) => (await probe(page)).positions.at(-1);
+
+  test('go reports the place it leads to and its position', async ({ page }) => {
+    await start(page);
+    expect((await probe(page)).current).toBe(0);
+    for (const place of [2, 4, 1, 3, 6, 0]) {
+      await go(page, place, true);
+      await expect.poll(() => at(page)).toBe(place);
+      expect((await probe(page)).current).toBe(place);
+    }
+    expect((await probe(page)).places).toEqual([2, 4, 1, 3, 6, 0]);
+  });
+
+  test('step goes one place on and stops at the ends', async ({ page }) => {
+    await start(page);
+    const step = (direction: 1 | -1) => page.evaluate((d) => (window as unknown as Win).probe.nav.step(d), direction);
+    await step(-1);
+    await expectPlace(page, 0);
+    for (const place of [1, 2, 3, 4, 5, 6, 6]) {
+      await step(1);
+      await expectPlace(page, place);
+      expect((await probe(page)).current).toBe(place);
+    }
+    await step(-1);
+    await expectPlace(page, 5);
+  });
+
+  test('a way over all places passes them in order and takes no longer than about 700 ms', async ({ page }) => {
+    await start(page);
+    await go(page, LAST);
+    await expectPlace(page, LAST);
+    const { places, positions, times } = await probe(page);
+    expect(positions.length).toBeGreaterThan(5);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions.at(-1)).toBe(LAST);
+    expect(places).toEqual([LAST]);
+    expect(times.at(-1)! - times[0]).toBeLessThan(850);
+  });
+
+  test('with reduced motion it jumps', async ({ page }) => {
+    await prepare(page);
+    await start(page);
+    await go(page, LAST);
+    await expect.poll(() => at(page)).toBe(LAST);
+    expect((await probe(page)).positions).toEqual([LAST]);
+  });
+
+  test('scrolling by hand reports positions between two places', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    await start(page);
+    await page.evaluate(() => {
+      const view = document.querySelector('#view')!;
+      const top = (s: string) => document.querySelector<HTMLElement>(s)!.getBoundingClientRect().top - view.getBoundingClientRect().top;
+      view.scrollTo(0, top('#projects') + (top('#setup') - top('#projects')) / 4);
+    });
+    await expect.poll(() => at(page)).toBeCloseTo(2.25, 2);
+    expect((await probe(page)).current).toBe(2);
+    expect((await probe(page)).places).toEqual([2]);
+  });
+});
+
+for (const { path, bar, brand, keys, help } of [
+  {
+    path: '/',
+    bar: 'Taste 1',
+    brand: 'Taste Pos1',
+    keys: [
+      /↓\s*↑\s*nächster und voriger Ort$/,
+      /Bild↓\s*Bild↑\s*nächster und voriger Ort$/,
+      /1\s*bis\s*6\s*direkt zu diesem Ort$/,
+      /Pos1\s*Ende\s*Start, Kontakt$/,
+    ],
+    help: 'Außerhalb des Terminals führen ↓ und ↑ zum nächsten und vorigen Ort, 1 bis 6 direkt zu einem Ort. ? zeigt alle Tasten.',
+  },
+  {
+    path: '/en',
+    bar: 'Key 1',
+    brand: 'Key Home',
+    keys: [
+      /↓\s*↑\s*next and previous place$/,
+      /PgDn\s*PgUp\s*next and previous place$/,
+      /1\s*to\s*6\s*straight to that place$/,
+      /Home\s*End\s*start, contact$/,
+    ],
+    help: 'Outside the terminal ↓ and ↑ lead to the next and previous place, 1 to 6 straight to one. ? shows all keys.',
+  },
+]) {
+  test(`the bar, the list of keys and help of ${path} name the keys`, async ({ page }) => {
+    await page.goto(path);
+    await expect(barLink(page, 1)).toHaveAttribute('title', bar);
+    await expect(barLink(page, 1)).toHaveAttribute('aria-keyshortcuts', '1');
+    await expect(page.locator('#top-nav .brand')).toHaveAttribute('title', brand);
+    await page.keyboard.press('?');
+    const rows = textWindow(page).locator('.keys .row');
+    await expect(rows).toHaveCount(8);
+    const texts = (await rows.allInnerTexts()).map((text) => text.trim());
+    for (const [i, row] of keys.entries()) expect(texts[i]).toMatch(row);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('t');
+    await page.keyboard.type('help');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.term')).toContainText(help);
+  });
+}

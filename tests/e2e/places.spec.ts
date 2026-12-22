@@ -361,7 +361,7 @@ test.describe('texts', () => {
     await page.goto('/');
     await tab(page, 'tools').click();
     for (const [href, label] of [['#til', 'Heute gelernt'], ['#changelog', 'Changelog']]) {
-      const link = page.locator(`main a[data-opens][href="${href}"]`);
+      const link = page.locator(`main a[href="${href}"]`);
       for (const how of [{ modifiers: ['ControlOrMeta'] }, { modifiers: ['Shift'] }, { button: 'middle' }] as const) {
         const opened = context.waitForEvent('page');
         await link.click(how as Parameters<Locator['click']>[0]);
@@ -377,7 +377,7 @@ test.describe('texts', () => {
     await page.goto('/');
     await expect(page.locator('#til, #changelog, #keys')).toHaveCount(3);
     for (const text of await page.locator('#til, #changelog, #keys').all()) await expect(text).toBeHidden();
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.locator('#view').evaluate((e) => e.scrollTo(0, e.scrollHeight));
     await expectAt(page, '#contact');
   });
 });

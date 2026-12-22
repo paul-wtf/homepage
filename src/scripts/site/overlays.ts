@@ -1,9 +1,10 @@
 import { LANGS } from '../../data/i18n';
-import { PANES, PLACES, type PaneId } from '../../data/places';
+import { PANES, PLACES } from '../../data/places';
 import { projects } from '../../data/projects';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
 import { latest } from '../live/status';
+import type { Target } from './anchors';
 import { createLauncher, type LauncherEntry } from './launcher';
 import { createLock } from './lock';
 import type { Navigator } from './navigator';
@@ -22,12 +23,6 @@ export interface Overlays {
 }
 
 const strings = ui[lang];
-
-interface Target {
-  place: number;
-  pane?: PaneId;
-  project?: string;
-}
 
 function findPane(name: string): Target | null {
   for (const place of Object.keys(PANES) as (keyof typeof PANES)[]) {

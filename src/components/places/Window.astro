@@ -47,9 +47,20 @@ const t = ui[lang];
   }
   /* Centred, the tabs would move away from the pointer with each change of height. */
   .win:has(> .panes) {
+    --drop: clamp(0px, 5svh, 60px);
     align-self: start;
-    margin-top: clamp(0px, 5svh, 60px);
+    margin-top: var(--drop);
   }
+  @container view (min-height: 506px) {
+    .win {
+      max-height: calc(100% - var(--drop, 0px));
+      overflow: hidden auto;
+      scrollbar-color: var(--surface1) transparent;
+      scrollbar-width: thin;
+    }
+    .win > * { flex-shrink: 0; }
+  }
+  .win:focus-visible { border-radius: var(--r-window); }
   .win .top {
     display: flex;
     align-items: center;
@@ -140,7 +151,7 @@ const t = ui[lang];
       width: 100%;
       padding: 14px 16px 18px;
     }
-    .win:has(> .panes) { margin-top: 0; }
+    .win:has(> .panes) { --drop: 0px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .win :is(.tabs, .houses) button { transition: none; }

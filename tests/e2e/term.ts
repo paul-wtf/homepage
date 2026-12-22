@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { PLACES, type PlaceId } from '../../src/data/places';
 
 export const status = (over: Record<string, unknown> = {}) => ({
   music: {
@@ -107,20 +108,32 @@ export const house = (page: Page, name: string) => page.locator(`[data-house="${
 
 export const textWindow = (page: Page) => page.locator('[data-text-window]');
 
-export async function expectAt(page: Page, selector: string) {
-  await expect(async () => {
-    const { top, bottom, line, atEnd } = await page.locator(selector).evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return {
-        top: r.top,
-        bottom: r.bottom,
-        line: innerHeight * 0.35,
-        atEnd: scrollY + innerHeight >= document.documentElement.scrollHeight - 2,
-      };
-    });
-    expect(bottom).toBeGreaterThan(0);
-    if (!atEnd) expect(top).toBeLessThan(line);
-    expect(top).toBeLessThan(line / 0.35);
-    expect(top).toBeGreaterThan(0);
-  }).toPass({ timeout: 5_000 });
+/** The place whose top the page rests on once it stopped moving, -1 when it stopped between two. */
+export const restingPlace = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const view = document.querySelector('#view')!;
+        let last = NaN;
+        let still = 0;
+        const look = () => {
+          still = view.scrollTop === last ? still + 1 : 0;
+          last = view.scrollTop;
+          if (still < 5) return void requestAnimationFrame(look);
+          const { top } = view.getBoundingClientRect();
+          const places = [...document.querySelectorAll('[data-place]')];
+          resolve(places.findIndex((el) => Math.abs(el.getBoundingClientRect().top - top) <= 1));
+        };
+        look();
+      })
+  );
+
+export async function expectPlace(page: Page, place: number) {
+  await expect.poll(() => restingPlace(page), { message: `rests at place ${place}` }).toBe(place);
+  const links = page.locator('#top-nav [data-section]');
+  await expect(page.locator('#top-nav [aria-current]')).toHaveCount(place ? 1 : 0);
+  if (place) await expect(links.nth(place - 1)).toHaveAttribute('aria-current', 'true');
 }
+
+export const expectAt = (page: Page, selector: string) =>
+  expectPlace(page, PLACES.indexOf(selector.slice(1) as PlaceId));

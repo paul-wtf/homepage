@@ -7,11 +7,16 @@ import { ui } from '../../data/ui';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang];
+const { names } = t.keybinds;
 const keys = [
-  { key: '/', action: t.keybinds.launcher },
-  { key: 'T', action: t.keybinds.terminal },
-  { key: '?', action: t.keybinds.help },
-  { key: 'Esc', action: t.keybinds.close },
+  { pair: ['↓', '↑'], action: t.keybinds.step },
+  { pair: [names.pageDown, names.pageUp], action: t.keybinds.step },
+  { pair: ['1', '6'], between: t.keybinds.to, action: t.keybinds.place },
+  { pair: [names.home, names.end], action: t.keybinds.ends },
+  { pair: ['/'], action: t.keybinds.launcher },
+  { pair: ['T'], action: t.keybinds.terminal },
+  { pair: ['?'], action: t.keybinds.help },
+  { pair: ['Esc'], action: t.keybinds.close },
 ];
 const releases = await changelog();
 const til = loadTil(lang);
@@ -68,9 +73,9 @@ const til = loadTil(lang);
     <span class="path">~/keybinds</span>
     <h3>{t.keybinds.title}</h3>
     <dl class="keys">
-      {keys.map(({ key, action }) => (
+      {keys.map(({ pair: [first, second], between = '', action }) => (
         <div class="row">
-          <dt><kbd>{key}</kbd></dt>
+          <dt><kbd>{first}</kbd>{second && <> {between} <kbd>{second}</kbd></>}</dt>
           <dd>{action}</dd>
         </div>
       ))}

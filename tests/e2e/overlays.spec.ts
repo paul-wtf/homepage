@@ -17,7 +17,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const dock = (page: Page) => page.locator('[data-terminal]');
 const input = (page: Page) => page.locator('.term input');
 const field = (page: Page) => launcher(page).locator('input');
-const scrolled = (page: Page) => page.evaluate(() => scrollY);
+const scrolled = (page: Page) => page.locator('#view').evaluate((e) => e.scrollTop);
 
 const focusWithin = (page: Page, selector: string) =>
   page.evaluate((s) => !!document.activeElement?.closest(s), selector);
@@ -191,6 +191,10 @@ test.describe('overlay stack', () => {
     await expect(keys.locator('.path')).toHaveText('~/keybinds');
     await expect(keys.locator('h3')).toHaveText('Tastenkürzel');
     await expect(keys.locator('.keys .row')).toHaveText([
+      /^\s*↓\s*↑\s*nächster und voriger Ort\s*$/,
+      /^\s*Bild↓\s*Bild↑\s*nächster und voriger Ort\s*$/,
+      /^\s*1\s*bis\s*6\s*direkt zu diesem Ort\s*$/,
+      /^\s*Pos1\s*Ende\s*Start, Kontakt\s*$/,
       /^\s*\/\s*Launcher öffnen\s*$/,
       /^\s*T\s*Terminal öffnen und schließen\s*$/,
       /^\s*\?\s*diese Übersicht\s*$/,
@@ -334,7 +338,7 @@ test.describe('keys', () => {
       await expect(page.locator(`#${id}`)).toHaveCount(0);
     }
     const before = await page.locator('html').getAttribute('class');
-    for (const key of ['d', 's', 'q', 'f', 'h', '2', 'Shift+Enter']) await page.keyboard.press(key);
+    for (const key of ['d', 's', 'q', 'f', 'h', 'Shift+Enter']) await page.keyboard.press(key);
     await page.waitForTimeout(200);
     expect(await page.locator('html').getAttribute('class')).toBe(before);
     expect(await scrolled(page)).toBe(0);

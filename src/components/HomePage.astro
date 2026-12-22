@@ -13,7 +13,7 @@ import Start from './places/Start.astro';
 ---
 <Layout>
   <Nav />
-  <main>
+  <main id="view">
     <Start />
     <About />
     <Projects />
@@ -29,6 +29,37 @@ import Start from './places/Start.astro';
 <style>
   main {
     margin: 0 var(--frame) var(--frame);
-    container-type: inline-size;
+    container: view / inline-size;
+  }
+  main:focus { outline: none; }
+
+  @media screen {
+    :global(html.js body) {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* A border and not a margin, so that the wheel works above the frame too. */
+    :global(html.js) main {
+      position: relative;
+      height: calc(100dvh - var(--viewport-top));
+      margin: 0;
+      border: solid transparent;
+      border-width: 0 var(--frame) var(--frame);
+      overflow: hidden auto;
+      container-type: size;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: thin;
+    }
+  }
+</style>
+
+<style is:global>
+  @media print {
+    #top-nav,
+    .terminal,
+    .wallpaper,
+    .zen-frame { display: none; }
+    [data-place] { min-height: 0 !important; }
   }
 </style>

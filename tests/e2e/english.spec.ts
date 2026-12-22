@@ -146,6 +146,10 @@ test.describe('english overlays', () => {
     const keys = page.getByRole('dialog', { name: 'Keybinds' });
     await expect(keys.locator('h3')).toHaveText('Keybinds');
     await expect(keys.locator('dd')).toHaveText([
+      'next and previous place',
+      'next and previous place',
+      'straight to that place',
+      'start, contact',
       'open the launcher',
       'open and close the terminal',
       'this list',

@@ -14,11 +14,11 @@ const lang = toLang(Astro.currentLocale);
 const t = ui[lang].nav;
 ---
 <nav id="top-nav" aria-label={t.label}>
-  <a class="brand" href="#start">paul.wtf</a>
+  <a class="brand" href="#start" aria-keyshortcuts="Home" title={t.key(ui[lang].keybinds.names.home)}>paul.wtf</a>
   <ul>
     {PLACES.slice(1).map((id, i) => (
       <li>
-        <a href={`#${id}`} data-section={id}>
+        <a href={`#${id}`} data-section={id} aria-keyshortcuts={String(i + 1)} title={t.key(i + 1)}>
           <span class="num" aria-hidden="true">{i + 1}</span>
           <span class="label">{ui[lang].places[id]}</span>
         </a>

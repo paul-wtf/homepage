@@ -28,4 +28,19 @@ const lang = toLang(Astro.currentLocale);
   @media (max-width: 860px) {
     section { padding: 12px; }
   }
+  @media screen {
+    :global(html.js) section {
+      min-height: 100cqh;
+      scroll-margin-top: 0;
+    }
+  }
+  /* A viewport of 560px without the bar and the frame. */
+  @container view (min-height: 506px) {
+    section {
+      height: 100cqh;
+      grid-template-rows: minmax(0, 1fr);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+  }
 </style>

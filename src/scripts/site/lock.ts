@@ -2,14 +2,11 @@ import { latest, subscribe } from '../live/status';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
 
-const IDLE_MS = 5 * 60_000;
 const CLOCK_MS = 1000;
-const INPUT = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'];
 
 export interface Lock {
-  arm(): void;
-  disarm(): void;
   now(): void;
+  isLocked(): boolean;
 }
 
 export function createLock(): Lock {
@@ -20,9 +17,7 @@ export function createLock(): Lock {
   const trackText = el?.querySelector<HTMLElement>('[data-lock-track-text]');
   const html = document.documentElement;
 
-  let armed = false;
   let locked = false;
-  let idle = 0;
   let clock = 0;
   let before: Element | null = null;
 
@@ -35,13 +30,8 @@ export function createLock(): Lock {
     if (trackText && music) trackText.textContent = `${music.track} · ${music.artist}`;
   }
 
-  function wait(): void {
-    clearTimeout(idle);
-    if (armed && !locked) idle = window.setTimeout(lock, IDLE_MS);
-  }
-
   function lock(): void {
-    if (!el || !armed || locked) return;
+    if (!el || locked) return;
     locked = true;
     before = document.activeElement;
     render();
@@ -51,48 +41,24 @@ export function createLock(): Lock {
     el.focus({ preventScroll: true });
   }
 
-  function unlock(refocus: boolean): void {
+  function unlock(e: Event): void {
     if (!el || !locked) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
     locked = false;
     clearInterval(clock);
     el.hidden = true;
     html.classList.remove('is-locked');
-    if (refocus && before instanceof HTMLElement) before.focus({ preventScroll: true });
+    if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     before = null;
   }
 
-  function onInput(e: Event): void {
-    if (!armed) return;
-    if (!locked) {
-      wait();
-      return;
-    }
-    if (e.type !== 'keydown' && e.type !== 'pointerdown') return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    unlock(true);
-    wait();
-  }
-
   // On window, so the unlocking key is swallowed before any document listener sees it.
-  for (const type of INPUT) window.addEventListener(type, onInput, { capture: true });
+  // The click and not the pointerdown, because a tap would otherwise go on to the link below.
+  for (const type of ['keydown', 'click']) window.addEventListener(type, unlock, { capture: true });
   subscribe(() => {
     if (locked) render();
   });
 
-  return {
-    arm() {
-      armed = true;
-      wait();
-    },
-    disarm() {
-      armed = false;
-      clearTimeout(idle);
-      unlock(false);
-    },
-    now() {
-      clearTimeout(idle);
-      lock();
-    },
-  };
+  return { now: lock, isLocked: () => locked };
 }

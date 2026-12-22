@@ -1,6 +1,7 @@
 import { about } from '../../data/about';
 import { contacts, emailParts } from '../../data/contact';
 import { laptop, server as hardwareServer, workstation } from '../../data/hardware';
+import { PLACES } from '../../data/places';
 import { projects } from '../../data/projects';
 import { cats, pax, paxAge } from '../../data/sidefacts';
 import { nixLogo, tools } from '../../data/tools';
@@ -14,15 +15,13 @@ import { parseMoonPhase, PREVIEW_PRESETS, PREVIEW_SCENES, setWallpaperPreview } 
 export type TermOutput = { text: string; tone?: 'err' | 'ok' }[];
 
 export interface TerminalContext {
-  go(ws: number): void;
+  go(target: string): boolean;
   close(): void;
   clear(): void;
   live(): Status | null;
   open(url: string): void;
   photo(cat: string): void;
   lock(): void;
-  overview(): void;
-  reset(): void;
 }
 
 const t = ui[lang].terminal;
@@ -32,7 +31,7 @@ const fox = pax[lang];
 
 const HOST = 'paul@paul.wtf';
 const PROMPT = `${HOST} ~>`;
-const WORKSPACES = 6;
+const PLACE_NAMES = PLACES.map((id) => ui[lang].places[id].replaceAll(' ', '-'));
 const FILES = [paths.about, paths.contact, paths.projects, 'hardware', 'tools', 'pax', 'pubkey'];
 const SITE = 'https://paul.wtf';
 const CAT_DIR = paths.cats;
@@ -64,7 +63,7 @@ const COMMANDS: [string, string][] = [
   ['fastfetch', t.commands.fastfetch],
   [`open <${t.args.project}>`, t.commands.open],
   ['man paul', t.commands.man],
-  ['ws <1-6>', t.commands.ws],
+  [`go <${t.args.place}>`, t.commands.go],
   ['nowplaying', t.commands.nowplaying],
   ['week', t.commands.week],
   ['uptime', t.commands.uptime],
@@ -76,13 +75,12 @@ const COMMANDS: [string, string][] = [
   ['linkhop <url>', t.commands.linkhop],
   ['theme <flavor>', t.commands.theme],
   ['lock', t.commands.lock],
-  ['overview', t.commands.overview],
-  ['reset', t.commands.reset],
   ['clear', t.commands.clear],
   ['exit', t.commands.exit]
 ];
 
 const COMMAND_NAMES = [...COMMANDS.map(([c]) => c.split(' ')[0]), 'neofetch', 'music'];
+const UNLISTED = ['ws'];
 const SESSION_ONLY = ['clear', 'exit'];
 
 export interface Launchable {
@@ -99,11 +97,12 @@ export const launchable: Launchable[] = COMMANDS.filter(([usage]) => !SESSION_ON
   }
 );
 
-export const isCommand = (name: string): boolean => COMMAND_NAMES.includes(name);
+export const isCommand = (name: string): boolean => [...COMMAND_NAMES, ...UNLISTED].includes(name);
 
 const ARGUMENTS: Record<string, () => string[]> = {
   cat: () => [...FILES, ...CAT_NAMES, ...CAT_NAMES.map((n) => `${CAT_DIR}/${n}`)],
   ls: () => [`${CAT_DIR}/`],
+  go: () => [...PLACE_NAMES, ...projects.map((p) => `${paths.projects}/${p.name}`)],
   open: () => projects.map((p) => p.name),
   man: () => ['paul'],
   theme: () => [...FLAVORS],
@@ -238,6 +237,11 @@ function openProject(name: string | undefined, ctx: TerminalContext): TermOutput
   return [{ text: t.opening(url), tone: 'ok' }];
 }
 
+function go(cmd: string, target: string, ctx: TerminalContext): TermOutput {
+  if (!target) return [...err(t.missingPlace(cmd)), ...lines(PLACE_NAMES.join('  '))];
+  return ctx.go(target) ? [{ text: `→ ${target}`, tone: 'ok' }] : err(t.noPlace(cmd, target));
+}
+
 function man(topic: string | undefined): TermOutput {
   if (!topic) return err('What manual page do you want?');
   if (topic !== 'paul') return err(`No manual entry for ${topic}`);
@@ -331,7 +335,7 @@ function homelab(status: Status | null): TermOutput {
 const text = (el: Element | null | undefined): string => el?.textContent?.trim() ?? '';
 
 function changelog(): TermOutput {
-  const tpl = document.querySelector<HTMLTemplateElement>('template[data-changelog]');
+  const tpl = document.querySelector<HTMLTemplateElement>('template[data-text="changelog"]');
   if (!tpl) return lines(`changelog: ${t.unavailable}`);
   const width = Math.max(...Object.values(ui[lang].changelog.kinds).map((k) => k.length));
   const out: string[] = [];
@@ -349,7 +353,7 @@ function changelog(): TermOutput {
 }
 
 function til(): TermOutput {
-  const tpl = document.querySelector<HTMLTemplateElement>('template[data-window][data-path="~/til"]');
+  const tpl = document.querySelector<HTMLTemplateElement>('template[data-text="til"]');
   if (!tpl) return lines(`til: ${t.unavailable}`);
   return lines(
     ...[...tpl.content.querySelectorAll('.til > li')].flatMap((li) => {
@@ -504,7 +508,7 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
         ...COMMANDS.map(([c, d]) => `${c.padEnd(width)}  ${d}`),
         '',
         t.helpTab,
-        t.helpScratchpad
+        t.helpClose
       );
     }
     case 'whoami':
@@ -516,12 +520,9 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
     case 'fastfetch':
     case 'neofetch':
       return fastfetch();
-    case 'ws': {
-      const n = Number(args[0]);
-      if (!Number.isInteger(n) || n < 1 || n > WORKSPACES) return err(t.wsExpected(WORKSPACES));
-      ctx.go(n);
-      return [{ text: `Workspace ${n}`, tone: 'ok' }];
-    }
+    case 'go':
+    case 'ws':
+      return go(cmd, args.join(' '), ctx);
     case 'open':
       return openProject(args[0], ctx);
     case 'man':
@@ -549,12 +550,6 @@ export function run(line: string, ctx: TerminalContext): TermOutput | Promise<Te
     case 'lock':
       ctx.lock();
       return [];
-    case 'overview':
-      ctx.overview();
-      return [];
-    case 'reset':
-      ctx.reset();
-      return [{ text: t.resetDone, tone: 'ok' }];
     case 'clear':
       ctx.clear();
       return [];
@@ -578,7 +573,6 @@ export interface Terminal {
 export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
   const root = document.createElement('div');
   root.className = 'term';
-  root.dataset.label = 'Terminal';
 
   const out = document.createElement('div');
   out.className = 'term-out';
@@ -675,11 +669,6 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
     if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'l') {
       e.preventDefault();
       full.clear();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      input.blur();
-      input.closest<HTMLElement>('.wm-window')?.focus({ preventScroll: true });
     } else if (e.key === 'Enter') {
       if (e.isComposing) return;
       e.preventDefault();

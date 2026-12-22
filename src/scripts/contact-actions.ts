@@ -10,11 +10,7 @@ function reveal(btn: HTMLElement): string | null {
   return email;
 }
 
-export function revealEmails(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
-}
-
-revealEmails();
+document.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
 
 document.addEventListener('click', async (event) => {
   const target = event.target as Element | null;

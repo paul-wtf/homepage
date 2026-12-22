@@ -17,7 +17,7 @@ export function createLauncher(
   entries: () => LauncherEntry[],
   typed: (line: string) => LauncherEntry | null
 ): Launcher {
-  const root = document.querySelector<HTMLElement>('[data-launcher]');
+  const root = document.querySelector<HTMLDialogElement>('[data-launcher]');
   const input = root?.querySelector<HTMLInputElement>('input');
   const list = root?.querySelector<HTMLElement>('[role="listbox"]');
   const empty = root?.querySelector<HTMLElement>('.launcher-empty');
@@ -25,7 +25,6 @@ export function createLauncher(
   let all: LauncherEntry[] = [];
   let shown: LauncherEntry[] = [];
   let index = 0;
-  let before: Element | null = null;
 
   function select(i: number): void {
     if (!list || !input) return;
@@ -72,12 +71,7 @@ export function createLauncher(
     select(0);
   }
 
-  function close(): void {
-    if (!root || root.hidden) return;
-    root.hidden = true;
-    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
-    before = null;
-  }
+  const close = () => root?.close();
 
   function pick(i: number): void {
     const entry = shown[i];
@@ -87,19 +81,17 @@ export function createLauncher(
   }
 
   function open(): void {
-    if (!root || !input || !root.hidden) return;
-    before = document.activeElement;
+    if (!root || !input || root.open) return;
     all = entries();
     input.value = '';
-    root.hidden = false;
+    root.showModal();
     render();
     input.focus({ preventScroll: true });
   }
 
   input?.addEventListener('input', render);
   input?.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
-    else if (e.key === 'Enter') {
+    if (e.key === 'Enter') {
       if (e.isComposing) return;
       pick(index);
     } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) select(index + 1);
@@ -109,9 +101,8 @@ export function createLauncher(
     e.stopPropagation();
   });
   root?.addEventListener('pointerdown', (e) => {
-    if (e.target === root) close();
-    else if (e.target !== input) e.preventDefault();
+    if (e.target !== input) e.preventDefault();
   });
 
-  return { open, close, isOpen: () => !!root && !root.hidden };
+  return { open, close, isOpen: () => !!root?.open };
 }

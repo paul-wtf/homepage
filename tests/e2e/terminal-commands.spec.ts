@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, openTerminal, prepare, run, status } from './term';
+import { mockStatus, openTerminal, prepare, run, showTerminal, status } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -155,9 +155,7 @@ test.describe('terminal commands', () => {
       await mockStatus(page);
       await page.goto('/');
       await expect(page.locator('[data-live="server"]')).toBeVisible();
-      await page.keyboard.press('d');
-      await page.keyboard.press('Enter');
-      await expect(input(page)).toBeFocused();
+      await showTerminal(page);
       await run(page, 'htop');
       await expect(term(page)).toContainText(/CPU\s+\[\|+ +\]\s+7\.5%/);
       await expect(term(page)).toContainText(/Mem\s+\[\|+ +\]\s+38\.1%/);
@@ -176,8 +174,7 @@ test.describe('terminal commands', () => {
       await mockStatus(page, status({ server: { ...status().server, cpu_history: [] } }));
       await page.goto('/');
       await expect(page.locator('[data-live="server"]')).toBeVisible();
-      await page.keyboard.press('d');
-      await page.keyboard.press('Enter');
+      await showTerminal(page);
       await run(page, 'htop');
       await expect(term(page)).toContainText('7.5%');
       await expect(term(page)).not.toContainText('Verlauf');
@@ -262,9 +259,7 @@ test.describe('terminal commands', () => {
       await page.route(CONVERT, (route) => route.fulfill({ json: converted, headers: cors }));
       await page.goto('/');
       await expect(page.locator('[data-live="music"]')).toBeVisible();
-      await page.keyboard.press('d');
-      await page.keyboard.press('Enter');
-      await expect(input(page)).toBeFocused();
+      await showTerminal(page);
       await run(page, 'linkhop');
       await expect(term(page)).toContainText('Never Gonna Give You Up · Rick Astley');
       await expect(term(page).locator('a.term-link[href="https://www.deezer.com/track/15646529"]')).toHaveCount(1);
@@ -287,9 +282,7 @@ test.describe('terminal commands', () => {
     );
     await page.goto('/');
     await expect(page.locator('[data-live="server"]')).toBeVisible();
-    await page.keyboard.press('d');
-    await page.keyboard.press('Enter');
-    await expect(input(page)).toBeFocused();
+    await showTerminal(page);
 
     await run(page, 'cat kontakt');
     await expect(term(page).locator('a.term-link[href^="https://github.com/"]')).toHaveCount(1);

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, prepare, status } from './term';
+import { mockStatus, openTerminal, prepare, run, status } from './term';
 import { LANGS, localizedPath } from '../../src/data/i18n';
 import * as about from '../../src/data/about';
 import * as contact from '../../src/data/contact';
@@ -162,7 +162,7 @@ test.describe('language switch', () => {
   test('the bar still fits in both languages', async ({ page }) => {
     await mockStatus(page, status({ music: { ...status().music, track: 'x'.repeat(300) } }));
     for (const path of ['/', '/en']) {
-      for (const width of [1400, 1181, 1180, 960, 780, 390, 360]) {
+      for (const width of [1920, 1400, 1181, 1180, 960, 780, 641, 640, 390, 360, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         await expect(page.locator('[data-live="music"]')).toBeVisible();
@@ -177,27 +177,19 @@ test.describe('language switch', () => {
     }
   });
 
-  test('mode and theme are shared between the languages', async ({ page }) => {
+  test('the theme is shared between the languages', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await prepare(page);
-    await page.goto('/');
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('theme latte');
-    await page.keyboard.press('Enter');
+    await openTerminal(page);
+    await run(page, 'theme latte');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
 
     await page.locator('#top-nav .langs a').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
-    await expect(page.locator('.wm-layer[data-ws="1"] .wm-window').first()).toHaveAttribute('aria-label', 'About');
 
-    await page.keyboard.press('Escape');
     await page.locator('#top-nav .langs a').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
   });
 });

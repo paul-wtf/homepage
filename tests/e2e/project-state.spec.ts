@@ -69,25 +69,14 @@ test.describe('live badge', () => {
 
   test('an answer that arrives before the badge script still marks the badges', async ({ page }) => {
     await mockStatus(page, status({ projects: { linkhop: 'up', tidalwave: 'down' } }));
-    await page.route('**/_astro/projects.*.js', async (route) => {
+    let delayed = 0;
+    await page.route(/\/_astro\/projects\.[^/]*\.js$/i, async (route) => {
+      delayed++;
       await new Promise((done) => setTimeout(done, 600));
       await route.continue();
     });
     await page.goto('/');
     await expect(badge(page, 'tidalwave')).toHaveAttribute('data-state', 'down');
-  });
-
-  test('desktop windows show the same state', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('paulwtf:keybinds-seen', '1'));
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mockStatus(page, status({ projects: { linkhop: 'up', tidalwave: 'down' } }));
-    await page.goto('/');
-    await expect(badge(page, 'tidalwave')).toHaveAttribute('data-state', 'down');
-    await page.keyboard.press('d');
-    await page.keyboard.press('2');
-    const win = page.locator('.wm-layer[data-ws="2"] .live[data-project="tidalwave"]');
-    await expect(win).toHaveText('down · tidalwave.paul.wtf');
-    await expect(win).toHaveCSS('color', RED);
-    await expect(page.locator('.wm-layer[data-ws="2"] .live[data-project="linkhop"]')).toHaveAttribute('data-state', 'up');
+    expect(delayed).toBeGreaterThan(0);
   });
 });

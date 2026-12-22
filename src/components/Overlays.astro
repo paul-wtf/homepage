@@ -1,0 +1,553 @@
+---
+import { Image } from 'astro:assets';
+import { changelog, compareUrl, REPO } from '../data/changelog';
+import { commitDate } from '../data/github';
+import { toLang } from '../data/i18n';
+import { catImages } from '../data/sidefact-images';
+import { cats } from '../data/sidefacts';
+import { loadTil } from '../data/til-load';
+import { ui } from '../data/ui';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+const keys = [
+  { key: '/', action: t.keybinds.launcher },
+  { key: 'T', action: t.keybinds.terminal },
+  { key: '?', action: t.keybinds.help },
+  { key: 'Esc', action: t.keybinds.close },
+];
+const releases = await changelog();
+const til = loadTil(lang);
+---
+<section class="terminal overlay-window" data-terminal aria-label="Terminal" hidden>
+  <button type="button" class="terminal-close" data-terminal-close aria-label={t.terminal.close} title={t.terminal.close}>✕</button>
+</section>
+
+<dialog class="overlay" data-text-window>
+  <div class="overlay-window" tabindex="-1"></div>
+</dialog>
+
+<dialog class="overlay launcher" data-launcher aria-label="Launcher">
+  <div class="launcher-box">
+    <div class="launcher-input">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13Zm4.8-1.7L20 20"/>
+      </svg>
+      <input
+        type="text"
+        role="combobox"
+        aria-label={t.launcher.search}
+        aria-expanded="true"
+        aria-controls="launcher-list"
+        aria-autocomplete="list"
+        placeholder={t.launcher.placeholder}
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+    </div>
+    <ul id="launcher-list" role="listbox" aria-label={t.launcher.results}></ul>
+    <p class="launcher-empty" hidden>{t.launcher.empty}</p>
+  </div>
+</dialog>
+
+<div class="lock" data-lock role="dialog" aria-label={t.lock.label} tabindex="-1" hidden>
+  <p class="lock-time" data-lock-time></p>
+  <p class="lock-date" data-lock-date></p>
+  <p class="lock-field">{t.lock.unlock}</p>
+  <p class="lock-track" data-lock-track hidden><span class="note" aria-hidden="true">♪</span> <span data-lock-track-text></span></p>
+</div>
+
+{til.length > 0 && (
+  <template data-text="til" data-label={t.windows.til} data-path="~/til">
+    <span class="path">~/til</span>
+    <h3>{t.windows.til}</h3>
+    <ol class="plain til">
+      {til.map((e) => (
+        <li>
+          <time datetime={e.date}>{commitDate(e.date, lang)}</time>
+          <p set:html={e.html} />
+          {e.link && <a class="repo source" href={e.link} target="_blank" rel="noopener noreferrer">{e.host} ↗</a>}
+        </li>
+      ))}
+    </ol>
+  </template>
+)}
+
+{releases && (
+  <template data-text="changelog" data-label={t.windows.changelog} data-path="~/tools/changelog">
+    <span class="path">~/tools/changelog</span>
+    <div class="changelog">
+      <h3>{t.changelog.title}</h3>
+      <ol class="plain releases">
+        {releases.map((r) => (
+          <li class="release">
+            <div class="release-head">
+              <a class="tag" href={compareUrl(r)} target="_blank" rel="noopener noreferrer" aria-label={t.changelog.compare(r.tag)}>{r.tag}</a>
+              {r.date && <time datetime={r.date}>{commitDate(r.date, lang)}</time>}
+            </div>
+            {r.changes.length > 0 ? (
+              <ul class="plain changes">
+                {r.changes.map((c) => (
+                  <li data-type={c.type}>
+                    <span class="kind">{t.changelog.kinds[c.type]}</span>
+                    <span class="text">{c.scope && <span class="scope">{c.scope}</span>}<span class="subject">{c.subject}</span></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="maintenance">{t.changelog.maintenance}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <a class="repo" href={`https://github.com/${REPO}/tags`} target="_blank" rel="noopener noreferrer">{t.changelog.all}</a>
+    </div>
+  </template>
+)}
+
+{cats.map((c) => {
+  const id = c.name.toLowerCase();
+  const path = `~/sidefacts/${t.paths.cats}/${id}`;
+  return (
+    <template data-text={`cat:${id}`} data-label={c.name} data-path={path}>
+      <span class="path">{path}</span>
+      <Image src={catImages[c.name]} alt={t.sidefacts.catAlt(c.name)} widths={[480, 960]} sizes="(min-width: 900px) 640px, 100vw" decoding="async" />
+    </template>
+  );
+})}
+
+<template data-text="keys" data-label={t.keybinds.title} data-path="~/keybinds">
+  <span class="path">~/keybinds</span>
+  <h3>{t.keybinds.title}</h3>
+  <dl class="keys">
+    {keys.map(({ key, action }) => (
+      <div class="row">
+        <dt><kbd>{key}</kbd></dt>
+        <dd>{action}</dd>
+      </div>
+    ))}
+  </dl>
+</template>
+
+<style is:global>
+  .overlay {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: calc(var(--viewport-top) + 1rem) 1rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    overflow: hidden;
+  }
+  .overlay[open] {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    animation: overlay-in var(--dur-fast) var(--ease-out);
+  }
+  .overlay::backdrop { background: none; }
+  @keyframes overlay-in {
+    from { opacity: 0; }
+  }
+
+  .overlay-window {
+    overflow: auto;
+    padding: 1.15rem 1.3rem;
+    background: var(--base);
+    border-radius: var(--r-window);
+    box-shadow: var(--card-shadow);
+    scrollbar-color: var(--surface1) transparent;
+    scrollbar-width: thin;
+  }
+  .overlay-window:focus-visible { outline: none; }
+  .overlay-window:is(:focus, :focus-within) {
+    box-shadow: 0 0 0 2px var(--teal), var(--card-shadow);
+  }
+  .overlay > .overlay-window {
+    width: min(40rem, 100%);
+    max-height: 100%;
+    overscroll-behavior: contain;
+  }
+  .overlay > .overlay-window:has(> img) { width: fit-content; }
+  .overlay-window > img {
+    display: block;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    max-height: calc(100dvh - 2 * var(--viewport-top) - 6.5rem);
+    border-radius: var(--r-nest);
+  }
+
+  .overlay-window .path {
+    display: block;
+    margin-bottom: 0.7rem;
+    font-size: 0.72rem;
+    color: var(--overlay2);
+  }
+  .overlay-window h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+  .overlay-window p {
+    margin: 0;
+    color: var(--subtext0);
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+  .overlay-window a { color: var(--text); }
+  .overlay-window .plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--subtext0);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .overlay-window .repo {
+    display: inline-block;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+  .overlay-window .repo:hover { color: var(--text); }
+
+  .overlay-window .til > li { margin-bottom: 1rem; }
+  .overlay-window .til > li:last-child { margin-bottom: 0; }
+  .overlay-window .til time {
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--overlay2);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .overlay-window .til code {
+    padding: 0 0.3rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--text);
+    font-size: 0.82em;
+  }
+  .overlay-window .til strong { color: var(--text); }
+  .overlay-window .til .source { margin-top: 0.2rem; }
+
+  .overlay-window .releases > li { margin-bottom: 1.1rem; }
+  .overlay-window .release-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.9rem;
+    margin-bottom: 0.35rem;
+  }
+  .overlay-window .release .tag {
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .overlay-window .release .tag:hover { color: var(--teal); }
+  .overlay-window .release time {
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .overlay-window .changes li {
+    display: grid;
+    grid-template-columns: 4ch minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.2rem;
+  }
+  .overlay-window .changes .kind {
+    color: var(--overlay2);
+    font-size: 0.74rem;
+    line-height: inherit;
+  }
+  .overlay-window .changes .scope {
+    display: inline-block;
+    margin-right: 0.5rem;
+    padding: 0 0.45rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext1);
+    font-size: 0.7rem;
+  }
+  .overlay-window .release .maintenance {
+    color: var(--overlay2);
+    font-size: 0.8rem;
+  }
+
+  .overlay-window .keys {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: baseline;
+    gap: 0.45rem 1.25rem;
+    margin: 0.4rem 0 0;
+  }
+  .overlay-window .keys .row { display: contents; }
+  .overlay-window .keys dd {
+    margin: 0;
+    color: var(--subtext0);
+    font-size: 0.86rem;
+  }
+  .overlay-window kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0.05rem 0.4rem;
+    border-radius: 6px;
+    background: var(--surface0);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .terminal {
+    position: fixed;
+    right: calc(var(--frame) + 12px);
+    bottom: calc(var(--frame) + 12px);
+    z-index: 50;
+    display: flex;
+    width: min(44rem, 100vw - 2 * var(--frame) - 24px);
+    height: min(26rem, 55dvh);
+    overflow: hidden;
+    animation: overlay-in var(--dur-fast) var(--ease-out);
+  }
+  .terminal[hidden] { display: none; }
+  .terminal-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.6rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--base);
+    color: var(--overlay2);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .terminal-close:hover {
+    background: var(--surface0);
+    color: var(--text);
+  }
+  @media (max-width: 720px) {
+    .terminal {
+      left: calc(var(--frame) + 4px);
+      right: calc(var(--frame) + 4px);
+      bottom: calc(var(--frame) + 4px);
+      width: auto;
+      height: calc(50dvh - var(--frame) - 4px);
+    }
+  }
+
+  .term {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    scrollbar-color: var(--surface1) transparent;
+    scrollbar-width: thin;
+  }
+  .term-row {
+    min-height: 1lh;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .term-row:first-child { padding-right: 2rem; }
+  .term-row.is-err { color: var(--red); }
+  .term-row.is-ok { color: var(--green); }
+  .overlay-window .term-link {
+    color: var(--teal);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .overlay-window .term-link:hover { color: var(--sky); }
+  .term-prompt { color: var(--subtext0); }
+  .term-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5ch;
+  }
+  .term-line input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--text);
+    caret-color: var(--teal);
+    font: inherit;
+  }
+
+  /* Layout of hyprlock.nix: teal clock, date, field, and the blurred, darkened wallpaper behind. */
+  .lock {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--subtext0);
+    text-align: center;
+    animation: overlay-in var(--dur-fast) var(--ease);
+  }
+  .lock[hidden] { display: none; }
+  .lock:focus-visible { outline: none; }
+  .lock p { margin: 0; }
+  .lock-time {
+    color: var(--teal);
+    font-size: clamp(4.5rem, 13vw, 9.5rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .lock-date {
+    padding: 0.9rem 0 2rem;
+    font-size: 1.3rem;
+  }
+  .lock-field {
+    display: grid;
+    place-items: center;
+    width: min(300px, 80vw);
+    height: 54px;
+    border-radius: var(--r-card);
+    background: var(--base);
+    box-shadow: 0 0 0 2px var(--teal), var(--card-shadow);
+    color: var(--text);
+    font-size: 0.88rem;
+  }
+  .lock-track {
+    position: absolute;
+    bottom: 3.5rem;
+    max-width: 90vw;
+    overflow: hidden;
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lock-track[hidden] { display: none; }
+  .lock-track .note { color: var(--teal); }
+
+  .wallpaper { transition: filter var(--dur) var(--ease); }
+  html.is-locked { overflow: hidden; }
+  html.is-locked :is(#top-nav, main, .terminal, .zen-frame) { visibility: hidden; }
+  html.is-locked .wallpaper {
+    filter: blur(8px) brightness(0.75);
+    transform: scale(1.04);
+  }
+
+  /* Measures of catppuccin-zen.rasi: 600px window, 20px radius, 14px padding, eight lines. */
+  .launcher-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(600px, 100%);
+    padding: 14px;
+    border-radius: 20px;
+    background: var(--mantle);
+    box-shadow: var(--card-shadow);
+  }
+  .launcher-input {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: var(--r-window);
+    background: var(--surface0);
+    color: var(--teal);
+  }
+  .launcher-input svg { flex-shrink: 0; }
+  .launcher-input input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--text);
+    caret-color: var(--teal);
+    font: inherit;
+    font-size: 0.92rem;
+  }
+  .launcher-input input::placeholder {
+    color: var(--overlay2);
+    opacity: 1;
+  }
+  .launcher [role='listbox'] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: min(8 * 40px + 7 * 4px, 100dvh - 12rem);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    scrollbar-width: none;
+  }
+  .launcher [role='option'] {
+    display: flex;
+    flex-shrink: 0;
+    align-items: baseline;
+    gap: 10px;
+    height: 40px;
+    padding: 8px 10px;
+    border-radius: var(--r-nest);
+    color: var(--text);
+    font-size: 0.88rem;
+    line-height: 24px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .launcher-detail,
+  .launcher-kind {
+    color: var(--overlay2);
+    font-size: 0.76rem;
+  }
+  .launcher-detail {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .launcher [aria-selected='true'] {
+    background: var(--teal);
+    color: var(--crust);
+    font-weight: 700;
+  }
+  .launcher [aria-selected='true'] span { color: inherit; }
+  .launcher-empty {
+    position: absolute;
+    align-self: center;
+    margin: 6rem 0 0;
+    color: var(--overlay2);
+    font-size: 0.88rem;
+  }
+  .launcher-empty[hidden] { display: none; }
+
+  /* iOS zooms into a focused field with a smaller font. */
+  @media (pointer: coarse) {
+    .term-line input,
+    .launcher-input input { font-size: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overlay[open],
+    .terminal,
+    .lock { animation: none; }
+    .wallpaper { transition: none; }
+  }
+</style>
+
+<script>
+  import '../scripts/site/main';
+</script>

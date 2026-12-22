@@ -28,30 +28,10 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   </ul>
   <div class="right">
     <LiveWidgets />
-    <button
-      type="button"
-      id="desktop-toggle"
-      class="toggle"
-      aria-pressed="false"
-      title={t.desktopTitle}
-      hidden
-    ><span aria-hidden="true">⊞</span> desktop</button>
-    <div class="desktop-actions">
-      <button
-        type="button"
-        id="desktop-reset"
-        class="desk-btn"
-        aria-label={t.resetDesktop}
-        title={t.resetDesktop}
-      >↺</button>
-      <button
-        type="button"
-        id="desktop-keybinds"
-        class="desk-btn"
-        aria-label={t.keybindsTitle}
-        title={t.keybindsTitle}
-      >?</button>
-    </div>
+    <button type="button" id="search-open" class="search" aria-keyshortcuts="/">
+      <span class="label">{ui[lang].launcher.search}</span>
+      <kbd aria-hidden="true">/</kbd>
+    </button>
     <div class="theme-picker" data-theme-picker>
       <button
         type="button"
@@ -160,9 +140,6 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   }
   ul a[aria-current='true'] .num { color: var(--crust); }
 
-  ul a.empty:not([aria-current]),
-  ul a.empty:not([aria-current]) .num { color: var(--overlay0); }
-
   .brand,
   ul { flex-shrink: 0; }
 
@@ -172,10 +149,11 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     gap: 0.75rem;
     min-width: 0;
   }
-  .toggle {
+  .search {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     padding: 0.28rem 0.6rem;
     border: 0;
     border-radius: var(--r-chip);
@@ -188,47 +166,24 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
       color var(--dur-fast) var(--ease),
       background var(--dur-fast) var(--ease);
   }
-  .toggle[hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .toggle { transition: none; }
-  }
-  .toggle:hover,
-  .toggle[aria-pressed='true'] {
-    color: var(--text);
+  .search kbd {
+    min-width: 1.5em;
+    padding: 0 0.35rem;
+    border-radius: 6px;
     background: var(--surface0);
-  }
-  .desktop-actions {
-    display: none;
-    align-items: center;
-    gap: 0.15rem;
-  }
-  :global(html.desktop-on) .desktop-actions {
-    display: inline-flex;
-  }
-  .desk-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.65rem;
-    height: 1.65rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-chip);
-    background: transparent;
-    color: var(--subtext0);
+    color: var(--text);
     font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition:
-      color var(--dur-fast) var(--ease),
-      background var(--dur-fast) var(--ease);
+    font-size: 0.76rem;
+    text-align: center;
   }
-  .desk-btn:hover {
+  .search:hover {
     color: var(--text);
     background: var(--surface0);
   }
+  .search:hover kbd { background: var(--surface1); }
+  :global(html:not(.js)) .search { display: none; }
   @media (prefers-reduced-motion: reduce) {
-    .desk-btn { transition: none; }
+    .search { transition: none; }
   }
 
   .theme-picker {
@@ -352,7 +307,8 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   /* Labels bleiben per sr-only-Clip im Accessibility-Tree — die Nummer
      allein ist aria-hidden. */
   @media (max-width: 1180px) {
-    ul a .label {
+    ul a .label,
+    .search .label {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -368,6 +324,14 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   @media (max-width: 640px) {
     .brand,
     .langs .here { display: none; }
+  }
+  @media (max-width: 480px) {
+    nav { gap: 0.4rem; }
+    ul { gap: 0.1rem; }
+    ul a { padding: 0.28rem 0.4rem; }
+    .right { gap: 0.2rem; }
+    .search { padding: 0.28rem 0.35rem; }
+    .clock { display: none; }
   }
 </style>
 
@@ -454,7 +418,6 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   let raf = 0;
   const updateActive = () => {
     raf = 0;
-    if (document.documentElement.classList.contains('desktop-on')) return;
     const probe = window.innerHeight * 0.35;
     let current: string | null = null;
     for (const s of sections) {

@@ -1,20 +1,22 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterDesktop, openTerminal, prepare, run } from './term';
+import { openTerminal, options, prepare, run, showLauncher, textWindow } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-const win = (page: Page) => page.locator('.wm-layer[data-ws="3"] .wm-window:has(.changelog)');
+async function openChangelog(page: Page, path: string) {
+  await page.goto(path);
+  await showLauncher(page, 'changelog');
+  await expect(options(page).filter({ hasText: '~/tools/changelog' })).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(textWindow(page)).toBeVisible();
+}
 
 test.describe('changelog window', () => {
   test.beforeEach(async ({ page }) => prepare(page));
 
-  test('sits next to the system info and lists the releases', async ({ page }) => {
-    await enterDesktop(page);
-    await page.keyboard.press('3');
-    const wins = page.locator('.wm-layer[data-ws="3"] .wm-window');
-    await expect(wins).toHaveCount(2);
-    await expect(wins.nth(0)).toHaveAttribute('aria-label', 'Systeminfo');
-    const w = win(page);
+  test('opens from the launcher and lists the releases', async ({ page }) => {
+    await openChangelog(page, '/');
+    const w = textWindow(page);
     await expect(w).toHaveAttribute('aria-label', 'Changelog');
     await expect(w.locator('.path')).toHaveText('~/tools/changelog');
     await expect(w.locator('h3')).toHaveText('Änderungen an paul.wtf');
@@ -39,19 +41,6 @@ test.describe('changelog window', () => {
     await expect(releases.nth(2).locator('.kind')).toHaveText('perf');
   });
 
-  test('the launcher opens it', async ({ page }) => {
-    await enterDesktop(page);
-    await page.keyboard.press('3');
-    await win(page).hover();
-    await page.keyboard.press('q');
-    await expect(win(page)).toHaveCount(0);
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('changelog');
-    await expect(page.locator('[data-launcher] [role="option"]', { hasText: '~/tools/changelog' })).toHaveCount(1);
-    await page.keyboard.press('Enter');
-    await expect(win(page)).toHaveClass(/is-focus/);
-  });
-
   test('the terminal prints it with changelog', async ({ page }) => {
     await openTerminal(page);
     await run(page, 'changelog');
@@ -64,10 +53,8 @@ test.describe('changelog window', () => {
   });
 
   test('english keeps the entries as written', async ({ page }) => {
-    await page.goto('/en');
-    await page.keyboard.press('d');
-    await page.keyboard.press('3');
-    const w = win(page);
+    await openChangelog(page, '/en');
+    const w = textWindow(page);
     await expect(w).toHaveAttribute('aria-label', 'Changelog');
     await expect(w.locator('h3')).toHaveText('Changes to paul.wtf');
     await expect(w.locator('.release time')).toHaveText(['2026-11-10', '2026-10-28', '2026-10-20']);

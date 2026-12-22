@@ -1,7 +1,7 @@
 const PROBE_Y = 0.4;
 const TOP_ZONE = 40;
 
-export function initScrollFocus(): () => void {
+export function initScrollFocus(): void {
   let raf = 0;
   let current: Element | null = null;
 
@@ -40,13 +40,4 @@ export function initScrollFocus(): () => void {
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule, { passive: true });
   update();
-
-  return () => {
-    window.removeEventListener('scroll', schedule);
-    window.removeEventListener('resize', schedule);
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-    current?.classList.remove('is-focus');
-    current = null;
-  };
 }

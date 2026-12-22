@@ -83,9 +83,9 @@ test.describe('places', () => {
 
   test('each window starts with its path', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('[data-win] > .path')).toHaveText(['~/über-mich', '~/projekte', '~/setup', '~/sidefacts', '~/homelab']);
+    await expect(page.locator('[data-win] > :first-child .path')).toHaveText(['~/über-mich', '~/projekte', '~/setup', '~/sidefacts', '~/homelab']);
     await page.goto('/en');
-    await expect(page.locator('[data-win] > .path')).toHaveText(['~/about', '~/projects', '~/setup', '~/sidefacts', '~/homelab']);
+    await expect(page.locator('[data-win] > :first-child .path')).toHaveText(['~/about', '~/projects', '~/setup', '~/sidefacts', '~/homelab']);
   });
 });
 
@@ -215,6 +215,26 @@ test.describe('tabs', () => {
     }
   });
 
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    test(`the next button clicks through all projects without moving at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.locator('#projects').evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+      const button = (await next(page).boundingBox())!;
+      const path = (await page.locator('#projects .path').boundingBox())!;
+      const win = (await page.locator('#projects [data-win]').boundingBox())!;
+      expect(Math.abs(button.y + button.height / 2 - path.y - path.height / 2)).toBeLessThan(2);
+      expect(button.x).toBeGreaterThanOrEqual(path.x + path.width);
+      expect(win.x + win.width - button.x - button.width).toBeLessThan(24);
+      expect(win.x + win.width - button.x - button.width).toBeGreaterThan(10);
+      for (const name of [...NAMES.slice(1), NAMES[0]]) {
+        await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+        await expect(project(page, name).locator('h3')).toBeVisible();
+        expect(await next(page).boundingBox()).toEqual(button);
+      }
+    });
+  }
+
   test('a match of the page search selects its pane', async ({ page }) => {
     await page.goto('/');
     await expect(pane(page, 'cats')).toHaveAttribute('hidden', 'until-found');
@@ -335,6 +355,22 @@ test.describe('texts', () => {
     await pane(page, 'tools').locator('a[href="#changelog"]').click();
     await expect(textWindow(page)).toHaveAttribute('aria-label', 'Changelog');
     await expect(textWindow(page).locator('.release')).toHaveCount(3);
+  });
+
+  test('a click for a new tab or window stays with the browser', async ({ page, context }) => {
+    await page.goto('/');
+    await tab(page, 'tools').click();
+    for (const [href, label] of [['#til', 'Heute gelernt'], ['#changelog', 'Changelog']]) {
+      const link = page.locator(`main a[data-opens][href="${href}"]`);
+      for (const how of [{ modifiers: ['ControlOrMeta'] }, { modifiers: ['Shift'] }, { button: 'middle' }] as const) {
+        const opened = context.waitForEvent('page');
+        await link.click(how as Parameters<Locator['click']>[0]);
+        const other = await opened;
+        await expect(textWindow(other)).toHaveAttribute('aria-label', label);
+        await other.close();
+        await expect(textWindow(page)).toBeHidden();
+      }
+    }
   });
 
   test('the texts after the contact place do not show up in the page', async ({ page }) => {
@@ -614,15 +650,15 @@ test.describe('fit and contrast', () => {
   }
 
   for (const [width, height] of [[1440, 900], [390, 844]]) {
-    test(`text on the picture is readable in every flavor and light at ${width}x${height}`, async ({ page }) => {
-      test.setTimeout(120_000);
+    test(`text on the picture is readable in every flavor and preview scene at ${width}x${height}`, async ({ page }) => {
+      test.setTimeout(180_000);
       await page.setViewportSize({ width, height });
       await mockStatus(page);
       await page.goto('/#contact');
       await expect(page.locator('#contact [data-email-text]')).toHaveText(MAIL);
       for (const flavor of FLAVORS) {
         await page.evaluate((f) => (document.documentElement.dataset.theme = f), flavor);
-        for (const name of ['day', 'golden', 'twilight', 'night', 'fog', 'snow']) {
+        for (const name of Object.keys(PREVIEW_PRESETS)) {
           await page.evaluate(
             ([event, scene]) => dispatchEvent(new CustomEvent(event as string, { detail: { scene } })),
             [WALLPAPER_PREVIEW_EVENT, PREVIEW_PRESETS[name]] as const

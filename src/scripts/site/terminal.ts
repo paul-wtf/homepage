@@ -7,10 +7,11 @@ import { cats, pax, paxAge } from '../../data/sidefacts';
 import { nixLogo, tools } from '../../data/tools';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
-import { latest, type Status } from '../live/status';
+import type { Status } from '../live/status';
 import { bytes, share, stats, storage, temps, uptime } from '../live/cluster';
 import { FLAVORS, currentFlavor, isFlavor, setFlavor } from '../theme';
 import { parseMoonPhase, PREVIEW_PRESETS, PREVIEW_SCENES, setWallpaperPreview } from '../wallpaper/scene';
+import { isListed } from './panes';
 
 export type TermOutput = { text: string; tone?: 'err' | 'ok' }[];
 
@@ -102,7 +103,7 @@ export const isCommand = (name: string): boolean => [...COMMAND_NAMES, ...UNLIST
 const paneNames = (): string[] =>
   Object.values(PANES)
     .flat()
-    .filter((id) => id !== 'music' || latest()?.week)
+    .filter(isListed)
     .map((id) => ui[lang].panes[id]);
 
 const ARGUMENTS: Record<string, () => string[]> = {
@@ -695,6 +696,9 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
       input.value = history[cursor] ?? '';
     }
   });
+
+  // A closing dialog hands back the focus, but the caret stays where the last click was, and typing goes nowhere.
+  input.addEventListener('focus', () => input.setSelectionRange(input.selectionStart, input.selectionEnd));
 
   root.addEventListener('click', (e) => {
     if ((e.target as Element | null)?.closest('a')) return;

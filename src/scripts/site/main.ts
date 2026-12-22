@@ -4,13 +4,12 @@ import { projects } from '../../data/projects';
 import { ui } from '../../data/ui';
 import { revealEmail } from '../contact-actions';
 import { lang } from '../lang';
-import { latest } from '../live/status';
 import { FLAVORS, setFlavor } from '../theme';
 import { bindKeys } from './keys';
 import type { LauncherEntry } from './launcher';
 import { createNavigator } from './navigator';
 import { createOverlays, type TextId } from './overlays';
-import { createPanes } from './panes';
+import { createPanes, isListed } from './panes';
 
 const { launcher: kind, panes: paneNames, paths, places, windows } = ui[lang];
 const CONTACT = PLACES.indexOf('contact');
@@ -50,7 +49,7 @@ function windowEntries(): LauncherEntry[] {
     pane('sidefacts', 'car', windows.car),
     pane('sidefacts', 'pax', windows.pax),
     pane('sidefacts', 'cats', windows.cats),
-    ...(latest()?.week ? [pane('sidefacts', 'music', windows.music)] : []),
+    ...(isListed('music') ? [pane('sidefacts', 'music', windows.music)] : []),
     { label: windows.server, detail: `~/${places.homelab}/server`, kind: kind.window, run: () => goTo('homelab') },
   ];
 }
@@ -107,9 +106,11 @@ nav.onChange(arrive);
 arrive(nav.current);
 bindKeys(nav, overlays);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
-for (const link of document.querySelectorAll<HTMLElement>('[data-opens]')) {
+for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-opens]')) {
+  const open = () => overlays.openText(link.dataset.opens as TextId);
   link.addEventListener('click', (e) => {
-    if (overlays.openText(link.dataset.opens as TextId)) e.preventDefault();
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (open()) e.preventDefault();
   });
+  if (link.hash === location.hash) open();
 }
-if (location.hash === '#til') overlays.openText('til');

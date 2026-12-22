@@ -37,18 +37,3 @@ test('a discord button inserted later still copies', async ({ page, context }) =
   await expect(page.locator('#late-discord [data-discord-text]')).toHaveText('Kopiert!');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('late.user');
 });
-
-test('an email button inserted later reveals the address', async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(() => {
-    const b = document.createElement('button');
-    b.id = 'late-mail';
-    b.dataset.emailUser = 'late';
-    b.dataset.emailDomain = 'example.org';
-    b.innerHTML = '<span data-email-text>(Email anzeigen)</span>';
-    document.body.appendChild(b);
-    window.addEventListener('beforeunload', (e) => e.preventDefault());
-  });
-  await page.locator('#late-mail').dispatchEvent('click');
-  await expect(page.locator('#late-mail [data-email-text]')).toHaveText('late@example.org');
-});

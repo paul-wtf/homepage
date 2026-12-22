@@ -1,5 +1,7 @@
-import type { PlaceId } from '../../data/places';
+import type { PaneId, PlaceId } from '../../data/places';
 import { latest, subscribe } from '../live/status';
+
+export const isListed = (pane: PaneId): boolean => pane !== 'music' || !!latest()?.week;
 
 export interface Panes {
   show(place: PlaceId, pane: string): boolean;
@@ -104,7 +106,7 @@ export function createPanes(root: ParentNode): Panes {
 
   function followWeek(): void {
     const group = groups.get('sidefacts')!;
-    const gone = !latest()?.week;
+    const gone = !isListed('music');
     if (music.control.hidden === gone) return;
     const focused = music.control === document.activeElement || music.panel.contains(document.activeElement);
     music.control.hidden = gone;

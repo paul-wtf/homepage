@@ -12,7 +12,7 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
 ---
 <Place id="contact">
   <div class="reach">
-    <a class="mail" data-contact="email" data-email-user={emailParts.user} data-email-domain={emailParts.domain}>
+    <a class="mail js-only" data-contact="email" data-email-user={emailParts.user} data-email-domain={emailParts.domain}>
       <span data-email-text>{t.showEmail}</span>
     </a>
 
@@ -93,7 +93,7 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
     grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.9fr);
     gap: 10px;
   }
-  noscript { display: contents; }
+  :global(html:not(.js)) noscript { display: contents; }
   .cards .window { border-radius: var(--r-window); }
   .tile {
     display: flex;

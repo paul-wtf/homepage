@@ -10,9 +10,9 @@ const inPage = async (page: Page, selector: string) => {
   return box !== null && box.height > 0;
 };
 
-for (const { path, til, changes, mail, cat } of [
-  { path: '/', til: 'Heute gelernt', changes: 'Änderungen an paul.wtf', mail: '(Email anzeigen)', cat: 'Eine kleine Kuschelprinzessin.' },
-  { path: '/en', til: 'Today I learned', changes: 'Changes to paul.wtf', mail: '(show email)', cat: 'A little cuddle princess.' },
+for (const { path, til, changes, cat } of [
+  { path: '/', til: 'Heute gelernt', changes: 'Änderungen an paul.wtf', cat: 'Eine kleine Kuschelprinzessin.' },
+  { path: '/en', til: 'Today I learned', changes: 'Changes to paul.wtf', cat: 'A little cuddle princess.' },
 ]) {
   test.describe(`${path} without javascript`, () => {
     test.beforeEach(async ({ page }) => {
@@ -51,7 +51,7 @@ for (const { path, til, changes, mail, cat } of [
       await expect(page.locator('button:visible, [role="button"]:visible')).toHaveCount(0);
       await expect(page.locator('#contact')).toContainText('paul.wtf');
       await expect(page.locator('#contact')).toContainText('01E8 E083 5EEF');
-      await expect(page.locator('#contact [data-email-text]')).toHaveText(mail);
+      await expect(page.locator('#contact .mail')).toBeHidden();
     });
 
     test('scrolls like any page, without a window that scrolls inside', async ({ page }) => {

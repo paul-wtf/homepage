@@ -7,6 +7,7 @@ import { latest } from '../live/status';
 import { createLauncher, type LauncherEntry } from './launcher';
 import { createLock } from './lock';
 import type { Navigator } from './navigator';
+import { isListed } from './panes';
 import { createTerminal, isCommand, launchable, type Terminal } from './terminal';
 
 export type TextId = 'til' | 'changelog' | 'keys' | `cat:${string}`;
@@ -29,9 +30,9 @@ interface Target {
 }
 
 function findPane(name: string): Target | null {
-  for (const place of ['setup', 'sidefacts'] as const) {
+  for (const place of Object.keys(PANES) as (keyof typeof PANES)[]) {
     const pane = PANES[place].find((id) => id === name || LANGS.some((l) => ui[l].panes[id] === name));
-    if (pane && (pane !== 'music' || latest()?.week)) return { place: PLACES.indexOf(place), pane };
+    if (pane && isListed(pane)) return { place: PLACES.indexOf(place), pane };
   }
   return null;
 }
@@ -51,11 +52,6 @@ function findTarget(target: string): Target | null {
 }
 
 function setUpDialog(dialog: HTMLDialogElement): void {
-  // After a click closes a dialog, the refocused field ignores typing until its selection is set again.
-  dialog.addEventListener('close', () => {
-    const el = document.activeElement;
-    if (el instanceof HTMLInputElement) el.setSelectionRange(el.selectionStart, el.selectionEnd);
-  });
   let pressed = false;
   dialog.addEventListener('pointerdown', (e) => {
     pressed = e.target === dialog;

@@ -1,35 +1,21 @@
 import { ui } from '../data/ui';
 import { lang } from './lang';
 
-function reveal(el: HTMLElement): string | null {
-  const { emailUser, emailDomain } = el.dataset;
-  if (!emailUser || !emailDomain) return null;
-  const email = `${emailUser}@${emailDomain}`;
-  el.querySelector('[data-email-text]')?.replaceChildren(
-    emailUser,
-    document.createElement('wbr'),
-    `@${emailDomain}`
-  );
-  if (el instanceof HTMLAnchorElement) el.href = `mailto:${email}`;
-  return email;
-}
+const mail = document.querySelector<HTMLAnchorElement>('a[data-email-user]');
+// Without an href a link is no tab stop.
+if (mail) mail.tabIndex = 0;
 
 export function revealEmail(): void {
-  document.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
+  if (!mail) return;
+  const { emailUser = '', emailDomain } = mail.dataset;
+  mail.href = `mailto:${emailUser}@${emailDomain}`;
+  mail
+    .querySelector('[data-email-text]')
+    ?.replaceChildren(emailUser, document.createElement('wbr'), `@${emailDomain}`);
 }
-
-// Without an href a link is no tab stop.
-for (const link of document.querySelectorAll<HTMLElement>('a[data-email-user]')) link.tabIndex = 0;
 
 document.addEventListener('click', async (event) => {
   const target = event.target as Element | null;
-
-  const mail = target?.closest<HTMLElement>('[data-email-user]');
-  if (mail) {
-    const email = reveal(mail);
-    if (email && !(mail instanceof HTMLAnchorElement)) window.location.href = `mailto:${email}`;
-    return;
-  }
 
   const gpgBtn = target?.closest<HTMLElement>('[data-gpg-copy]');
   const fp = gpgBtn?.dataset.gpgCopy;

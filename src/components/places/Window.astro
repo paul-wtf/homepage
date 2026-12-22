@@ -13,7 +13,10 @@ const lang = toLang(Astro.currentLocale);
 const t = ui[lang];
 ---
 <article class="window win" data-win>
-  <p class="path">~/{t.places[place].replaceAll(' ', '-')}</p>
+  <div class="top">
+    <p class="path">~/{t.places[place].replaceAll(' ', '-')}</p>
+    <slot name="action" />
+  </div>
   {tabs && (
     <div class="tabs js-only" role="tablist" aria-label={t.sections[place]}>
       {tabs.map((id, i) => (
@@ -46,6 +49,12 @@ const t = ui[lang];
   .win:has(> .panes) {
     align-self: start;
     margin-top: clamp(0px, 5svh, 60px);
+  }
+  .win .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
   }
   .win .path {
     color: var(--overlay2);

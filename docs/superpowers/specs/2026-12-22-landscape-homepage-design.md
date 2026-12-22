@@ -1,6 +1,6 @@
 # The landscape homepage
 
-**Status:** draft, waiting for approval
+**Status:** approved on 2026-12-22
 **Date:** 2026-12-22
 **Prototype:** private artifact "paul.wtf: Querschnitt" (third round of the design review)
 **Replaces:** desktop mode from `2026-10-27-desktop-mode-live-bar-design.md`. The live bar from that design stays.

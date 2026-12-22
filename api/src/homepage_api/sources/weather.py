@@ -6,6 +6,12 @@ from homepage_api.settings import Settings
 API_URL = "https://api.open-meteo.com/v1/forecast"
 
 
+def _snow_cm(metres: object) -> float | None:
+    if not isinstance(metres, int | float) or metres < 0:
+        return None
+    return round(metres * 100, 1)
+
+
 async def fetch_weather(client: httpx.AsyncClient, settings: Settings) -> Weather | None:
     if settings.weather_lat is None or settings.weather_lon is None:
         return None
@@ -15,7 +21,7 @@ async def fetch_weather(client: httpx.AsyncClient, settings: Settings) -> Weathe
             params={
                 "latitude": settings.weather_lat,
                 "longitude": settings.weather_lon,
-                "current": "temperature_2m,weather_code,is_day,wind_speed_10m",
+                "current": "temperature_2m,weather_code,is_day,wind_speed_10m,snow_depth",
                 "daily": "sunrise,sunset",
                 "forecast_days": 1,
                 "timezone": "Europe/Berlin",
@@ -49,6 +55,7 @@ async def fetch_weather(client: httpx.AsyncClient, settings: Settings) -> Weathe
             wind_kmh=current["wind_speed_10m"],
             sunrise=sunrise,
             sunset=sunset,
+            snow_cm=_snow_cm(current.get("snow_depth")),
         )
     except (KeyError, TypeError, ValueError):
         raise RuntimeError("Open-Meteo response had an unexpected shape") from None

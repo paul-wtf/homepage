@@ -29,6 +29,7 @@ class Weather(BaseModel):
     wind_kmh: float
     sunrise: str | None = None
     sunset: str | None = None
+    snow_cm: float | None = None
 
 
 class WeekArtist(BaseModel):

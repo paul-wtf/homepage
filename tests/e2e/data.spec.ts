@@ -1,4 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { parse } from '../../src/scripts/live/status';
+
+test('snow depth parses to a number, or null when the API does not send it', () => {
+  const snow = (extra: object) => parse({ weather: { temp_c: -2, code: 71, wind_kmh: 5, ...extra } }).weather?.snow_cm;
+  expect(snow({ snow_cm: 12 })).toBe(12);
+  expect(snow({})).toBeNull();
+  expect(snow({ snow_cm: 'deep' })).toBeNull();
+});
 
 test('repos and the github contact live under paul-wtf', async ({ page, request }) => {
   const html = await (await request.get('/')).text();

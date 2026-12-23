@@ -153,6 +153,22 @@ const t = ui[lang];
     }
     .win:has(> .panes) { --drop: 0px; }
   }
+  /* The picture keeps the upper part, also where only the wallpaper is, so that nothing moves when it comes. */
+  @media (max-width: 860px) {
+    @container view (min-height: 506px) {
+      .win {
+        align-self: end;
+        max-height: 54cqh;
+        /* With a plain color Chromium leaves out the picture above the window when it draws without a GPU. */
+        background: linear-gradient(var(--base), var(--base));
+      }
+      /* Without a fixed height the tabs at its top would move with each pane. */
+      .win:has(> .panes) {
+        align-self: end;
+        height: 54cqh;
+      }
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .win :is(.tabs, .houses) button { transition: none; }
   }

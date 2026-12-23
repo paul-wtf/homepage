@@ -254,47 +254,55 @@ test.describe('one gesture, one place', () => {
 test.describe('a window with more to show', () => {
   test.use({ viewport: { width: 1000, height: 600 } });
 
-  test('scrolls to its end under the wheel before the page moves on', async ({ page }) => {
-    await startAt(page, 3);
-    const box = (await win(page, 3).boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    let before = await rest(page, 3);
-    expect(before).toBeGreaterThan(40);
-    while (before > 0) {
+  for (const [width, height] of [[1000, 600], [390, 844], [360, 640]]) {
+    test(`scrolls to its end under the wheel before the page moves on at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await startAt(page, 3);
+      const box = (await win(page, 3).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      let before = await rest(page, 3);
+      expect(before).toBeGreaterThan(40);
+      while (before > 2) {
+        await notch(page, 30, 300);
+        await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+        await expectPlace(page, 3);
+        before = await rest(page, 3);
+      }
       await notch(page, 30, 300);
-      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+      await expectPlace(page, 4);
+
+      await page.keyboard.press('3');
       await expectPlace(page, 3);
-      before = await rest(page, 3);
-    }
-    await notch(page, 30, 300);
-    await expectPlace(page, 4);
+      await notch(page, -30, 300);
+      await expect.poll(() => rest(page, 3)).toBeGreaterThan(0);
+      await expectPlace(page, 3);
+    });
 
-    await page.keyboard.press('3');
-    await expectPlace(page, 3);
-    await notch(page, -30, 300);
-    await expect.poll(() => rest(page, 3)).toBeGreaterThan(0);
-    await expectPlace(page, 3);
-  });
-
-  test('scrolls with the keys while it holds the focus', async ({ page }) => {
-    await startAt(page, 3);
-    await tab(page, 'hardware').focus();
-    await expect.poll(() => rest(page, 3)).toBeGreaterThan(40);
-    for (let before = await rest(page, 3); before > 2; before = await rest(page, 3)) {
+    test(`scrolls with the keys while it holds the focus at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await startAt(page, 3);
+      await tab(page, 'hardware').focus();
+      await expect.poll(() => rest(page, 3)).toBeGreaterThan(40);
+      for (let before = await rest(page, 3); before > 2; before = await rest(page, 3)) {
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(() => rest(page, 3)).toBe(Math.max(0, before - 40));
+        await expectPlace(page, 3);
+      }
       await page.keyboard.press('ArrowDown');
-      await expect.poll(() => rest(page, 3)).toBe(Math.max(0, before - 40));
+      await expectPlace(page, 4);
+      await page.keyboard.press('ArrowUp');
       await expectPlace(page, 3);
-    }
-    await page.keyboard.press('ArrowDown');
-    await expectPlace(page, 4);
-    await page.keyboard.press('ArrowUp');
-    await expectPlace(page, 3);
-    await page.keyboard.press('PageUp');
-    await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBe(0);
-    await expectPlace(page, 3);
-    await page.keyboard.press('PageUp');
-    await expectPlace(page, 2);
-  });
+      const top = () => win(page, 3).evaluate((e) => Math.round(e.scrollTop));
+      const pageHeight = await win(page, 3).evaluate((e) => e.clientHeight * 0.875);
+      for (let before = await top(); before > 0; before = await top()) {
+        await page.keyboard.press('PageUp');
+        await expect.poll(top).toBe(Math.max(0, Math.round(before - pageHeight)));
+        await expectPlace(page, 3);
+      }
+      await page.keyboard.press('PageUp');
+      await expectPlace(page, 2);
+    });
+  }
 
   test('counts every key pressed while it still scrolls', async ({ page }) => {
     await startAt(page, 3);
@@ -752,12 +760,12 @@ test.describe('the place stays', () => {
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  async function swipe(page: Page, from: number, distance: number, steps = 10) {
+  async function swipe(page: Page, from: number, distance: number, steps = 10, x = 200) {
     const client = await page.context().newCDPSession(page);
     const send = (type: string, y?: number) =>
       client.send('Input.dispatchTouchEvent', {
         type: type as 'touchStart',
-        touchPoints: y === undefined ? [] : [{ x: 200, y }],
+        touchPoints: y === undefined ? [] : [{ x, y }],
       });
     await send('touchStart', from);
     for (let i = 1; i <= steps; i++) await send('touchMove', from - (distance * i) / steps);
@@ -765,28 +773,31 @@ test.describe('touch', () => {
   }
 
   test('one swipe is one place, however long it is', async ({ page }) => {
+    const besideWindow = 16;
     await page.goto('/');
     await swipe(page, 700, 450);
     await expectPlace(page, 1);
-    await swipe(page, 780, 700);
+    await swipe(page, 780, 700, 10, besideWindow);
     await expectPlace(page, 2);
     await swipe(page, 200, -450);
     await expectPlace(page, 1);
   });
 
-  test('a swipe scrolls a window with more to show, the next one after its end moves on', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 600 });
-    await startAt(page, 3);
-    expect(await rest(page, 3)).toBeGreaterThan(100);
-    while ((await rest(page, 3)) > 1) {
-      const before = await rest(page, 3);
-      await swipe(page, 450, 300, 30);
-      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
-      await expectPlace(page, 3);
-    }
-    await swipe(page, 450, 300);
-    await expectPlace(page, 4);
-  });
+  for (const [width, height] of [[390, 600], [390, 844], [360, 640]]) {
+    test(`a swipe scrolls a window with more to show, the next one after its end moves on at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await startAt(page, 3);
+      expect(await rest(page, 3)).toBeGreaterThan(100);
+      while ((await rest(page, 3)) > 1) {
+        const before = await rest(page, 3);
+        await swipe(page, 450, 300, 30);
+        await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+        await expectPlace(page, 3);
+      }
+      await swipe(page, 450, 300);
+      await expectPlace(page, 4);
+    });
+  }
 });
 
 test.describe('layout', () => {
@@ -823,6 +834,31 @@ test.describe('layout', () => {
           expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
         }
       }
+    });
+  }
+
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    test(`the windows leave the upper 40 % of a place to the picture at ${width}x${height}`, async ({ page }) => {
+      await prepare(page);
+      await page.setViewportSize({ width, height });
+      await startAt(page, 0);
+      const { places, overflowing } = await page.evaluate(() => {
+        const windows = [...document.querySelectorAll('[data-win]')];
+        return {
+          places: windows.map((win) => {
+            const place = win.closest('[data-place]')!.getBoundingClientRect();
+            const box = win.getBoundingClientRect();
+            return { above: (box.top - place.top) / place.height, below: place.bottom - box.bottom };
+          }),
+          overflowing: windows.filter((win) => win.scrollHeight > win.clientHeight + 2).length,
+        };
+      });
+      expect(places).toHaveLength(5);
+      for (const { above, below } of places) {
+        expect(above).toBeGreaterThanOrEqual(0.4);
+        expect(below).toBeCloseTo(12, 0);
+      }
+      expect(overflowing).toBeGreaterThan(0);
     });
   }
 

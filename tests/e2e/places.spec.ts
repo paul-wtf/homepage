@@ -198,22 +198,25 @@ test.describe('tabs', () => {
     }
   });
 
-  test('stay under the pointer when the pane changes its height', async ({ page }) => {
-    await page.goto('/');
-    for (const [place, controls] of [
-      ['setup', '[role="tab"]:visible'],
-      ['sidefacts', '[role="tab"]:visible'],
-      ['projects', '[data-house]'],
-    ]) {
-      await page.locator(`#${place}`).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
-      const first = page.locator(`#${place} ${controls}`).first();
-      const before = (await first.boundingBox())!.y;
-      for (const control of await page.locator(`#${place} ${controls}`).all()) {
-        await control.click();
-        expect((await first.boundingBox())!.y, `${place}: ${await control.textContent()}`).toBeCloseTo(before, 0);
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    test(`stay under the pointer when the pane changes its height at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      for (const [place, controls] of [
+        ['setup', '[role="tab"]:visible'],
+        ['sidefacts', '[role="tab"]:visible'],
+        ['projects', '[data-house]'],
+      ]) {
+        await page.locator(`#${place}`).evaluate((e) => e.scrollIntoView({ behavior: 'instant' }));
+        const first = page.locator(`#${place} ${controls}`).first();
+        const before = (await first.boundingBox())!.y;
+        for (const control of await page.locator(`#${place} ${controls}`).all()) {
+          await control.click();
+          expect((await first.boundingBox())!.y, `${place}: ${await control.textContent()}`).toBeCloseTo(before, 0);
+        }
       }
-    }
-  });
+    });
+  }
 
   for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
     test(`the next button clicks through all projects without moving at ${width}x${height}`, async ({ page }) => {

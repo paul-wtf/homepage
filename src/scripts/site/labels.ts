@@ -236,13 +236,13 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
       const now = performance.now();
       const dt = (now - drawnAt) / 1000;
       drawnAt = now;
-      const arriving = isNear(position) !== isNear(camera);
+      const changed = labels !== last || isNear(position) !== isNear(camera);
       last = labels;
       camera = position;
       const moved = shift(drawn) > 0.05;
       if (moved) movedAt = now;
       keep(drawn);
-      if (arriving) return update();
+      if (changed) return update();
       if (!isNear(position)) return;
       const off = shift(laid);
       const settled = still.matches || now - movedAt > REST;

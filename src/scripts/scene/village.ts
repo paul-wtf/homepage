@@ -132,8 +132,8 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
     return { name, live, place, scale, turn, windows: [first, windows.count] };
   });
 
-  k.add(group, walls.merge(), k.matte('#fff', { vertexColors: true }));
-  k.add(group, roofs.merge(), k.matte('#5b4a63'));
+  k.add(group, walls.merge(), k.snowy(k.matte('#fff', { vertexColors: true })));
+  k.add(group, roofs.merge(), k.snowy(k.matte('#5b4a63')));
   const panes = k.add(group, windows.merge(), k.tint(k.glow('#f9e2af', { vertexColors: true }), 'yellow'));
   const lights = houses.map(glowOf);
   const light = k.tint(k.halo('#f9e2af', 0, { vertexColors: true }), 'yellow');
@@ -179,13 +179,15 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
     group,
     apply(values) {
       load = values.load;
-      light.opacity = 0.42 * darkness(values.light);
       const { count } = glow.geometry.attributes.position;
       houses.forEach(({ name, windows: [from, to] }, i) => {
         const state = values.houses[name];
         paint(panes.geometry, from, to, WINDOW[state]);
         paint(glow.geometry, (i * count) / houses.length, ((i + 1) * count) / houses.length, GLOW[state]);
       });
+    },
+    air(now) {
+      light.opacity = 0.42 * darkness(now);
     },
     tick(dt) {
       flow += dt * (0.05 + load * 0.16);

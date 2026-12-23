@@ -1,4 +1,5 @@
 import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Material, type Object3D, type WebGLInfo } from 'three';
+import { createAir } from './air';
 import { createRig, VILLAGE, YARD } from './camera';
 import { createKit, type Anchor, type Kit, type Part, type Spot } from './kit';
 import type { SceneValues } from './mapping';
@@ -10,6 +11,7 @@ import { buildRoom } from './room';
 import { buildSky } from './sky';
 import { buildTerrain } from './terrain';
 import { buildVillage } from './village';
+import { buildWeather } from './weather';
 import { buildWorkshop } from './workshop';
 import { buildYard } from './yard';
 
@@ -17,7 +19,6 @@ export interface SceneInput {
   projects: { name: string; live: boolean }[];
   tools: { label: string; value: string }[];
   logo: string;
-  palette: string[];
   reduced: boolean;
 }
 
@@ -45,11 +46,15 @@ export interface Label {
 type FrameListener = (labels: Label[], position: number) => void;
 
 export type Hit = { kind: 'project'; name: string } | { kind: 'terminal' } | null;
-export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string>;
+export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string> & {
+  /** The colors on the monitor in the workshop. */
+  palette: string[];
+};
 
 export interface SceneHandle {
   position(p: number): void;
   lean(target: { project: string } | { pane: string } | null): void;
+  /** Light and weather blend over, except before the first frame, after a rest and under reduced motion. */
   apply(v: SceneValues): void;
   accents(colors: Accents): void;
   /** From pixels on the canvas. */
@@ -70,6 +75,8 @@ declare global {
       readonly ratio: number;
       readonly text: TextBox | null;
       readonly labels: readonly Label[];
+      /** The last ones applied. */
+      readonly values: SceneValues | null;
       info: WebGLInfo;
       /** In pixels on the canvas. */
       spot(id: Spot): { x: number; y: number } | null;
@@ -93,6 +100,8 @@ const MIN_RATIO = 0.75;
 /** Enough that a single long frame does not count. */
 const SAMPLES = 50;
 const MAX_STEP = 0.05;
+/** How fast light and weather change: most of it within three seconds. */
+const CHANGE = 1;
 
 function free(root: Object3D): void {
   root.traverse((object) => {
@@ -117,6 +126,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   const rig = createRig(input.reduced);
   const parts: Part[] = [];
   const gaps: number[] = [];
+  const air = createAir();
+  let values: SceneValues | null = null;
   let kit: Kit | null = null;
   let width = 0;
   let height = 0;
@@ -146,7 +157,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   function build() {
     const k = (kit = createKit(Math.min(innerWidth, innerHeight) < 600));
     const sky = buildSky(k);
-    const subjects = SUBJECTS.map((subject) => subject(k, input));
+    const subjects = [...SUBJECTS.map((subject) => subject(k, input)), buildWeather(k, sky.tones)];
     // Drawn before the shade of the sky, which has to cover their light behind the text too.
     for (const { group } of subjects) group.renderOrder = -1;
     parts.push(sky, ...subjects);
@@ -212,6 +223,12 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
 
   const find = (id: Spot) => parts.find((part) => part.spots?.[id])?.spots?.[id] ?? null;
 
+  function change(share: number): void {
+    if (!air.step(share)) return;
+    for (const part of parts) part.air?.(air.now);
+    if (sky.turned()) renderer.shadowMap.needsUpdate = true;
+  }
+
   function draw(): void {
     sky.haze(rig.extra);
     sky.scroll(scrolled, rig.camera);
@@ -248,6 +265,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     const dt = Math.min(MAX_STEP, gap / 1000);
     attempt(() => {
       if (gap) measure(gap);
+      change(gap && !input.reduced ? 1 - Math.exp(-dt * CHANGE) : 1);
       const moving = rig.update(dt);
       if (alive) for (const part of parts) part.tick?.(dt, rig.position);
       draw();
@@ -292,6 +310,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       pace = withoutTrial(pace);
       resize();
       if (document.visibilityState !== 'visible') return;
+      change(input.reduced ? 1 : 0);
       rig.update(0);
       draw();
     });
@@ -346,6 +365,9 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       get labels() {
         return labels;
       },
+      get values() {
+        return values;
+      },
       info: renderer.info,
       spot(id) {
         const at = find(id);
@@ -366,6 +388,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       request();
     },
     apply(v) {
+      values = v;
+      air.aim(v);
       for (const part of parts) part.apply?.(v);
       collectLabels();
       renderer.shadowMap.needsUpdate = true;

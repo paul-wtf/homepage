@@ -3,10 +3,13 @@ import { projects } from '../../data/projects';
 import { nixLogo, tools } from '../../data/tools';
 import { ui } from '../../data/ui';
 import { lang } from '../lang';
+import { latest, subscribe } from '../live/status';
 import type { SceneHandle } from '../scene/index';
 import { loadScene } from '../scene/loader';
 import { sceneValues } from '../scene/mapping';
 import type { TextBox } from '../scene/orbit';
+import { THEME_EVENT } from '../theme';
+import { WALLPAPER_PREVIEW_EVENT, type WallpaperPreview } from '../wallpaper/scene';
 import { createLabels, type Labels } from './labels';
 import type { Navigator } from './navigator';
 import type { Overlays } from './overlays';
@@ -51,7 +54,7 @@ function measureText(): TextBox {
   return box;
 }
 
-/** Puts the scene behind the page and keeps it in step with the place, the panes and the time of day. */
+/** Puts the scene behind the page and keeps it in step with the place, the panes, the flavor, the status and the time. */
 export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays): void {
   const view = document.querySelector<HTMLElement>('#view')!;
   const css = getComputedStyle(root);
@@ -59,12 +62,24 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   let scene: SceneHandle | null = null;
   let labels: Labels | null = null;
   let position = nav.current;
+  let preview: WallpaperPreview | null = null;
 
-  function light(): void {
+  function show(): void {
     if (!scene || document.visibilityState !== 'visible') return;
-    const values = sceneValues(null, houses, new Date(), null);
+    const values = sceneValues(latest(), houses, new Date(), preview);
     scene.apply(values);
     labels?.nodes(values.racks);
+  }
+
+  function paint(): void {
+    scene?.accents({
+      teal: color('teal'),
+      yellow: color('sun'),
+      red: color('red'),
+      green: color('green'),
+      sky: color('sky'),
+      palette: ['surface1', 'red', 'green', 'sun', 'sky', 'teal', 'subtext1', 'text'].map(color),
+    });
   }
 
   function turn(): void {
@@ -90,8 +105,14 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
     position = p;
     scene?.position(p);
   });
-  setInterval(light, 60_000);
-  document.addEventListener('visibilitychange', light);
+  subscribe(show);
+  window.addEventListener(WALLPAPER_PREVIEW_EVENT, (e) => {
+    preview = (e as CustomEvent<WallpaperPreview | null>).detail;
+    show();
+  });
+  window.addEventListener(THEME_EVENT, paint);
+  setInterval(show, 60_000);
+  document.addEventListener('visibilitychange', show);
   const measure = () => scene?.text(measureText());
   new ResizeObserver(measure).observe(start);
   void document.fonts.ready.then(measure);
@@ -101,12 +122,11 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
       projects: houses,
       tools,
       logo: nixLogo.join('\n'),
-      palette: ['surface1', 'red', 'green', 'sun', 'sky', 'teal', 'subtext1', 'text'].map(color),
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     },
     (ready) => {
       scene = ready;
-      scene.accents({ teal: color('teal'), yellow: color('sun'), red: color('red'), green: color('green'), sky: color('sky') });
+      paint();
       scene.position(position);
       labels = createLabels({
         view,
@@ -120,7 +140,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
       scene.onFrame(labels.follow);
       turn();
       measure();
-      light();
+      show();
     },
     () => {
       labels?.dispose();

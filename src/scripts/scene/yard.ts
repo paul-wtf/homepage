@@ -19,6 +19,8 @@ const CAR = { at: [-1.5, 0.15, 0], turn: -0.38, scale: 1.28 } as const;
 const FIRE: Triple = [-9.2, 0.1, 1.6];
 const FLAMES = ['#fab387', '#f9e2af', '#fab387', '#f38ba8'];
 const SPARKS = 26;
+/** Under its roof nothing falls. */
+export const BARN = { x: [X - 11, X + 5], z: [Z - 13, Z - 3], top: height(X, Z) + 5.2 };
 const LYING = Math.PI / 2;
 const BEVEL = { bevelSize: 0.08, bevelThickness: 0.12, bevelSegments: 2 };
 
@@ -41,7 +43,7 @@ export function buildYard(k: Kit): Part {
   }
 
   const roof = slab([[-4.6, 0], [4.6, 0], [0, 3.6]], 15).rotateY(LYING);
-  k.add(group, roof, k.matte('#5b4a63'), X - 3, ground + 5.1, Z - 8);
+  k.add(group, roof, k.snowy(k.matte('#5b4a63')), X - 3, ground + 5.1, Z - 8);
 
   const drive = new Matrix4()
     .compose(
@@ -123,12 +125,13 @@ export function buildYard(k: Kit): Part {
 
   return {
     group,
-    apply(values) {
-      const dark = darkness(values.light);
+    air(now) {
+      const dark = darkness(now);
       for (const { material } of lamps) material.opacity = 0.15 + 0.55 * dark;
       beam.opacity = 0.16 * dark;
       blaze.material.opacity = 0.2 + 0.25 * dark;
-      strength = mix(0.08, 1, dark);
+      // Snow would turn plain white in the full light of the fire.
+      strength = mix(0.08, 1, dark) * mix(1, 0.4, now.ground);
       shed();
     },
     tick(dt, position) {

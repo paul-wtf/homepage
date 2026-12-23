@@ -28,7 +28,7 @@ import {
   type MeshLambertMaterialParameters,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Light } from './daylight';
+import type { Air } from './air';
 import type { Accents, Hit } from './index';
 import type { SceneValues } from './mapping';
 
@@ -42,6 +42,8 @@ export interface Anchor {
 export interface Part {
   group: Group;
   apply?(v: SceneValues): void;
+  /** Light and weather. Comes in every frame while they change. */
+  air?(now: Readonly<Air>): void;
   /** With it the scene is drawn all the time, without it only after a change. */
   tick?(dt: number, position: number): void;
   /** Those in front come first. They change with `apply` only. */
@@ -52,8 +54,10 @@ export interface Part {
 }
 
 export type Spot = `project:${string}` | `pane:${string}` | 'terminal';
-export type Accent = keyof Accents;
+export type Accent = Exclude<keyof Accents, 'palette'>;
 export type Triple = [x: number, y: number, z: number];
+
+export const SNOW = '#dfe7fb';
 
 export const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -109,7 +113,7 @@ function createRandom(seed: number): () => number {
 }
 
 /** How much the lamps show: 0 in full daylight, 1 from dusk to dawn. */
-export const darkness = ({ hemiPower }: Light) => 1 - smooth(1.6, 2.1, hemiPower);
+export const darkness = ({ hemiPower }: Readonly<Air>) => 1 - smooth(1.6, 2.1, hemiPower);
 
 export const box = (width: number, height: number, depth: number) => new BoxGeometry(width, height, depth);
 export const tube = (radius: number, length: number, sides = 10) => new CylinderGeometry(radius, radius, length, sides);
@@ -170,8 +174,15 @@ export function moveDots({ geometry }: Points, place: PlaceDot): void {
 
 export type Kit = ReturnType<typeof createKit>;
 
+interface Screen {
+  texture: CanvasTexture<HTMLCanvasElement>;
+  draw(g: CanvasRenderingContext2D, colors: Accents): void;
+}
+
 export function createKit(small: boolean) {
   const tinted: { material: Material & { color: Color }; accent: Accent }[] = [];
+  const screens: Screen[] = [];
+  const snow = { value: 0 };
 
   function sheet(width: number, height: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
     const canvas = document.createElement('canvas');
@@ -241,8 +252,42 @@ export function createKit(small: boolean) {
       return material;
     },
 
+    /** A picture that follows the flavor. It is empty until the first `paint`. */
+    screen(width: number, height: number, draw: Screen['draw']): CanvasTexture {
+      const texture = sheet(width, height, () => {});
+      screens.push({ texture, draw });
+      return texture;
+    },
+
     paint(colors: Accents): void {
       for (const { material, accent } of tinted) material.color.set(colors[accent]);
+      for (const { texture, draw } of screens) {
+        draw(texture.image.getContext('2d')!, colors);
+        texture.needsUpdate = true;
+      }
+    },
+
+    /** How much snow lies on the ground, from 0 to 1. */
+    snow,
+    /**
+     * Lets snow lie on a material where it looks up: nothing where the sine of the angle to a wall is below `from`, all
+     * of it above `to`.
+     */
+    snowy(material: MeshLambertMaterial, from = 0.5, to = 0.75): MeshLambertMaterial {
+      const slope = { value: new Vector2(from, to) };
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, { snow, slope, white: { value: new Color(SNOW) } });
+        shader.fragmentShader =
+          'uniform float snow;\nuniform vec2 slope;\nuniform vec3 white;\n' +
+          shader.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            /* glsl */ `
+            float up = dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+            diffuseColor.rgb = mix(diffuseColor.rgb, white, .92 * snow * smoothstep(slope.x, slope.y, up));
+            #include <emissivemap_fragment>`
+          );
+      };
+      return material;
     },
 
     dispose: () => halo.dispose(),

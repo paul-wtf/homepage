@@ -31,7 +31,7 @@ export function buildPlant(k: Kit): Part {
   solid.put(box(4.6, 3, 3.6), '#7d86a6', [6.6, 1.7, -2.4]);
   solid.put(box(5, 0.35, 4), grey, [6.6, 3.35, -2.4]);
   solid.put(tube(0.1, 11), grey, [1.8, 5.6, -4.4]);
-  k.add(group, solid.merge(), k.matte('#fff', { vertexColors: true }));
+  k.add(group, solid.merge(), k.snowy(k.matte('#fff', { vertexColors: true })));
 
   const windows = createPile();
   windows.base.copy(solid.base);
@@ -59,8 +59,8 @@ export function buildPlant(k: Kit): Part {
 
   return {
     group,
-    apply({ light }) {
-      lamp.material.opacity = 0.16 * darkness(light);
+    air(now) {
+      lamp.material.opacity = 0.16 * darkness(now);
     },
     tick(dt) {
       time += dt;

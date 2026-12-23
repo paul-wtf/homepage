@@ -15,7 +15,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
-import { hash, height, mix, noise, smooth, type Kit, type Part } from './kit';
+import { hash, height, mix, noise, smooth, SNOW, type Kit, type Part } from './kit';
 
 const WIDTH = 700;
 const COLUMNS = 220;
@@ -66,7 +66,7 @@ function land(): BufferGeometry {
 
   const { position, normal } = faces.attributes;
   const colors = new BufferAttribute(new Float32Array(position.count * 3), 3);
-  const [grass, moss, rock, snow, color] = ['#2f5a50', '#274247', '#4c5072', '#dfe7fb', '#000'].map((c) => new Color(c));
+  const [grass, moss, rock, snow, color] = ['#2f5a50', '#274247', '#4c5072', SNOW, '#000'].map((c) => new Color(c));
   for (let i = 0; i < position.count; i += 3) {
     const y = (position.getY(i) + position.getY(i + 1) + position.getY(i + 2)) / 3;
     const jitter = hash(i, 3);
@@ -100,8 +100,9 @@ function plant(k: Kit, group: Group): void {
     trees.frustumCulled = false;
     group.add(trees);
   };
-  layer(new ConeGeometry(1.5, 3.4, 6).translate(0, 2.3, 0), k.matte('#2c5752'));
-  layer(new ConeGeometry(1.05, 2.8, 6).translate(0, 4.2, 0), k.matte('#35665e'));
+  // The sides of a tree are steep. The upper part gets more of the snow.
+  layer(new ConeGeometry(1.5, 3.4, 6).translate(0, 2.3, 0), k.snowy(k.matte('#2c5752'), 0.1, 0.75));
+  layer(new ConeGeometry(1.05, 2.8, 6).translate(0, 4.2, 0), k.snowy(k.matte('#35665e'), 0, 0.45));
 }
 
 function drawGround(k: Kit, g: CanvasRenderingContext2D, w: number, h: number): void {
@@ -204,11 +205,16 @@ function cut(): BufferGeometry {
 
 export function buildTerrain(k: Kit): Part {
   const group = new Group();
-  k.add(group, land(), new MeshLambertMaterial({ vertexColors: true })).castShadow = false;
+  k.add(group, land(), k.snowy(new MeshLambertMaterial({ vertexColors: true }))).castShadow = false;
   plant(k, group);
   const picture = k.sheet(k.small ? 2048 : 3200, k.small ? 1434 : 2240, (g, w, h) => drawGround(k, g, w, h));
   picture.wrapS = MirroredRepeatWrapping;
   picture.anisotropy = 8;
   k.add(group, cut(), new MeshBasicMaterial({ map: picture, fog: false }));
-  return { group };
+  return {
+    group,
+    air(now) {
+      k.snow.value = now.ground;
+    },
+  };
 }

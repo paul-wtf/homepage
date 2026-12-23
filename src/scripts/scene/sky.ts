@@ -15,20 +15,24 @@ import {
   SpriteMaterial,
   Vector2,
   Vector3,
+  Vector4,
   type Camera,
   type CanvasTexture,
   type ShaderMaterialParameters,
 } from 'three';
 import { moonPath } from '../wallpaper/moon';
-import type { Light } from './daylight';
+import type { Air } from './air';
 import { clamp, mix, smooth, type Kit, type Part } from './kit';
 import { createOrbit, distanceTo, RADIUS, type Body, type Orbit, type TextBox } from './orbit';
 
 /** Sine of the height above the horizon from which on the sky has its upper color. */
 const FADE = 0.15;
 const FOG = { near: 110, far: 440 };
-/** How far the shade reaches beyond the text, as shares of the screen. */
-const FALL = { x: 0.35, y: 0.1 };
+/** The same in thick fog. The lower color then reaches over the mountains, or they would stand out against the sky. */
+const THICK = { near: 45, far: 260, rise: 0.1, fade: 0.4 };
+const MOONLIGHT = new Vector3(120, 105, 60);
+/** How far the shade reaches beyond the text, as shares of the screen. Plain fog would show the end of a short one. */
+const FALL = { x: 0.35, y: 0.1, fog: 0.3 };
 const STRENGTH = 0.8;
 /** A little below the luminance at which the accent color of the name and the other lines still have a contrast of 4.5. */
 const BRIGHTEST = { accent: 0.1, ink: 0.15 };
@@ -46,12 +50,24 @@ void main() {
 // Layers on top of each other need different seeds, or their noise adds up to new steps.
 const dither = (seed: string) => `(fract(sin(dot(gl_FragCoord.xy, vec2(${seed}))) * 43758.5453) - .5) / 255.`;
 
-const fragmentShader = /* glsl */ `
+/** `skyAt` is the color of the sky in a direction, `flashAt` the lightning in it. */
+export const SKY_GLSL = /* glsl */ `
 uniform vec3 top;
 uniform vec3 low;
+uniform vec2 rise;
+uniform vec4 flash;
+vec3 flashAt(vec3 to) {
+  return flash.w * smoothstep(.55, 1., dot(to, normalize(flash.xyz))) * vec3(.045, .05, .08);
+}
+vec3 skyAt(vec3 to) {
+  return mix(low, top, smoothstep(rise.x, rise.y, to.y)) + flashAt(to);
+}`;
+
+const fragmentShader = /* glsl */ `
+${SKY_GLSL}
 varying vec3 direction;
 void main() {
-  gl_FragColor = vec4(mix(low, top, smoothstep(0., ${FADE}, normalize(direction).y)), 1.);
+  gl_FragColor = vec4(skyAt(normalize(direction)), 1.);
   #include <colorspace_fragment>
   gl_FragColor.rgb += ${dither('12.9898, 78.233')};
 }`;
@@ -68,19 +84,32 @@ const shadeFragmentShader = (color: string, result: string) => /* glsl */ `
 uniform vec3 tone;
 uniform vec3 limit;
 uniform vec2 end;
+uniform vec2 fall;
 uniform vec2 gap;
 uniform float strength;
 varying vec2 at;
 void main() {
-  float behind = 1. - smoothstep(0., 1., length(max(at - end, 0.) / vec2(${FALL.x}, ${FALL.y})));
+  float behind = 1. - smoothstep(0., 1., length(max(at - end, 0.) / fall));
   float below = smoothstep(gap.x, gap.y, at.y);
   gl_FragColor = vec4(${color}, 1.);
   #include <colorspace_fragment>
   gl_FragColor = ${result};
 }`;
 
+export interface SkyTones {
+  top: { value: Color };
+  low: { value: Color };
+  /** Sines of the heights above the horizon between which the lower color gives way to the upper one. */
+  rise: { value: Vector2 };
+  /** The direction of the lightning, and its light in `w`. */
+  flash: { value: Vector4 };
+}
+
 export interface Sky extends Part {
+  tones: SkyTones;
   fog: Fog;
+  /** Whether the shadows have moved since the last call. */
+  turned(): boolean;
   /** Moves the fog back by the distance the camera does, or the mountains would vanish in it. */
   haze(back: number): void;
   arrange(width: number, height: number, slim: boolean, text: TextBox): void;
@@ -116,13 +145,19 @@ export function buildSky(k: Kit): Sky {
   const top = new Color();
   const low = new Color();
   const fog = new Fog(0);
+  const tones: SkyTones = {
+    top: { value: top },
+    low: { value: low },
+    rise: { value: new Vector2() },
+    flash: { value: new Vector4(0, 0, -1, 0) },
+  };
 
   const dome = new Mesh(
     new SphereGeometry(900, 32, 24),
     new ShaderMaterial({
       side: BackSide,
       depthWrite: false,
-      uniforms: { top: { value: top }, low: { value: low } },
+      uniforms: { ...tones },
       vertexShader,
       fragmentShader,
     })
@@ -153,6 +188,7 @@ export function buildSky(k: Kit): Sky {
     tone: { value: new Color() },
     limit: { value: new Color() },
     end: { value: new Vector2() },
+    fall: { value: new Vector2(FALL.x, FALL.y) },
     gap: { value: new Vector2() },
     strength: { value: 0 },
   };
@@ -204,22 +240,37 @@ export function buildSky(k: Kit): Sky {
 
   let phase: number | null = null;
   let orbit: Orbit | null = null;
-  let now: Light | null = null;
+  let now: Readonly<Air> | null = null;
   let box: TextBox | null = null;
   let size = { width: 1, height: 1 };
-  let body: Body | null = null;
+  /** Where the sun was placed for. */
+  let placed = NaN;
+  const bodies: { sun: Body | null; moon: Body | null } = { sun: null, moon: null };
   const spot = new Vector3();
+  const daylight = new Vector3();
+  const grey = new Color();
+  /** Where the light came from when the shadows were drawn. */
+  const cast = new Vector3();
 
   function place(): void {
     if (!orbit || !now) return;
-    const day = now.sun;
-    body = day === null ? orbit.moon : orbit.sun(day);
-    (day === null ? moon : sun).position.copy(orbit.world(body));
+    placed = now.sun;
+    bodies.sun = orbit.sun(now.sun);
+    bodies.moon = orbit.moon;
+    sun.position.copy(orbit.world(bodies.sun));
+    moon.position.copy(orbit.world(bodies.moon));
+  }
+
+  /** Clouds take the color out of the light and some of its strength. */
+  function dull(color: Color, share: number, strength: number): void {
+    const gray = luminance(color);
+    grey.setRGB(gray * 0.86, gray, gray * 1.32);
+    color.lerp(grey, 0.72 * share).multiplyScalar(mix(1, strength, share));
   }
 
   /** The text can move over a disc. The more it has moved, the earlier the disc makes way. */
-  function clearing(text: TextBox, { r }: Body, moved: number, camera: Camera): number {
-    spot.copy(now!.sun === null ? moon.position : sun.position).project(camera);
+  function clearing(text: TextBox, { r }: Body, at: Vector3, moved: number, camera: Camera): number {
+    spot.copy(at).project(camera);
     const x = (spot.x * 0.5 + 0.5) * size.width;
     const y = (0.5 - spot.y * 0.5) * size.height;
     return mix(1, smooth(0, 2 * r, distanceTo(text, moved, x, y) - r), smooth(0, 2 * r, moved));
@@ -227,44 +278,52 @@ export function buildSky(k: Kit): Sky {
 
   return {
     group,
+    tones,
     fog,
     apply({ light, moon: next }) {
-      top.set(light.top);
-      low.set(light.low);
+      if (light.sun !== null || (phase !== null && Math.abs(next - phase) <= 0.002)) return;
+      phase = next;
+      face.material.map?.dispose();
+      face.material.map = moonFace(k, next);
+      face.material.needsUpdate = true;
+    },
+    air(air) {
+      now = air;
+      const { clouds, sun: way } = air;
+      const strength = 1 - 0.16 * air.rain - 0.2 * air.storm;
+      dull(top.copy(air.top), clouds, 0.9 * strength);
+      // Fog is behind the text too, and less bright it needs less shade there.
+      dull(low.copy(air.low), clouds, mix(0.78, 0.6, air.fog) * strength);
       fog.color.copy(low);
-      key.color.set(light.key);
-      key.intensity = light.keyPower;
-      hemi.color.set(light.hemi);
-      hemi.intensity = light.hemiPower;
+      tones.rise.value.set(THICK.rise * air.fog, mix(FADE, THICK.fade, air.fog));
+      dull(key.color.copy(air.key), clouds, 1);
+      key.intensity = air.keyPower * mix(1, 0.28, clouds);
+      dull(hemi.color.copy(air.hemi), clouds, strength);
+      hemi.intensity = air.hemiPower * mix(1, 1.2, clouds);
 
-      stars.material.opacity = light.stars;
-      stars.visible = light.stars > 0.02;
+      stars.material.opacity = air.stars;
+      stars.visible = air.stars > 0.02;
 
       // The accent color of the name needs a little more than the sky at noon gives.
       shade.tone.value.copy(top).multiplyScalar(0.75);
       shade.limit.value.copy(top).multiplyScalar(1 / luminance(top));
       shade.strength.value = STRENGTH * smooth(0.03, 0.15, luminance(low));
+      shade.fall.value.y = mix(FALL.y, FALL.fog, air.fog);
 
-      now = light;
-      place();
-      const day = light.sun;
-      if (day !== null) {
-        const up = Math.sin(day * Math.PI);
-        sunDisc.material.color.set(day < 0.2 || day > 0.8 ? '#ffc49a' : '#fff4d8');
-        key.position.set(mix(-150, 170, day), 60 + up * 90, 60);
-        return;
-      }
-      key.position.set(120, 105, 60);
-      if (phase === null || Math.abs(next - phase) > 0.002) {
-        phase = next;
-        face.material.map?.dispose();
-        face.material.map = moonFace(k, next);
-        face.material.needsUpdate = true;
-      }
+      if (way !== placed) place();
+      sunDisc.material.color.set(way < 0.2 || way > 0.8 ? '#ffc49a' : '#fff4d8');
+      daylight.set(mix(-150, 170, way), 60 + Math.sin(way * Math.PI) * 90, 60);
+      key.position.lerpVectors(MOONLIGHT, daylight, air.day);
+    },
+    turned() {
+      if (cast.distanceToSquared(key.position) < 0.25) return false;
+      cast.copy(key.position);
+      return true;
     },
     haze(back) {
-      fog.near = FOG.near + back;
-      fog.far = FOG.far + back;
+      const thick = now ? Math.max(now.fog, 0.45 * now.snow, 0.3 * now.rain) : 0;
+      fog.near = mix(FOG.near, THICK.near, thick) + back;
+      fog.far = mix(FOG.far, THICK.far, thick) + back;
     },
     arrange(width, height, slim, text) {
       orbit = createOrbit(width, height, slim, text);
@@ -276,23 +335,27 @@ export function buildSky(k: Kit): Sky {
       place();
     },
     scroll(position, camera) {
-      if (!box || !body || !now) return;
+      if (!box || !bodies.sun || !bodies.moon || !now) return;
       const moved = position * box.travel;
       shade.end.value.y = (box.bottom - moved) / size.height;
       const next = box.name.bottom - moved;
       shade.gap.value.set(next - 14, next).divideScalar(size.height);
-      const near = shade.end.value.y > -FALL.y;
+      const near = shade.end.value.y > -shade.fall.value.y;
       veil.visible = near && shade.strength.value > 0;
       cap.visible = near;
 
-      const night = now.sun === null;
-      const shown = body.opacity * clearing(box, body, moved, camera) * (night ? clamp((now.stars - 0.5) / 0.4) : 1);
-      moon.visible = night && shown > 0;
-      sun.visible = !night && shown > 0;
-      moonGlow.material.opacity = 0.2 * shown;
-      face.material.opacity = shown;
-      sunGlow.material.opacity = 0.5 * shown;
-      sunDisc.material.opacity = shown;
+      // One of them is gone before the other one comes.
+      const night = clamp(1 - 2 * now.day) * clamp((now.stars - 0.5) / 0.4);
+      const day = clamp(2 * now.day - 1);
+      const moonlight = night && night * bodies.moon.opacity * clearing(box, bodies.moon, moon.position, moved, camera);
+      const sunlight = day && day * bodies.sun.opacity * clearing(box, bodies.sun, sun.position, moved, camera);
+      moon.visible = moonlight > 0;
+      sun.visible = sunlight > 0;
+      moonGlow.material.opacity = 0.2 * moonlight;
+      face.material.opacity = moonlight;
+      // Behind clouds only a pale spot of it is left.
+      sunGlow.material.opacity = 0.5 * sunlight * (1 - 0.7 * now.clouds) * (1 - now.fog);
+      sunDisc.material.opacity = sunlight * (1 - now.clouds);
     },
   };
 }

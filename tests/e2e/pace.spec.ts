@@ -48,6 +48,16 @@ test('after a step without effect it tries again once frames take much longer', 
   expect(steps.at(-1)).toBeLessThan(0.7);
 });
 
+test('after a step without effect and a return to short frames, the next slow ones count again', () => {
+  const steps = qualities((quality, frame) => {
+    if (frame < 4 * BATCH) return 33.3;
+    return frame < 6 * BATCH ? 16.7 : 38 * quality ** 2;
+  });
+  expect(steps[3]).toBe(1);
+  expect(steps[5]).toBe(1);
+  expect(steps.at(-1)).toBeCloseTo(0.8);
+});
+
 test('one long frame changes nothing', () => {
   expect(new Set(qualities((_, frame) => (frame === 60 ? 9000 : 16.7)))).toEqual(new Set([1]));
 });

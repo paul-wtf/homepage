@@ -211,6 +211,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   }
 
   const { signal } = events;
+      gaps.length = 0;
+      pace = { ...pace, tried: null };
 
   /** The size in CSS pixels can stay the same on another screen. */
   function watchRatio(): void {

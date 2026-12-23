@@ -21,6 +21,7 @@ export function nextPace(pace: Pace, gaps: readonly number[], lowest: number): P
   const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
   const { quality, tried } = pace;
   if (tried && median > tried.median * 0.9) return { quality: tried.quality, limit: median * 1.25, tried: null };
+  if (median <= SLOW) return { ...pace, limit: SLOW, tried: null };
   if (median <= pace.limit || quality <= lowest) return { ...pace, tried: null };
   return { ...pace, quality: Math.max(lowest, quality * STEP), tried: { quality, median } };
 }

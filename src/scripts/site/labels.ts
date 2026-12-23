@@ -83,6 +83,7 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
   const layer = document.createElement('div');
   layer.className = 'scene-labels';
   layer.dataset.labelsLayer = '';
+  layer.dataset.belongsTo = String(areas.project.position);
   const group = document.createElement('div');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', title);
@@ -180,7 +181,8 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
         const before = tag.goal;
         tag.goal = spot ? { x: spot.x - spot.wish.x, y: spot.y - spot.wish.y } : null;
         if (tag.goal && (!before || still.matches)) tag.from = { ...tag.goal };
-        tag.el.classList.toggle('is-here', reachable);
+        // Shift+Tab comes to them from the place after.
+        tag.el.classList.toggle('is-reachable', reachable || (!!covered && here === position + 1));
         tag.el.classList.toggle('is-shown', !!spot?.visible);
         tag.line?.classList.toggle('is-shown', !!spot?.visible && !!spot.line);
       }

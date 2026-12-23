@@ -145,10 +145,10 @@ import Start from './places/Start.astro';
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .scene-label.is-here,
+  .scene-label.is-reachable,
   .scene-label-line.is-shown { visibility: visible; }
   /* A transition would hold back the focus until the next frame. */
-  .scene-label.is-here { transition: opacity var(--dur-fast) var(--ease); }
+  .scene-label.is-reachable { transition: opacity var(--dur-fast) var(--ease); }
   .scene-label-line.is-shown { opacity: 1; }
   /* The focus finds a label too that has no room among the others. */
   .scene-label.is-shown,
@@ -200,7 +200,7 @@ import Start from './places/Start.astro';
   }
   @media (prefers-reduced-motion: reduce) {
     .scene-label,
-    .scene-label.is-here,
+    .scene-label.is-reachable,
     .scene-label-line { transition: none; }
   }
 

@@ -252,11 +252,38 @@ test('on paper the project buttons stay', async ({ page }) => {
 test('labels are there at the village only', async ({ page }) => {
   await openVillage(page);
   await expect(shown(page)).toHaveCount(NAMES.length);
-  for (const key of ['1', '3', '4', '5', '6', 'Home']) {
+  for (const key of ['1', '4', '5', '6', 'Home']) {
     await page.keyboard.press(key);
     await expect(labels(page).filter({ visible: true })).toHaveCount(0);
   }
+  await page.keyboard.press('3');
+  await expectPlace(page, 3);
+  for (const button of await labels(page).all()) {
+    await expect(button).toHaveCSS('opacity', '0');
+    await expect(button).toHaveCSS('pointer-events', 'none');
+  }
 });
+
+for (const [width, height, name] of [[1440, 900, 'snapping'], [1000, 500, 'free scrolling']] as const) {
+  test(`Shift+Tab comes from the place after to the labels, then to the window, with ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openVillage(page);
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await page.locator('#setup [role="tab"][aria-selected="true"]').focus();
+    const reached: string[] = [];
+    for (let i = 0; i < NAMES.length; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const id = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.label);
+      reached.push(id?.replace('project:', '') ?? '');
+      await expectPlace(page, 2);
+      await expect(page.locator('[data-labels-layer] :focus')).toHaveCSS('opacity', '1');
+    }
+    expect(reached).toEqual([...NAMES].reverse());
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => !!document.activeElement!.closest('#projects [data-win]'))).toBe(true);
+  });
+}
 
 test('the wheel over a label leads on', async ({ page }) => {
   await openVillage(page);

@@ -3,6 +3,7 @@ import { PLACES } from '../../src/data/places';
 import { ui } from '../../src/data/ui';
 import { cluster, expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal, status, textWindow, week } from './term';
 
+const escaped = (text: string) => text.replace(/[()]/g, '\\$&');
 const full = () => status({ week: week(), cluster: cluster() });
 
 async function open(page: Page, path = '/') {
@@ -243,6 +244,29 @@ test('Tab stays inside launcher and text window and leaves the terminal', async 
   expect(await inTerminal()).toBe(false);
 });
 
+for (const theme of ['mocha', 'latte']) {
+  test(`contact cards and launcher have an edge in ${theme}, and the cards a ring under the pointer`, async ({ page }) => {
+    await page.addInitScript((name) => localStorage.setItem('paulwtf:theme', name), theme);
+    await open(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme ?? 'mocha')).toBe(theme);
+    await visit(page, 6);
+    const [edge, ring] = await page.evaluate(() =>
+      ['--surface1', '--teal'].map((token) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = `var(${token})`;
+        return getComputedStyle(probe).color;
+      })
+    );
+    const cards = page.locator('#contact .cards .window');
+    expect(await cards.count()).toBeGreaterThanOrEqual(4);
+    for (const card of await cards.all()) await expect(card).toHaveCSS('box-shadow', new RegExp(`^${escaped(edge)} 0px 0px 0px 1px`));
+    await cards.first().hover();
+    await expect(cards.first()).toHaveCSS('box-shadow', new RegExp(`^${escaped(ring)} 0px 0px 0px 2px`));
+    await showLauncher(page);
+    await expect(page.locator('.launcher-box')).toHaveCSS('box-shadow', new RegExp(`^${escaped(edge)} 0px 0px 0px 1px`));
+  });
+}
+
 test.describe('in forced colors', () => {
   test.use({ viewport: { width: 1200, height: 800 } });
 
@@ -250,7 +274,13 @@ test.describe('in forced colors', () => {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await mockStatus(page, full());
     await page.goto('/');
-    await visit(page, 4);
+    for (const [place, controls] of [
+      [2, '#projects :is(.houses button, .next)'],
+      [4, '#sidefacts [role="tab"]'],
+    ] as const) {
+      await visit(page, place);
+      for (const control of await page.locator(controls).all()) await expect(control).toHaveCSS('outline', /^1px solid/);
+    }
     const color = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
     for (const [chosen, other] of [
       ['#top-nav [aria-current="true"]', '#top-nav [data-section="about"]'],

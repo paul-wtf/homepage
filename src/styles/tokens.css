@@ -191,7 +191,7 @@ body {
 .window {
   background: var(--base);
   border-radius: var(--r-card);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--window-edge, 0 0 transparent), var(--card-shadow);
 }
 .window--focusable {
   transition: box-shadow var(--dur-fast) var(--ease);
@@ -217,6 +217,10 @@ body {
 /* The system replaces backgrounds and drops shadows, so neither an edge nor what is chosen would show. */
 @media (forced-colors: active) {
   :is(.window, .overlay-window, .launcher-box, .theme-menu, .popout, .scene-label):not(:focus-visible) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  [data-win] :is([role='tab'], [data-house], [data-next-house]):not(:focus-visible) {
     outline: 1px solid;
     outline-offset: -1px;
   }

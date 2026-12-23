@@ -29,6 +29,23 @@ const scrollTop = (page: Page) => page.locator('#view').evaluate((e) => e.scroll
 const rest = (page: Page, place: number) =>
   win(page, place).evaluate((e) => Math.round(e.scrollHeight - e.clientHeight - e.scrollTop));
 
+/** The window at this place has come to rest. */
+const expectStill = (page: Page, place: number) =>
+  win(page, place).evaluate(
+    (box) =>
+      new Promise<void>((resolve) => {
+        let last = NaN;
+        let still = 0;
+        const look = () => {
+          still = box.scrollTop === last ? still + 1 : 0;
+          last = box.scrollTop;
+          if (still < 5) requestAnimationFrame(look);
+          else resolve();
+        };
+        look();
+      })
+  );
+
 async function startAt(page: Page, place: number, path = '/') {
   await page.goto(path);
   await page.keyboard.press('Home');
@@ -896,12 +913,18 @@ test.describe('the place stays', () => {
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  async function swipe(page: Page, from: number, distance: number, steps = 10, x = 200) {
+  /**
+   * Less than half a place needs a fling to get on, and there is none when the finger rests before it leaves. A slow
+   * machine looks like that, unless the events say themselves that they come `every` so many seconds.
+   */
+  async function swipe(page: Page, from: number, distance: number, { steps = 10, x = 200, every = 0 } = {}) {
     const client = await page.context().newCDPSession(page);
+    let time = Date.now() / 1000;
     const send = (type: string, y?: number) =>
       client.send('Input.dispatchTouchEvent', {
         type: type as 'touchStart',
         touchPoints: y === undefined ? [] : [{ x, y }],
+        timestamp: every ? (time += every) : undefined,
       });
     await send('touchStart', from);
     for (let i = 1; i <= steps; i++) await send('touchMove', from - (distance * i) / steps);
@@ -913,7 +936,7 @@ test.describe('touch', () => {
     await page.goto('/');
     await swipe(page, 700, 450);
     await expectPlace(page, 1);
-    await swipe(page, 780, 700, 10, besideWindow);
+    await swipe(page, 780, 700, { x: besideWindow });
     await expectPlace(page, 2);
     await swipe(page, 200, -450);
     await expectPlace(page, 1);
@@ -926,11 +949,12 @@ test.describe('touch', () => {
       expect(await rest(page, 3)).toBeGreaterThan(100);
       while ((await rest(page, 3)) > 1) {
         const before = await rest(page, 3);
-        await swipe(page, 450, 300, 30);
-        await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+        await swipe(page, 450, 300, { steps: 30 });
+        await expectStill(page, 3);
+        expect(await rest(page, 3)).toBeLessThan(before);
         await expectPlace(page, 3);
       }
-      await swipe(page, 450, 300);
+      await swipe(page, 450, 300, { every: 0.016 });
       await expectPlace(page, 4);
     });
   }

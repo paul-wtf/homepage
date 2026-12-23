@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { writePreview } from './lib/write-preview.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +21,9 @@ const STATUS = {
   generated_at: NOW.toISOString(),
 };
 const TRIES = 40;
+/** Color values that name and tagline each change at least. Drawn, they change more than 50,000. */
+const MIN_DRAWN = 10_000;
+const FONT_HINT = 'check the font configuration of the system (FONTCONFIG_FILE)';
 
 const PICTURES = [
   { page: 'index.html', file: 'og-image.png' },
@@ -53,6 +57,27 @@ async function settled(page) {
   throw new Error('the picture does not come to rest');
 }
 
+const pixels = async (page) => sharp(await page.screenshot()).removeAlpha().raw().toBuffer();
+
+/** Without a font configuration of the system Chromium loads no web font either, and draws no text at all. */
+async function checkText(page) {
+  const loaded = await page.evaluate(async (font) => {
+    const faces = await document.fonts.load(font).catch(() => []);
+    return faces.length > 0;
+  }, '700 76px "JetBrains Mono Variable"');
+  if (!loaded) throw new Error(`JetBrains Mono has not loaded, ${FONT_HINT}`);
+
+  const shown = await pixels(page);
+  for (const selector of ['#start h1', '#start .tagline']) {
+    const text = page.locator(selector);
+    await text.evaluate((el) => void (el.style.visibility = 'hidden'));
+    const hidden = await pixels(page);
+    await text.evaluate((el) => void (el.style.visibility = ''));
+    const drawn = shown.reduce((n, value, i) => n + (Math.abs(value - hidden[i]) > 40), 0);
+    if (drawn < MIN_DRAWN) throw new Error(`${selector} is not drawn, ${FONT_HINT}`);
+  }
+}
+
 if (!existsSync(join(dist, 'index.html'))) throw new Error('dist/ is missing, build the site first');
 
 const browser = await chromium.launch({
@@ -78,7 +103,9 @@ try {
     await page.goto(ORIGIN);
     await page.waitForSelector('html[data-scene="on"]', { timeout: 60_000 });
     const out = join(root, 'public', file);
-    console.log((await writePreview(await settled(page), out)) ? 'Wrote' : 'Unchanged', out);
+    const picture = await settled(page);
+    await checkText(page);
+    console.log((await writePreview(picture, out)) ? 'Wrote' : 'Unchanged', out);
     await page.close();
   }
 } finally {

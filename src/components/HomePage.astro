@@ -88,6 +88,8 @@ import Start from './places/Start.astro';
 
   @media screen {
     html:is([data-scene='loading'], [data-scene='on']) [data-scene-canvas] { display: block; }
+    /* Without a GPU Chromium would block the page to read the canvas, even with an opacity of 0. */
+    html[data-scene='loading'] [data-scene-canvas] { visibility: hidden; }
     html[data-scene='on'] {
       [data-scene-canvas] { opacity: 1; }
       .wallpaper {

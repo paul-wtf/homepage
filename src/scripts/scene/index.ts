@@ -84,8 +84,11 @@ declare global {
   }
 }
 
+/** Waits until the browser has time for the next step of the work. */
+export type Pause = () => Promise<void>;
+
 /** The subjects of the places. The order decides which random numbers they get. */
-const SUBJECTS: ((k: Kit, input: SceneInput) => Part)[] = [
+const SUBJECTS: ((k: Kit, input: SceneInput, pause: Pause) => Part | Promise<Part>)[] = [
   buildTerrain,
   buildPlant,
   buildVillage,
@@ -115,7 +118,7 @@ function free(root: Object3D): void {
   });
 }
 
-export function createScene(canvas: HTMLCanvasElement, input: SceneInput): SceneHandle {
+export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, idle: Pause): Promise<SceneHandle> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
   const events = new AbortController();
@@ -139,6 +142,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
   let disposed = false;
+  /** Nothing is drawn before the shaders are ready. */
+  let warm = false;
   let resizes: ResizeObserver | null = null;
 
   function dispose(): void {
@@ -154,10 +159,22 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     delete window.__scene;
   }
 
-  function build() {
+  async function pause(): Promise<void> {
+    await idle();
+    if (renderer.getContext().isContextLost()) throw new Error('context lost');
+  }
+
+  async function build() {
+    await pause();
     const k = (kit = createKit(Math.min(innerWidth, innerHeight) < 600));
     const sky = buildSky(k);
-    const subjects = [...SUBJECTS.map((subject) => subject(k, input)), buildWeather(k, sky.tones)];
+    const subjects: Part[] = [];
+    for (const subject of SUBJECTS) {
+      await pause();
+      subjects.push(await subject(k, input, pause));
+    }
+    await pause();
+    subjects.push(buildWeather(k, sky.tones));
     // Drawn before the shade of the sky, which has to cover their light behind the text too.
     for (const { group } of subjects) group.renderOrder = -1;
     parts.push(sky, ...subjects);
@@ -165,12 +182,13 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     scene.fog = sky.fog;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
+    await pause();
     return { k, sky };
   }
 
-  let built: ReturnType<typeof build>;
+  let built: Awaited<ReturnType<typeof build>>;
   try {
-    built = build();
+    built = await build();
   } catch (error) {
     dispose();
     throw error;
@@ -238,21 +256,46 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   }
 
   /**
-   * Draws everything once on a single pixel, also what is still invisible. Otherwise the first rain would stop the
-   * picture for a moment: a graphics driver finishes a shader when something is drawn with it, not in `compile`.
+   * Draws everything in the view once on a single pixel, also what is still invisible, such as the rain. Otherwise the
+   * first rain would stop the picture for a moment: a graphics driver finishes a shader when something is drawn with it,
+   * not in `compile`.
    */
-  function warmUp(): void {
-    const hidden: Object3D[] = [];
-    scene.traverse((object) => void (object.visible || hidden.push(object)));
-    for (const object of hidden) object.visible = true;
-    renderer.setViewport(0, 0, 1, 1);
-    renderer.render(scene, rig.camera);
-    renderer.setViewport(0, 0, width, height);
-    for (const object of hidden) object.visible = false;
+  async function warmUp(): Promise<void> {
+    await idle();
+    if (disposed) return;
+    await renderer.compileAsync(scene, rig.camera);
+    // A layer for each part, and all of them for the lights, on which the shaders depend.
+    for (const [i, { group }] of parts.entries()) {
+      group.traverse((object) => ('isLight' in object ? object.layers.enableAll() : object.layers.enable(i + 1)));
+    }
+    for (const i of parts.keys()) {
+      await idle();
+      if (disposed) return;
+      const hidden: Object3D[] = [];
+      scene.traverse((object) => void (object.visible || hidden.push(object)));
+      for (const object of hidden) object.visible = true;
+      rig.camera.layers.set(i + 1);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setViewport(0, 0, 1, 1);
+      renderer.render(scene, rig.camera);
+      renderer.setViewport(0, 0, width, height);
+      rig.camera.layers.set(0);
+      for (const object of hidden) object.visible = false;
+    }
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do await idle();
+    while (!disposed && done && gl.getSyncParameter(done, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    if (disposed) return;
+    gl.deleteSync(done);
+    renderer.shadowMap.needsUpdate = true;
+    warm = true;
+    request();
   }
 
   function request(): void {
-    if (raf || disposed || document.visibilityState !== 'visible') return;
+    if (raf || disposed || !warm || document.visibilityState !== 'visible') return;
     raf = requestAnimationFrame(frame);
   }
 
@@ -262,13 +305,17 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     last = 0;
   }
 
-  /** After an error the page goes back to the wallpaper, as after a lost context. */
+  /** The page goes back to the wallpaper, as after a lost context. */
+  function stop(error: unknown): void {
+    console.warn('3D scene stopped:', error);
+    renderer.forceContextLoss();
+  }
+
   function attempt(run: () => void): void {
     try {
       run();
     } catch (error) {
-      console.warn('3D scene stopped:', error);
-      renderer.forceContextLoss();
+      stop(error);
     }
   }
 
@@ -323,7 +370,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       gaps.length = 0;
       pace = withoutTrial(pace);
       resize();
-      if (document.visibilityState !== 'visible') return;
+      if (!warm || document.visibilityState !== 'visible') return;
       change(input.reduced ? 1 : 0);
       rig.update(0);
       draw();
@@ -406,7 +453,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       values = v;
       air.aim(v);
       for (const part of parts) part.apply?.(v);
-      if (first) attempt(warmUp);
+      if (first) warmUp().catch(stop);
       collectLabels();
       renderer.shadowMap.needsUpdate = true;
       request();

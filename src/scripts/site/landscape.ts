@@ -21,6 +21,9 @@ const houses = projects.map(({ name, liveUrl }) => ({ name, live: !!liveUrl }));
 
 const start = document.querySelector<HTMLElement>('#start')!;
 
+/** Without a scroll event for so long the page has come to rest. In milliseconds. */
+const STILL = 100;
+
 /** With the longest weather, so that sun and moon do not move when the weather comes or changes. */
 function measureText(): TextBox {
   const line = start.querySelector<HTMLElement>('[data-weather-line]')!;
@@ -62,6 +65,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   let scene: SceneHandle | null = null;
   let labels: Labels | null = null;
   let position = nav.current;
+  let moved = -Infinity;
   let preview: WallpaperPreview | null = null;
 
   function show(): void {
@@ -102,6 +106,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   panes.onChange(turn);
   nav.onChange((place) => labels?.at(place));
   nav.onScroll((p) => {
+    moved = performance.now();
     position = p;
     scene?.position(p);
   });
@@ -117,13 +122,14 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   new ResizeObserver(measure).observe(start);
   void document.fonts.ready.then(measure);
 
-  loadScene(
+  void loadScene(
     {
       projects: houses,
       tools,
       logo: nixLogo.join('\n'),
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     },
+    () => performance.now() - moved < STILL,
     (ready) => {
       scene = ready;
       paint();

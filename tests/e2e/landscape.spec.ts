@@ -6,6 +6,13 @@ import { contrast } from './contrast';
 import { openPaced } from './frames';
 import { expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal, status } from './term';
 
+declare global {
+  interface Window {
+    /** Runs what waits for idle time, and tells how much that was. */
+    idle(): number;
+  }
+}
+
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SIZE_LIMIT = 184_320;
@@ -147,6 +154,84 @@ test.describe('loading', () => {
   });
 });
 
+test.describe('building', () => {
+  /** The browser is idle only when the test says so. */
+  async function openBusy(page: Page) {
+    await prepare(page);
+    await page.addInitScript(() => {
+      let queue: IdleRequestCallback[] = [];
+      window.requestIdleCallback = (cb) => queue.push(cb);
+      window.idle = () => {
+        const due = queue;
+        queue = [];
+        for (const cb of due) cb({ didTimeout: false, timeRemaining: () => 50 });
+        return due.length;
+      };
+    });
+    await page.goto('/?debug');
+    await idleUntil(page, 'loading');
+  }
+  const idleUntil = (page: Page, state: string) =>
+    expect
+      .poll(() => page.evaluate(() => (window.idle(), document.documentElement.dataset.scene)), { intervals: [5], timeout: 20_000 })
+      .toBe(state);
+  const isBuilt = (page: Page) => page.evaluate(() => !!window.__scene);
+
+  /** Goes on for `most` steps or until everything is built. The download comes before the first one. */
+  async function build(page: Page, most = Infinity): Promise<number> {
+    let steps = 0;
+    await expect
+      .poll(
+        async () => {
+          steps += await page.evaluate(() => window.idle());
+          return steps >= most || (await isBuilt(page));
+        },
+        { intervals: [5], timeout: 20_000 }
+      )
+      .toBe(true);
+    return steps;
+  }
+
+  test('takes many steps, and the page answers between them', async ({ page }) => {
+    await openBusy(page);
+    await build(page, 5);
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    expect(await isBuilt(page)).toBe(false);
+    expect(await build(page)).toBeGreaterThanOrEqual(6);
+    await idleUntil(page, 'on');
+    await expect.poll(() => position(page)).toBeCloseTo(2, 2);
+  });
+
+  test('rests while the page moves', async ({ page }) => {
+    await openBusy(page);
+    await build(page, 2);
+    await page.evaluate(async () => {
+      const view = document.querySelector('#view')!;
+      view.setAttribute('style', 'scroll-snap-type: none');
+      for (const end = performance.now() + 2000; performance.now() < end; ) {
+        view.scrollTop = view.scrollTop ? 0 : 9;
+        await new Promise(requestAnimationFrame);
+        window.idle();
+      }
+    });
+    expect(await isBuilt(page)).toBe(false);
+    await idleUntil(page, 'on');
+  });
+
+  test('ends when the context is lost in between', async ({ page }) => {
+    await openBusy(page);
+    await build(page, 5);
+    const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('context lost'));
+    await loseContext(page);
+    await expect(html(page)).toHaveAttribute('data-scene', 'off');
+    await page.evaluate(() => window.idle());
+    await warned;
+    expect(await isBuilt(page)).toBe(false);
+    await expectWorkingWallpaper(page);
+  });
+});
+
 test.describe('fallback', () => {
   test.beforeEach(async ({ page }) => prepare(page));
 
@@ -187,6 +272,21 @@ test.describe('fallback', () => {
     expect(await page.evaluate(() => window.__scene)).toBeUndefined();
     expect(await canvas(page).evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.isContextLost())).toBe(true);
     await expectWorkingWallpaper(page);
+  });
+
+  test('an error while warming up leads back to the wallpaper', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      WebGL2RenderingContext.prototype.linkProgram = () => {
+        throw new Error('no shaders today');
+      };
+    });
+    const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('no shaders today'));
+    await page.goto('/?debug');
+    await warned;
+    await expectWorkingWallpaper(page);
+    expect(errors).toEqual([]);
   });
 
   test('a failed download leads back to the wallpaper', async ({ page, context }) => {

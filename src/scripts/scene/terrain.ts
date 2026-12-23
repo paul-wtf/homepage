@@ -15,6 +15,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
+import type { Pause, SceneInput } from './index';
 import { hash, height, mix, noise, smooth, SNOW, type Kit, type Part } from './kit';
 
 const WIDTH = 700;
@@ -203,10 +204,12 @@ function cut(): BufferGeometry {
   return geometry;
 }
 
-export function buildTerrain(k: Kit): Part {
+export async function buildTerrain(k: Kit, _: SceneInput, pause: Pause): Promise<Part> {
   const group = new Group();
   k.add(group, land(), k.snowy(new MeshLambertMaterial({ vertexColors: true }))).castShadow = false;
+  await pause();
   plant(k, group);
+  await pause();
   const picture = k.sheet(k.small ? 2048 : 3200, k.small ? 1434 : 2240, (g, w, h) => drawGround(k, g, w, h));
   picture.wrapS = MirroredRepeatWrapping;
   picture.anisotropy = 8;

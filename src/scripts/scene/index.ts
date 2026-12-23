@@ -2,6 +2,7 @@ import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Materi
 import { createRig } from './camera';
 import { createKit, type Kit, type Part } from './kit';
 import type { SceneValues } from './mapping';
+import { FULL_PACE, nextPace } from './pace';
 import { buildSky } from './sky';
 import { buildTerrain } from './terrain';
 
@@ -32,7 +33,6 @@ export interface SceneHandle {
   accents(colors: Accents): void;
   /** From pixels on the canvas. */
   pick(x: number, y: number): Hit;
-  /** Runs after each frame. */
   onFrame(cb: (labels: Label[]) => void): void;
   /** 0 = top edge of the first screen, 1 = bottom edge. */
   skyLuminance(y: number): number;
@@ -51,8 +51,7 @@ const SUBJECTS: ((k: Kit, input: SceneInput) => Part)[] = [buildTerrain];
 
 const MAX_RATIO = 1.75;
 const MIN_RATIO = 0.75;
-/** Slower than this, in milliseconds per frame, the resolution goes down. */
-const SLOW = 26;
+/** Enough that a single long frame does not count. */
 const SAMPLES = 50;
 const MAX_STEP = 0.05;
 
@@ -81,7 +80,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   let kit: Kit | null = null;
   let width = 0;
   let height = 0;
-  let quality = 1;
+  let pace = FULL_PACE;
   let raf = 0;
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
@@ -152,37 +151,44 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     last = 0;
   }
 
-  function frame(now: number): void {
-    raf = 0;
-    const gap = last ? now - last : 0;
-    last = now;
-    if (gap) pace(gap);
-    const dt = Math.min(MAX_STEP, gap / 1000);
+  /** After an error the page goes back to the wallpaper, as after a lost context. */
+  function attempt(run: () => void): void {
     try {
-      const moving = rig.update(dt);
-      if (alive) for (const part of parts) part.tick?.(dt, rig.position);
-      draw();
-      if (moving || alive) request();
-      else if (!raf) last = 0;
+      run();
     } catch (error) {
       console.warn('3D scene stopped:', error);
       renderer.forceContextLoss();
     }
   }
 
-  /** Lowers the resolution when most frames take too long. A single long one does not count. */
-  function pace(gap: number): void {
+  function frame(now: number): void {
+    raf = 0;
+    const gap = last ? now - last : 0;
+    last = now;
+    const dt = Math.min(MAX_STEP, gap / 1000);
+    attempt(() => {
+      if (gap) measure(gap);
+      const moving = rig.update(dt);
+      if (alive) for (const part of parts) part.tick?.(dt, rig.position);
+      draw();
+      if (moving || alive) request();
+      else if (!raf) last = 0;
+    });
+  }
+
+  const fullRatio = () => Math.min(devicePixelRatio, MAX_RATIO);
+
+  function measure(gap: number): void {
     gaps.push(gap);
     if (gaps.length < SAMPLES) return;
-    const [median] = gaps.sort((a, b) => a - b).slice(SAMPLES / 2);
+    const { quality } = pace;
+    pace = nextPace(pace, gaps, MIN_RATIO / fullRatio());
     gaps.length = 0;
-    if (median <= SLOW || renderer.getPixelRatio() <= MIN_RATIO) return;
-    quality *= 0.8;
-    sharpen();
+    if (pace.quality !== quality) sharpen();
   }
 
   function sharpen(): void {
-    renderer.setPixelRatio(Math.max(MIN_RATIO, Math.min(devicePixelRatio, MAX_RATIO) * quality));
+    renderer.setPixelRatio(Math.max(MIN_RATIO, fullRatio() * pace.quality));
   }
 
   function resize(): void {
@@ -194,18 +200,37 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     rig.resize(width, height);
   }
 
+  /** A new size empties the canvas, so the picture has to come before the browser paints. */
+  function refit(): void {
+    attempt(() => {
+      resize();
+      if (document.visibilityState !== 'visible') return;
+      rig.update(0);
+      draw();
+    });
+  }
+
+  const { signal } = events;
+
+  /** The size in CSS pixels can stay the same on another screen. */
+  function watchRatio(): void {
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        refit();
+        watchRatio();
+      },
+      { once: true, signal }
+    );
+  }
+
   resize();
-  // A new size empties the canvas, so the picture has to come before the browser paints.
+  watchRatio();
   resizes = new ResizeObserver(() => {
-    if (canvas.clientWidth === width && canvas.clientHeight === height) return;
-    resize();
-    if (document.visibilityState !== 'visible') return;
-    rig.update(0);
-    draw();
+    if (canvas.clientWidth !== width || canvas.clientHeight !== height) refit();
   });
   resizes.observe(canvas);
 
-  const { signal } = events;
   document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? request() : rest()), { signal });
   if (!input.reduced) {
     window.addEventListener(

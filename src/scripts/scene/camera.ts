@@ -112,7 +112,6 @@ export function createRig(reduced: boolean) {
       height = h;
       camera.aspect = w / h;
     },
-    /** True while it is still on its way. */
     update(dt: number): boolean {
       const speed = reduced ? 1 : 1 - Math.exp(-dt * SPEED);
       const near = wanted ? clamp(1 - Math.abs(position - VILLAGE) * 2.5) : 0;

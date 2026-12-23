@@ -89,7 +89,6 @@ function createRandom(seed: number): () => number {
 
 export type Kit = ReturnType<typeof createKit>;
 
-/** `small` asks for less detail. */
 export function createKit(small: boolean) {
   const tinted: { material: Material & { color: Color }; accent: Accent }[] = [];
 

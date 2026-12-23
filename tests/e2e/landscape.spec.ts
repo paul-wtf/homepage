@@ -196,6 +196,34 @@ test.describe('fallback', () => {
     await expectWorkingWallpaper(page);
   });
 
+  test('an error while drawing a new size leads back to the wallpaper', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await open(page);
+    await settledFrames(page);
+    await page.evaluate(() => {
+      WebGL2RenderingContext.prototype.clear = () => {
+        throw new Error('no drawing today');
+      };
+    });
+    const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('no drawing today'));
+    await page.setViewportSize({ width: 900, height: 700 });
+    await warned;
+    await expectWorkingWallpaper(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('the windows stay where they are when the scene goes', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await open(page);
+    const boxes = () =>
+      page.$$eval('[data-win]', (windows) => windows.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.height]));
+    const before = await boxes();
+    await loseContext(page);
+    await expect(html(page)).toHaveAttribute('data-scene', 'off');
+    expect(await boxes()).toEqual(before);
+  });
+
   test('a lost context leads back to the wallpaper and frees everything', async ({ page }) => {
     await open(page);
     await expect(wallpaper(page)).toBeHidden();
@@ -338,24 +366,54 @@ test.describe('resolution', () => {
     await expect(html(page)).toHaveAttribute('data-scene', 'on');
   }
 
-  /** The pointer goes back and forth, so that the camera never rests. */
-  const run = (page: Page, gaps: number[]) =>
-    page.evaluate((list) => {
+  /** The pointer goes back and forth, so that the camera never rests. `perPixel` makes the gaps follow the resolution. */
+  const run = (page: Page, gaps: number[], perPixel = false) =>
+    page.evaluate(([list, scaled]) => {
       list.forEach((gap, i) => {
         window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: i % 2 ? 0 : innerWidth }));
-        (window as unknown as { frame(gap: number): void }).frame(gap);
+        const time = scaled ? gap * window.__scene!.ratio ** 2 : gap;
+        (window as unknown as { frame(gap: number): void }).frame(time);
       });
-    }, gaps);
+    }, [gaps, perPixel] as const);
 
   test('goes down in steps while frames take too long, and not below 0.75', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await paced(page);
     expect(await ratio(page)).toBe(1);
-    await run(page, Array(60).fill(40));
+    await run(page, Array(60).fill(60), true);
     expect(await ratio(page)).toBeCloseTo(0.8);
-    await run(page, Array(120).fill(40));
+    await run(page, Array(120).fill(60), true);
     expect(await ratio(page)).toBe(0.75);
+  });
+
+  test('comes back when fewer pixels do not make the frames shorter', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 320, height: 300 });
+    await paced(page);
+    await run(page, Array(60).fill(33.3));
+    expect(await ratio(page)).toBeCloseTo(0.8);
+    await run(page, Array(160).fill(33.3));
+    expect(await ratio(page)).toBe(1);
+  });
+
+  test('follows the window to a denser screen', async ({ page }) => {
+    await prepare(page);
+    await page.setViewportSize({ width: 320, height: 400 });
+    await open(page);
+    await settledFrames(page);
+    expect(await ratio(page)).toBe(1);
+    const client = await page.context().newCDPSession(page);
+    const move = async (deviceScaleFactor: number, colorScheme: 'light' | 'dark') => {
+      await client.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 400, deviceScaleFactor, mobile: false });
+      // An emulated density alone does not make Chromium look at the media queries again, another screen does.
+      await page.emulateMedia({ colorScheme });
+    };
+    await move(1.5, 'dark');
+    await expect.poll(() => ratio(page)).toBe(1.5);
+    expect(await canvas(page).evaluate((c: HTMLCanvasElement) => [c.clientWidth, c.width])).toEqual([300, 450]);
+    await move(1, 'light');
+    await expect.poll(() => ratio(page)).toBe(1);
   });
 
   test('one long frame does not change it', async ({ page }) => {

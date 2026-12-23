@@ -1,0 +1,177 @@
+---
+import { server } from '../../data/hardware';
+import { toLang } from '../../data/i18n';
+import { ui } from '../../data/ui';
+import Place from './Place.astro';
+import Window from './Window.astro';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+---
+<Place id="homelab">
+  <Window place="homelab">
+    <div class="cluster" data-cluster hidden>
+      <h3>{t.cluster.title}</h3>
+      <dl class="stats" data-cluster-stats></dl>
+      <div class="cluster-table">
+        <ul class="plain cluster-nodes" data-cluster-nodes></ul>
+        <div class="cluster-total" data-cluster-total hidden></div>
+      </div>
+      <div data-cluster-temps hidden>
+        <span class="cat-label">{t.cluster.temps}</span>
+        <dl class="temps"></dl>
+      </div>
+    </div>
+
+    <div class="server">
+      <h3>{t.live.server}</h3>
+      <p class="meta">{server[lang].hostingNote}</p>
+      <div data-server hidden></div>
+      <ul class="plain server-lines">
+        {server[lang].lines.map((line) => <li>{line}</li>)}
+      </ul>
+    </div>
+  </Window>
+</Place>
+
+<style is:global>
+  #homelab [hidden] { display: none; }
+  #homelab .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin: 0.7rem 0 1rem;
+  }
+  #homelab .stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  #homelab .stats dt {
+    color: var(--overlay2);
+    font-size: 0.74rem;
+  }
+  #homelab .stats dd {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cluster { container-type: inline-size; }
+  .cluster-table {
+    display: grid;
+    grid-template-columns: 0.5rem max-content max-content minmax(3rem, 1fr) max-content;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 1rem;
+    font-size: 0.82rem;
+  }
+  .cluster .cluster-nodes { display: contents; }
+  .cluster-nodes li,
+  .cluster-total {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  .cluster-total .label {
+    grid-column: 1 / 4;
+    color: var(--overlay2);
+    font-size: 0.74rem;
+  }
+  .cluster .dot {
+    grid-column: 1;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--surface1);
+  }
+  .cluster .dot[data-ready='true'] { background: var(--green); }
+  .cluster .dot[data-ready='false'] { background: var(--red); }
+  .cluster .name {
+    grid-column: 2;
+    color: var(--text);
+  }
+  .cluster .up {
+    grid-column: 3;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+  }
+  .cluster .track {
+    grid-column: 4;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface0);
+    overflow: hidden;
+  }
+  .cluster .bar {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--teal);
+  }
+  .cluster .bar[data-level='high'] { background: var(--red); }
+  .cluster .amount {
+    grid-column: 5;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  @container (max-width: 25.8rem) {
+    .cluster-table { grid-template-columns: 0.5rem max-content minmax(3rem, 1fr) max-content; }
+    .cluster-nodes li { row-gap: 0.2rem; }
+    .cluster .up { grid-column: 3 / 5; }
+    .cluster-nodes .track { grid-column: 3; grid-row: 2; }
+    .cluster-nodes .amount { grid-column: 4; grid-row: 2; }
+    .cluster-total .label { grid-column: 1 / 3; }
+    .cluster-total .track { grid-column: 3; }
+    .cluster-total .amount { grid-column: 4; }
+  }
+  @container (max-width: 18.1rem) {
+    .cluster-table {
+      grid-template-columns: 0.5rem max-content minmax(1.2rem, 1fr) max-content;
+      column-gap: 0.5rem;
+    }
+  }
+  @container (max-width: 14rem) {
+    .cluster-table { grid-template-columns: 0.5rem minmax(0, 1fr); }
+    .cluster .up { grid-column: 2; }
+    .cluster-nodes .track,
+    .cluster-nodes .amount,
+    .cluster-total > * { grid-column: 2; grid-row: auto; }
+    .cluster .amount { text-align: left; }
+  }
+  .cluster .temps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.6rem;
+    margin: 0;
+    font-size: 0.82rem;
+  }
+  .cluster .temps > div {
+    display: flex;
+    gap: 0.6rem;
+  }
+  .cluster .temps dt { color: var(--overlay2); }
+  .cluster .temps dd {
+    margin: 0;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cluster:not([hidden]) + .server { margin-top: 10px; }
+  .server .spark {
+    display: block;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 0.8rem;
+  }
+  .server .server-lines { margin-top: 0.7rem; }
+</style>
+
+<script>
+  import '../../scripts/live/cluster';
+  import '../../scripts/live/server';
+</script>

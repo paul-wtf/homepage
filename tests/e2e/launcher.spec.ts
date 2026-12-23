@@ -1,18 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterDesktop, mockStatus, prepare } from './term';
-import { rank, score } from '../../src/scripts/desktop/fuzzy';
+import { expectAt, launcher, mockStatus, options, prepare, selected, showLauncher, textWindow } from './term';
+import { rank, score } from '../../src/scripts/site/fuzzy';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-const launcher = (page: Page) => page.locator('[data-launcher]');
 const field = (page: Page) => page.locator('[data-launcher] input');
-const options = (page: Page) => page.locator('[data-launcher] [role="option"]');
-const selected = (page: Page) => page.locator('[data-launcher] [role="option"][aria-selected="true"]');
 
 async function open(page: Page) {
-  await enterDesktop(page);
-  await page.keyboard.press('Shift+Enter');
-  await expect(field(page)).toBeFocused();
+  await page.goto('/');
+  await showLauncher(page);
 }
 
 test.describe('fuzzy search', () => {
@@ -51,9 +47,9 @@ test.describe('launcher', () => {
     await mockStatus(page);
   });
 
-  test('Shift+Enter opens it centred with the rofi measures', async ({ page }) => {
+  test('opens centred with the rofi measures', async ({ page }) => {
     await open(page);
-    await expect(launcher(page)).toHaveAttribute('role', 'dialog');
+    await expect(page.getByRole('dialog', { name: 'Launcher' })).toBeVisible();
     const box = page.locator('[data-launcher] .launcher-box');
     const r = await box.evaluate((e) => {
       const b = e.getBoundingClientRect();
@@ -71,62 +67,68 @@ test.describe('launcher', () => {
     await expect(launcher(page)).toHaveCSS('animation-name', 'none');
   });
 
-  test('lists workspaces, windows, commands and actions', async ({ page }) => {
+  test('lists places, projects, windows, contacts, themes, commands and the lock', async ({ page }) => {
     await open(page);
-    const list = page.locator('[data-launcher] [role="listbox"]');
-    for (const text of ['1 über mich', '6 kontakt', 'linkhop', 'Workstation', 'Eddy', 'GitHub', 'fastfetch', 'desktop verlassen', 'sperren']) {
-      await expect(list).toContainText(text);
+    for (const text of [
+      '0 startort',
+      '1 über michort',
+      '5 homelabort',
+      '6 kontaktort',
+      'linkhop~/projekte/linkhopprojekt',
+      'studyrun~/projekte/studyrunprojekt',
+      'Heute gelernt~/tilfenster',
+      'Changelog~/tools/changelogfenster',
+      'Eddy~/sidefacts/katzen/eddyfenster',
+      'Tastenkürzel~/keybindsfenster',
+      'GitHub~/kontakt/githubkontakt',
+      'theme latteCatppuccintheme',
+      'sperrenaktion',
+    ]) {
+      await expect(options(page).filter({ hasText: text })).toHaveCount(1);
     }
-    await expect(options(page).filter({ hasText: 'exit' })).toHaveCount(0);
+    await expect(options(page).filter({ hasText: /^fastfetch/ })).toHaveCount(1);
+    await expect(options(page).filter({ hasText: /^(exit|clear|ws|overview|reset)\b/ })).toHaveCount(0);
+    await expect(options(page).filter({ hasText: /workspace|desktop/i })).toHaveCount(0);
   });
 
-  test('a fuzzy query finds a window, Enter focuses it', async ({ page }) => {
+  test('a fuzzy query finds a project, Enter goes to the projects', async ({ page }) => {
     await open(page);
     await page.keyboard.type('lnkhp');
     await expect(selected(page)).toContainText('linkhop');
     await expect(selected(page)).toContainText('~/projekte/linkhop');
     await page.keyboard.press('Enter');
     await expect(launcher(page)).toBeHidden();
-    await expect(page.locator('.wm-layer[data-ws="2"]')).toBeVisible();
-    const focused = page.locator('.wm-layer[data-ws="2"] .wm-window.is-focus');
-    await expect(focused).toHaveAttribute('aria-label', 'linkhop');
-    await expect(focused).toBeFocused();
+    await expectAt(page, '#projects');
   });
 
-  test('a workspace entry switches to it', async ({ page }) => {
+  test('a place entry goes there', async ({ page }) => {
     await open(page);
-    await page.keyboard.type('4 hard');
-    await expect(selected(page)).toContainText('4 hardware');
+    await page.keyboard.type('4 side');
+    await expect(selected(page)).toContainText('4 sidefacts');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.wm-layer[data-ws="4"]')).toBeVisible();
-    await expect(page.locator('#top-nav a[data-section="hardware"]')).toHaveAttribute('aria-current', 'true');
+    await expectAt(page, '#sidefacts');
+    await expect(page.locator('#top-nav a[data-section="sidefacts"]')).toHaveAttribute('aria-current', 'true');
   });
 
-  test('a closed window comes back', async ({ page }) => {
-    await enterDesktop(page);
-    await page.keyboard.press('l');
-    await page.keyboard.press('q');
-    const portrait = page.locator('.wm-layer[data-ws="1"] .wm-window[aria-label="Porträt"]');
-    await expect(portrait).toHaveCount(0);
-    await page.keyboard.press('2');
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('portrat');
-    await expect(selected(page)).toContainText('~/über-mich/portrait');
+  test('a contact entry goes to its tile and focuses it', async ({ page }) => {
+    await open(page);
+    await page.keyboard.type('youtube');
     await page.keyboard.press('Enter');
-    await expect(portrait).toBeVisible();
-    await expect(portrait).toHaveClass(/is-focus/);
+    await expect(launcher(page)).toBeHidden();
+    const tile = page.locator('#contact a.tile[href*="youtube"]');
+    await expect(tile).toBeFocused();
+    await expect(tile).toBeInViewport();
   });
 
-  test('a cat opens its photo on the sidefacts workspace', async ({ page }) => {
+  test('a cat opens its photo', async ({ page }) => {
     await open(page);
     await page.keyboard.type('eddy');
     await page.keyboard.press('Enter');
-    const photo = page.locator('.wm-layer[data-ws="5"] .wm-window[aria-label="Eddy"]');
-    await expect(photo).toBeVisible();
-    await expect(photo).toHaveClass(/is-focus/);
+    await expect(page.getByRole('dialog', { name: 'Eddy' })).toBeVisible();
+    await expect(textWindow(page).locator('img')).toHaveAttribute('alt', 'Katze Eddy');
   });
 
-  test('a command without arguments runs in a terminal', async ({ page }) => {
+  test('a command without arguments runs in the terminal', async ({ page }) => {
     await open(page);
     await page.keyboard.type('whoami');
     await expect(selected(page)).toContainText('whoami');
@@ -137,8 +139,7 @@ test.describe('launcher', () => {
     await expect(page.locator('.term input')).toBeFocused();
 
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('uptime');
+    await showLauncher(page, 'uptime');
     await page.keyboard.press('Enter');
     await expect(page.locator('.term')).toHaveCount(1);
     await expect(page.locator('.term')).toContainText('up 158 Tage');
@@ -156,14 +157,21 @@ test.describe('launcher', () => {
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('cat pax');
+    await showLauncher(page, 'cat pax');
     await expect(selected(page)).toContainText('cat pax');
     await page.keyboard.press('Enter');
     await expect(page.locator('.term')).toContainText('Polarfuchs');
   });
 
-  test('the actions leave the desktop and lock it', async ({ page }) => {
+  test('a typed go line reaches a place', async ({ page }) => {
+    await open(page);
+    await page.keyboard.type('go kontakt');
+    await expect(selected(page)).toHaveText('go kontaktbefehl');
+    await page.keyboard.press('Enter');
+    await expectAt(page, '#contact');
+  });
+
+  test('the action locks the screen', async ({ page }) => {
     await open(page);
     await page.keyboard.type('sperren');
     await page.keyboard.press('Enter');
@@ -171,33 +179,27 @@ test.describe('launcher', () => {
     await expect(launcher(page)).toBeHidden();
     await page.keyboard.press('a');
     await expect(page.locator('html')).not.toHaveClass(/is-locked/);
-
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('verlassen');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
-    await expect(launcher(page)).toBeHidden();
   });
 
   test('arrows and Tab move the selection, a click picks an entry', async ({ page }) => {
     await open(page);
-    await expect(selected(page)).toContainText('1 über mich');
+    await expect(selected(page)).toContainText('0 start');
     await page.keyboard.press('ArrowDown');
-    await expect(selected(page)).toContainText('2 projekte');
+    await expect(selected(page)).toContainText('1 über mich');
     await page.keyboard.press('Tab');
-    await expect(selected(page)).toContainText('3 tools');
-    await page.keyboard.press('ArrowUp');
     await expect(selected(page)).toContainText('2 projekte');
+    await page.keyboard.press('ArrowUp');
+    await expect(selected(page)).toContainText('1 über mich');
     const id = await selected(page).getAttribute('id');
     await expect(field(page)).toHaveAttribute('aria-activedescendant', id!);
     await expect(field(page)).toBeFocused();
 
-    await options(page).filter({ hasText: '5 sidefacts' }).click();
+    await options(page).filter({ hasText: '4 sidefacts' }).click();
     await expect(launcher(page)).toBeHidden();
-    await expect(page.locator('.wm-layer[data-ws="5"]')).toBeVisible();
+    await expectAt(page, '#sidefacts');
   });
 
-  test('Esc and a click outside close it and stay on the desktop', async ({ page }) => {
+  test('Enter without a match does nothing, a reopened launcher starts empty', async ({ page }) => {
     await open(page);
     await page.keyboard.type('zzzz');
     await expect(options(page)).toHaveCount(0);
@@ -206,28 +208,18 @@ test.describe('launcher', () => {
     await expect(launcher(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(launcher(page)).toBeHidden();
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-    await expect(page.locator('.wm-layer[data-ws="1"] .wm-window.is-focus')).toBeFocused();
-
-    await page.keyboard.press('Shift+Enter');
+    await showLauncher(page);
     await expect(field(page)).toHaveValue('');
-    await page.mouse.click(40, 400);
-    await expect(launcher(page)).toBeHidden();
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
+    await expect(options(page).first()).toBeVisible();
   });
 
-  test('stays closed on the scroll page', async ({ page }) => {
-    await page.goto('/');
-    await page.keyboard.press('Shift+Enter');
-    await page.waitForTimeout(200);
-    await expect(launcher(page)).toBeHidden();
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
-  });
-
-  test('the keybinds window lists the key', async ({ page }) => {
-    await enterDesktop(page);
-    await page.keyboard.press('?');
-    const row = page.locator('.wm-window[aria-label="Tastenkürzel"] .keys .row', { hasText: 'Launcher' });
-    await expect(row.locator('kbd')).toHaveText(['Shift', 'Enter']);
+  test('fits a small phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    const box = (await page.locator('.launcher-box').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(10);
+    expect(box.x + box.width).toBeLessThanOrEqual(310);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(568);
   });
 });

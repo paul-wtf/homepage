@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { openTerminal, prepare, run } from './term';
 
 const FINGERPRINT = '01E8 E083 5EEF 6EB9 294C C853 A866 63FE 8C6B 0713';
 
@@ -79,34 +80,12 @@ test('the fingerprint fits on a phone', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test.describe('desktop', () => {
-  test.use({ viewport: { width: 1400, height: 900 } });
-
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('paulwtf:keybinds-seen', '1'));
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-  });
-
-  test('workspace 6 has a gpg window', async ({ page }) => {
-    await page.keyboard.press('6');
-    const win = page.locator('.wm-layer[data-ws="6"] .wm-window[aria-label="GPG"]');
-    await expect(win.locator('.path')).toHaveText('~/kontakt/gpg');
-    await expect(win.locator('a.tile')).toHaveAttribute('href', '/pubkey.asc');
-    await expect(win.locator('.value')).toHaveText(FINGERPRINT);
-  });
-
-  test('cat pubkey prints fingerprint and url', async ({ page }) => {
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.term input')).toBeFocused();
-    await page.keyboard.type('ls');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.term')).toContainText('pubkey');
-    await page.keyboard.type('cat pubkey');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.term')).toContainText(FINGERPRINT);
-    await expect(page.locator('.term')).toContainText('https://paul.wtf/pubkey.asc');
-  });
+test('cat pubkey prints fingerprint and url', async ({ page }) => {
+  await prepare(page);
+  await openTerminal(page);
+  await run(page, 'ls');
+  await expect(page.locator('.term')).toContainText('pubkey');
+  await run(page, 'cat pubkey');
+  await expect(page.locator('.term')).toContainText(FINGERPRINT);
+  await expect(page.locator('.term')).toContainText('https://paul.wtf/pubkey.asc');
 });

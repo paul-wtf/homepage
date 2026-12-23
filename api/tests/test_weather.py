@@ -16,6 +16,7 @@ def payload(**overrides) -> dict:
         "weather_code": 3,
         "is_day": 1,
         "wind_speed_10m": 11.2,
+        "snow_depth": 0.12,
     }
     daily = {
         "sunrise": ["2026-10-27T06:51"],
@@ -49,7 +50,31 @@ async def test_weather_current(respx_mock, settings):
         "wind_kmh": 11.2,
         "sunrise": "2026-10-27T06:51",
         "sunset": "2026-10-27T16:59",
+        "snow_cm": 12.0,
     }
+
+
+@pytest.mark.parametrize(("metres", "cm"), [(0.12, 12.0), (0.07, 7.0), (0, 0.0)])
+async def test_weather_snow_depth_in_cm(respx_mock, settings, metres, cm):
+    mock(respx_mock, payload(snow_depth=metres))
+    assert (await run(settings)).snow_cm == cm
+
+
+@pytest.mark.parametrize("value", [None, "deep", -1])
+async def test_weather_unusable_snow_depth_is_null(respx_mock, settings, value):
+    mock(respx_mock, payload(snow_depth=value))
+    weather = await run(settings)
+    assert weather.snow_cm is None
+    assert weather.temp_c == 7.4
+
+
+async def test_weather_missing_snow_depth_is_null(respx_mock, settings):
+    body = payload()
+    del body["current"]["snow_depth"]
+    mock(respx_mock, body)
+    weather = await run(settings)
+    assert weather.snow_cm is None
+    assert weather.temp_c == 7.4
 
 
 async def test_weather_night(respx_mock, settings):
@@ -65,7 +90,7 @@ async def test_weather_request_params(respx_mock, settings):
     params = route.calls.last.request.url.params
     assert params["latitude"] == str(settings.weather_lat)
     assert params["longitude"] == str(settings.weather_lon)
-    assert params["current"] == "temperature_2m,weather_code,is_day,wind_speed_10m"
+    assert params["current"] == "temperature_2m,weather_code,is_day,wind_speed_10m,snow_depth"
     assert params["daily"] == "sunrise,sunset"
     assert params["forecast_days"] == "1"
     assert params["timezone"] == "Europe/Berlin"
@@ -113,6 +138,7 @@ async def test_status_returns_weather(client, respx_mock, sources_down):
         "wind_kmh": 11.2,
         "sunrise": "2026-10-27T06:51",
         "sunset": "2026-10-27T16:59",
+        "snow_cm": 12.0,
     }
 
 

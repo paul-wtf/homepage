@@ -1,57 +1,33 @@
 ---
 // Die Bar wie in Bar.qml (zen): volle Breite, opakes Mantle, 44px, keine
-// Borders, keine Separatoren. Sections sind nummerierte Workspaces —
-// der aktive bekommt Teal auf Crust (wsActiveBg/wsActiveFg), die Uhr
-// rechts ist Sky (clockColor). Auf schmalen Screens bleiben nur die
-// Workspace-Nummern übrig.
+// Borders, keine Separatoren.
 import LiveWidgets from './live/LiveWidgets.astro';
 import { LANGS, localizedPath, toLang } from '../data/i18n';
+import { PLACES } from '../data/places';
 import { ui } from '../data/ui';
 import { FLAVORS } from '../scripts/theme';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang].nav;
-const sections = ['about', 'projects', 'tools', 'hardware', 'sidefacts', 'contact'] as const;
-const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
 ---
 <nav id="top-nav" aria-label={t.label}>
-  <a class="brand" href="#top">paul.wtf</a>
+  <a class="brand" href="#start" aria-keyshortcuts="Home" title={t.key(ui[lang].keybinds.names.home)}>paul.wtf</a>
   <ul>
-    {links.map(({ href, label }, i) => (
+    {PLACES.slice(1).map((id, i) => (
       <li>
-        <a href={href} data-section={href.slice(1)}>
+        <a href={`#${id}`} data-section={id} aria-keyshortcuts={String(i + 1)} title={t.key(i + 1)}>
           <span class="num" aria-hidden="true">{i + 1}</span>
-          <span class="label">{label}</span>
+          <span class="label">{ui[lang].places[id]}</span>
         </a>
       </li>
     ))}
   </ul>
   <div class="right">
     <LiveWidgets />
-    <button
-      type="button"
-      id="desktop-toggle"
-      class="toggle"
-      aria-pressed="false"
-      title={t.desktopTitle}
-      hidden
-    ><span aria-hidden="true">⊞</span> desktop</button>
-    <div class="desktop-actions">
-      <button
-        type="button"
-        id="desktop-reset"
-        class="desk-btn"
-        aria-label={t.resetDesktop}
-        title={t.resetDesktop}
-      >↺</button>
-      <button
-        type="button"
-        id="desktop-keybinds"
-        class="desk-btn"
-        aria-label={t.keybindsTitle}
-        title={t.keybindsTitle}
-      >?</button>
-    </div>
+    <button type="button" id="search-open" class="search" aria-keyshortcuts="/">
+      <span class="label">{ui[lang].launcher.search}</span>
+      <kbd aria-hidden="true">/</kbd>
+    </button>
     <div class="theme-picker" data-theme-picker>
       <button
         type="button"
@@ -95,6 +71,21 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
      html:root schlägt das :root-Default aus tokens.css unabhängig
      von der Bundle-Reihenfolge. */
   html:root { --viewport-top: var(--bar-h); }
+  /* No phone is that narrow, but with large text the bar needs two rows. */
+  @media (max-width: 19.9em) {
+    html:root { --bar-h: calc(2 * var(--bar-row)); }
+  }
+
+  /* A finger may miss the pill, as long as it is on the bar. */
+  @media (pointer: coarse) {
+    #top-nav :is(.brand, ul a, .live-w, .search, .theme-btn, .langs a) { position: relative; }
+    #top-nav :is(.brand, ul a, .live-w, .search, .theme-btn, .langs a)::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - var(--bar-row)) / 2) calc(var(--pill-gap, 0px) / -2);
+    }
+    #top-nav .theme-menu button { min-height: 44px; }
+  }
 </style>
 
 <style>
@@ -152,16 +143,12 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
   }
   ul a:hover .num { color: var(--subtext0); }
 
-  /* Aktiver Workspace: Teal auf Crust */
   ul a[aria-current='true'] {
     background: var(--teal);
     color: var(--crust);
     font-weight: 700;
   }
   ul a[aria-current='true'] .num { color: var(--crust); }
-
-  ul a.empty:not([aria-current]),
-  ul a.empty:not([aria-current]) .num { color: var(--overlay0); }
 
   .brand,
   ul { flex-shrink: 0; }
@@ -172,10 +159,11 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     gap: 0.75rem;
     min-width: 0;
   }
-  .toggle {
+  .search {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     padding: 0.28rem 0.6rem;
     border: 0;
     border-radius: var(--r-chip);
@@ -188,47 +176,23 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
       color var(--dur-fast) var(--ease),
       background var(--dur-fast) var(--ease);
   }
-  .toggle[hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .toggle { transition: none; }
-  }
-  .toggle:hover,
-  .toggle[aria-pressed='true'] {
-    color: var(--text);
+  .search kbd {
+    min-width: 1.5em;
+    padding: 0 0.35rem;
+    border-radius: 6px;
     background: var(--surface0);
-  }
-  .desktop-actions {
-    display: none;
-    align-items: center;
-    gap: 0.15rem;
-  }
-  :global(html.desktop-on) .desktop-actions {
-    display: inline-flex;
-  }
-  .desk-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.65rem;
-    height: 1.65rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-chip);
-    background: transparent;
-    color: var(--subtext0);
+    color: var(--text);
     font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition:
-      color var(--dur-fast) var(--ease),
-      background var(--dur-fast) var(--ease);
+    font-size: 0.76rem;
+    text-align: center;
   }
-  .desk-btn:hover {
+  .search:hover {
     color: var(--text);
     background: var(--surface0);
   }
+  .search:hover kbd { background: var(--surface1); }
   @media (prefers-reduced-motion: reduce) {
-    .desk-btn { transition: none; }
+    .search { transition: none; }
   }
 
   .theme-picker {
@@ -351,8 +315,9 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
 
   /* Labels bleiben per sr-only-Clip im Accessibility-Tree — die Nummer
      allein ist aria-hidden. */
-  @media (max-width: 1180px) {
-    ul a .label {
+  @media (max-width: 73.75em) {
+    ul a .label,
+    .search .label {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -365,15 +330,34 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
     ul a { padding: 0.28rem 0.55rem; }
     ul a .num { font-size: 0.82rem; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40em) {
     .brand,
     .langs .here { display: none; }
+  }
+  @media (max-width: 30em) {
+    nav { gap: 0.4rem; }
+    ul {
+      --pill-gap: clamp(4px, (100vw - 296px) / 6, 0.8rem);
+      gap: var(--pill-gap);
+    }
+    ul a { padding: 0.28rem 0.4rem; }
+    .right { gap: 0.2rem; }
+    .search { padding: 0.28rem 0.35rem; }
+    .clock { display: none; }
+  }
+  @media (max-width: 19.9em) {
+    nav {
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    .right { margin-left: auto; }
   }
 </style>
 
 <script>
   import { ui } from '../data/ui';
   import { lang } from '../scripts/lang';
+  import { MOVE_EVENT } from '../scripts/move';
   import { currentFlavor, isFlavor, setFlavor, THEME_EVENT } from '../scripts/theme';
 
   // Uhr wie in der Bar: HH:MM, minütlich aktualisiert.
@@ -439,47 +423,8 @@ const links = sections.map((id) => ({ href: `#${id}`, label: t.sections[id] }));
       },
       true
     );
+    window.addEventListener(MOVE_EVENT, () => closeMenu(themeMenu.contains(document.activeElement)));
     window.addEventListener(THEME_EVENT, syncThemeMenu);
     syncThemeMenu();
   }
-
-  // Scrollspy: die zuletzt passierte Section ist der aktive Workspace.
-  const navLinks = Array.from(
-    document.querySelectorAll<HTMLAnchorElement>('nav a[data-section]')
-  );
-  const sections = navLinks
-    .map((a) => document.getElementById(a.dataset.section ?? ''))
-    .filter((el): el is HTMLElement => el !== null);
-
-  let raf = 0;
-  const updateActive = () => {
-    raf = 0;
-    if (document.documentElement.classList.contains('desktop-on')) return;
-    const probe = window.innerHeight * 0.35;
-    let current: string | null = null;
-    for (const s of sections) {
-      if (s.getBoundingClientRect().top <= probe) current = s.id;
-    }
-    // Letzte Section (kontakt) ist zu kurz, um die Probe-Linie je zu
-    // erreichen — am Seitenende gilt sie trotzdem als aktiv.
-    if (
-      sections.length &&
-      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-    ) {
-      current = sections[sections.length - 1].id;
-    }
-    for (const s of sections) s.classList.toggle('is-current', s.id === current);
-    for (const a of navLinks) {
-      if (a.dataset.section === current) a.setAttribute('aria-current', 'true');
-      else a.removeAttribute('aria-current');
-    }
-  };
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (!raf) raf = requestAnimationFrame(updateActive);
-    },
-    { passive: true }
-  );
-  updateActive();
 </script>

@@ -23,6 +23,7 @@ export interface Weather {
   wind_kmh: number;
   sunrise?: string | null;
   sunset?: string | null;
+  snow_cm: number | null;
 }
 
 export type ProjectState = 'up' | 'down';
@@ -135,6 +136,7 @@ function weather(v: unknown): Weather | null {
     wind_kmh: v.wind_kmh,
     sunrise: strOrNull(v.sunrise),
     sunset: strOrNull(v.sunset),
+    snow_cm: numOrNull(v.snow_cm),
   };
 }
 
@@ -203,7 +205,7 @@ function cluster(v: unknown): Cluster | null {
   return known ? c : null;
 }
 
-function parse(v: unknown): Status {
+export function parse(v: unknown): Status {
   if (!isObj(v)) throw new TypeError('status is not an object');
   return {
     music: music(v.music),

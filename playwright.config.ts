@@ -1,14 +1,20 @@
 import { defineConfig } from '@playwright/test';
 
+const SCENE_SPECS = /[\\/](landscape[^\\/]*|preview-bundle)\.spec\.ts$/;
+
+const browser = (...args: string[]) => ({
+  launchOptions: { args, executablePath: process.env.BROWSER_BIN || undefined },
+});
+
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: !!process.env.CI,
-  use: {
-    baseURL: 'http://localhost:4322',
-    launchOptions: process.env.BROWSER_BIN
-      ? { executablePath: process.env.BROWSER_BIN }
-      : {},
-  },
+  use: { baseURL: 'http://localhost:4322' },
+  projects: [
+    // Without a graphics card the scene is drawn by the CPU, and slows down every test it runs in.
+    { name: 'page', testIgnore: SCENE_SPECS, use: browser('--disable-3d-apis') },
+    { name: 'scene', testMatch: SCENE_SPECS, timeout: 90_000, use: browser('--enable-unsafe-swiftshader') },
+  ],
   webServer: {
     command: process.env.CI
       ? 'pnpm preview --port 4322'

@@ -1,0 +1,216 @@
+---
+import { toLang } from '../../data/i18n';
+import type { PaneId, PlaceId } from '../../data/places';
+import { ui } from '../../data/ui';
+
+interface Props {
+  place: Exclude<PlaceId, 'start'>;
+  tabs?: readonly PaneId[];
+}
+
+const { place, tabs } = Astro.props;
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+---
+<article class="window win" data-win>
+  <div class="top">
+    <p class="path">~/{t.places[place].replaceAll(' ', '-')}</p>
+    <slot name="action" />
+  </div>
+  {tabs && (
+    <div class="tabs js-only" role="tablist" aria-label={t.sections[place]}>
+      {tabs.map((id, i) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${id}`}
+          aria-controls={id}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          hidden={id === 'music'}
+        >{t.panes[id]}</button>
+      ))}
+    </div>
+  )}
+  <slot />
+</article>
+
+<style is:global>
+  .win {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(max(520px, 33.5rem), 42cqw);
+    min-width: 0;
+    --side: 22px;
+    padding: 14px var(--side) 20px;
+    border-radius: var(--r-window);
+  }
+  /* Centred, the tabs would move away from the pointer with each change of height. */
+  .win:has(> .panes) {
+    --drop: clamp(0px, 5svh, 60px);
+    align-self: start;
+    margin-top: var(--drop);
+  }
+  @container view (min-height: 32.6rem) {
+    .win {
+      /* With a plain color Chromium leaves out the picture above the window when it draws without a GPU. */
+      background: linear-gradient(var(--base), var(--base));
+      max-height: calc(100% - var(--drop, 0px));
+      overflow: hidden auto;
+      scrollbar-color: var(--surface1) transparent;
+      scrollbar-width: thin;
+    }
+    .win > * { flex-shrink: 0; }
+  }
+  /* Forced colors leave out a gradient. */
+  @media (forced-colors: active) {
+    .win { background: Canvas; }
+  }
+  .win:focus-visible { border-radius: var(--r-window); }
+  .win .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .win .path {
+    color: var(--overlay2);
+    font-size: 0.72rem;
+  }
+  .win p {
+    margin: 0;
+    color: var(--subtext0);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .win h3 { font-size: 1.1rem; }
+  .win .plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--subtext0);
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+  .win .cat-label {
+    display: block;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    text-transform: lowercase;
+  }
+  .win .meta {
+    color: var(--overlay2);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .win .text-link {
+    width: fit-content;
+    color: var(--teal);
+    font-size: 0.82rem;
+    text-underline-offset: 3px;
+  }
+  .win .text-link:hover { color: var(--text); }
+  .win .wide {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 7;
+    border-radius: var(--r-chip);
+    background: var(--crust);
+    object-fit: cover;
+  }
+
+  .win :is(.tabs, .houses) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .win :is(.tabs, .houses) button {
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext1);
+    font: inherit;
+    font-size: 0.76rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease),
+      background var(--dur-fast) var(--ease);
+  }
+  .win :is(.tabs, .houses) button:hover {
+    background: var(--surface1);
+    color: var(--text);
+  }
+  .win :is(.tabs, .houses) button:is([aria-selected='true'], [aria-pressed='true']) {
+    background: var(--teal);
+    color: var(--crust);
+    font-weight: 700;
+  }
+  .win :is(.tabs, .houses) button[hidden] { display: none; }
+
+  @media (pointer: coarse) {
+    .win :is(.tabs button, .houses button, .next) { position: relative; }
+    .win :is(.tabs button, .houses button, .next)::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - 44px) / 2) -0.15rem;
+    }
+    /* Rows as high as a finger needs would fill the window of a phone, so the houses share one that scrolls. */
+    .win .houses {
+      position: relative;
+      flex-wrap: nowrap;
+      margin: -2px calc(-1 * var(--side)) -10px;
+      padding: 10px var(--side);
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .win .houses button { flex-shrink: 0; }
+  }
+
+  html:not(.js) .panes > * + * { margin-top: 2rem; }
+  html.js .panes:not([data-ready]) > :not(:first-child) { display: none; }
+  /* Its data can come although the script is missing that shows the pane. */
+  html:not(.js) [data-pane='music']:has(.cell) { display: block; }
+
+  @media print {
+    .win :is(.tabs, .houses, .next) { display: none; }
+    .panes > * + * { margin-top: 2rem; }
+    .panes > [hidden='until-found'] {
+      display: block;
+      content-visibility: visible;
+    }
+    .panes :is(img, .cat, .week, .fetch) { break-inside: avoid; }
+    .panes h3 { break-after: avoid; }
+  }
+
+  @media (max-width: 860px) {
+    .win {
+      width: 100%;
+      --side: 16px;
+      padding-bottom: 18px;
+    }
+    .win:has(> .panes) { --drop: 0px; }
+  }
+  /* The picture keeps the upper part, also where only the wallpaper is, so that nothing moves when it comes. */
+  @media (max-width: 860px) {
+    @container view (min-height: 32.6rem) {
+      .win {
+        align-self: end;
+        max-height: 54cqh;
+      }
+      /* Without a fixed height the tabs at its top would move with each pane. */
+      .win:has(> .panes) {
+        align-self: end;
+        height: 54cqh;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .win :is(.tabs, .houses) button { transition: none; }
+  }
+</style>

@@ -35,15 +35,18 @@
   --hill-4: #0d0d15;
   --sun: #f9e2af;
 
+  /* Text that stands on the wallpaper without a window */
+  --ink: var(--text);
+  --ink-accent: var(--teal);
+
   --canvas: var(--crust);
-  --accent: var(--teal);
-  --accent-contrast: var(--crust);
 
   /* Zen-Frame: Mantle-Rahmen um den Viewport, konkave Ecken.
      --viewport-top wird von der Bar auf deren Höhe überschrieben —
      die Bar ERSETZT die obere Rahmenkante (wie auf dem Desktop). */
   --frame: 10px;
-  --bar-h: 44px;
+  --bar-row: max(44px, 2.4rem);
+  --bar-h: var(--bar-row);
   --viewport-r: 16px;
   --viewport-top: var(--frame);
 
@@ -62,7 +65,6 @@
   --ease-jelly: cubic-bezier(0.34, 1.4, 0.64, 1);
   /* easeOutQuint from hypr/animations.lua */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --dur-slide: 420ms;
 
   /* Weicher Schatten nur auf freien Cards (shadowEnabled: zen) */
   --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
@@ -95,6 +97,8 @@
   --hill-2: var(--surface0);
   --hill-3: color-mix(in srgb, var(--surface0), var(--surface1) 50%);
   --hill-4: var(--surface1);
+  --ink: color-mix(in srgb, var(--text), black 25%);
+  --ink-accent: color-mix(in srgb, var(--teal), black 40%);
   --card-shadow: 0 10px 30px -12px rgba(76, 79, 105, 0.35);
   color-scheme: light;
 }
@@ -147,6 +151,8 @@
 
 html {
   scrollbar-color: var(--surface1) var(--crust);
+  /* 15.5px, unless the visitor has set another size in the browser. */
+  font-size: 96.875%;
 }
 
 html, body {
@@ -155,7 +161,6 @@ html, body {
   min-height: 100vh;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 15.5px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -184,7 +189,7 @@ body {
 .window {
   background: var(--base);
   border-radius: var(--r-card);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--window-edge, 0 0 transparent), var(--card-shadow);
 }
 .window--focusable {
   transition: box-shadow var(--dur-fast) var(--ease);
@@ -207,63 +212,30 @@ body {
   .window.is-focus { transition: none; }
 }
 
-/* Section-Helfer */
-/* +16px statt +8px: der Reveal-Transform (translateY(10px)) läuft erst
-   NACH dem Anspringen des Ankers — die Reserve gleicht das aus. */
-section {
-  scroll-margin-top: calc(var(--bar-h) + var(--viewport-r) + 16px);
+/* The system replaces backgrounds and drops shadows, so neither an edge nor what is chosen would show. */
+@media (forced-colors: active) {
+  :is(.window, .overlay-window, .launcher-box, .theme-menu, .popout, .scene-label):not(:focus-visible) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  [data-win] :is([role='tab'], [data-house], [data-next-house]):not(:focus-visible) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']) {
+    background: Highlight !important;
+    forced-color-adjust: none;
+  }
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']),
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']) * {
+    color: HighlightText !important;
+  }
+  .cluster :is(.dot, .track),
+  .theme-picker :is(.swatch, .dot) { forced-color-adjust: none; }
 }
 
-.section-shell {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: clamp(2rem, 5vw, 4rem) clamp(1.25rem, 4vw, 2rem);
-}
-
-/* Section-Titel wie die Kommentar-Header in Theme.qml. */
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  font-size: clamp(1.3rem, 2.6vw, 1.65rem);
-  text-transform: lowercase;
-}
-.section-title .ws {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 1.75em;
-  height: 1.75em;
-  border-radius: var(--r-nest);
-  background: var(--surface0);
-  color: var(--subtext0);
-  font-size: 0.8em;
-  font-weight: 800;
-  letter-spacing: 0;
-  transition:
-    background var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    transform var(--dur) var(--ease-jelly);
-}
-section.is-current .section-title .ws {
-  background: var(--teal);
-  color: var(--crust);
-  transform: scale(1.08);
-}
-@media (prefers-reduced-motion: reduce) {
-  .section-title .ws { transition: none; }
-}
-.section-title::after {
-  content: '';
-  flex: 1;
-  min-width: 2.75rem;
-  height: 2px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--surface0) 0 14px,
-    transparent 14px 22px
-  );
-}
+html:not(.js) :is(button, .js-only),
+html.js .no-js { display: none !important; }
 
 /* Nur für Screenreader sichtbar */
 .sr-only {
@@ -276,30 +248,6 @@ section.is-current .section-title .ws {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-/* Reveal: Jelly-Squash wie ZenPanelSurface.qml — leichter vertikaler
-   Stretch von der Oberkante aus, mit Überschwingen. Nur mit JS versteckt
-   (html.js setzt das Inline-Script im Layout) — ohne JS bleibt alles
-   sichtbar. */
-html.js [data-reveal] {
-  opacity: 0;
-  transform: translateY(10px) scaleY(0.98);
-  transform-origin: top center;
-  transition:
-    opacity var(--dur-fast) var(--ease),
-    transform var(--dur) var(--ease-jelly);
-}
-html.js [data-reveal].is-revealed {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  html.js [data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
 }
 
 h1, h2, h3, h4 {

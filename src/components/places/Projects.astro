@@ -1,0 +1,147 @@
+---
+import { Image } from 'astro:assets';
+import { WIDE } from '../../data/breakpoint';
+import { projectMeta } from '../../data/github';
+import { toLang } from '../../data/i18n';
+import { previews } from '../../data/previews';
+import { projects } from '../../data/projects';
+import { ui } from '../../data/ui';
+import ProjectMeta from '../ProjectMeta.astro';
+import Place from './Place.astro';
+import Window from './Window.astro';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang].projects;
+const meta = await projectMeta();
+const bare = (url: string) => url.replace(/^https?:\/\//, '');
+---
+<Place id="projects">
+  <Window place="projects">
+    <button slot="action" type="button" class="next" data-next-house>{t.next}</button>
+    <div class="houses js-only" role="group" aria-label={t.choose}>
+      {projects.map(({ name }, i) => (
+        <button type="button" data-house={name} aria-pressed={i === 0 ? 'true' : 'false'}>{name}</button>
+      ))}
+    </div>
+    <div class="panes">
+      {projects.map(({ name, description, stack, repoUrl, liveUrl }, i) => (
+        <div data-project-pane={name} tabindex="-1">
+          {previews[name] && (
+            <Image
+              class="wide"
+              src={previews[name]}
+              alt={t.previewAlt(name)}
+              widths={[480, 640, 960, 1280]}
+              sizes={`${WIDE} 476px, 100vw`}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
+          )}
+          <div class="head">
+            <h3>{name}</h3>
+            {liveUrl && <span class="live" data-project={name}><span data-word>live</span></span>}
+          </div>
+          <p>{description[lang]}</p>
+          <ul class="stack">
+            {stack.map((s) => <li>{s}</li>)}
+          </ul>
+          <div class="links" data-repo-meta={name}>
+            {liveUrl && <a class="btn" href={liveUrl} target="_blank" rel="noopener noreferrer">{bare(liveUrl)}</a>}
+            <a class="repo" href={repoUrl} target="_blank" rel="noopener noreferrer">{bare(repoUrl)}</a>
+            <ProjectMeta meta={meta[name]} />
+          </div>
+        </div>
+      ))}
+    </div>
+  </Window>
+</Place>
+
+<style>
+  [data-project-pane] > :global(* + *) { margin-top: 12px; }
+
+  [data-project-pane] :global(.wide) { object-position: top; }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+  }
+  .live {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--green);
+    font-size: 0.72rem;
+  }
+  .live[data-state]::before {
+    content: '';
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-right: 0.45em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live[data-state='down'] { color: var(--red); }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stack li {
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--subtext1);
+    font-size: 0.72rem;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  .links .btn {
+    min-width: 0;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  .links .repo {
+    min-width: 0;
+    color: var(--teal);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+    text-underline-offset: 3px;
+  }
+  .links .repo:hover { color: var(--text); }
+  .links :global(.meta) { flex-basis: 100%; }
+
+  .next {
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .next:hover { background: var(--surface1); }
+  @media (prefers-reduced-motion: reduce) {
+    .next { transition: none; }
+  }
+</style>
+
+<script>
+  import '../../scripts/live/projects';
+  import '../../scripts/live/github';
+</script>

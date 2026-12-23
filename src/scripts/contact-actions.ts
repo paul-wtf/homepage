@@ -1,30 +1,27 @@
 import { ui } from '../data/ui';
 import { lang } from './lang';
 
-function reveal(btn: HTMLElement): string | null {
-  const { emailUser, emailDomain } = btn.dataset;
-  if (!emailUser || !emailDomain) return null;
-  const email = `${emailUser}@${emailDomain}`;
-  const span = btn.querySelector<HTMLElement>('[data-email-text]');
-  if (span) span.textContent = email;
-  return email;
+const mail = document.querySelector<HTMLAnchorElement>('a[data-email-user]');
+// Without an href a link is no tab stop.
+if (mail) mail.tabIndex = 0;
+
+export function revealEmail(): void {
+  if (!mail) return;
+  const { emailUser = '', emailDomain } = mail.dataset;
+  mail.href = `mailto:${emailUser}@${emailDomain}`;
+  mail
+    .querySelector('[data-email-text]')
+    ?.replaceChildren(emailUser, document.createElement('wbr'), `@${emailDomain}`);
 }
 
-export function revealEmails(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>('[data-email-user]').forEach(reveal);
-}
-
-revealEmails();
+// The link can be on screen before its place is reached. The browser then follows the new href.
+mail?.addEventListener('click', revealEmail);
+mail?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') revealEmail();
+});
 
 document.addEventListener('click', async (event) => {
   const target = event.target as Element | null;
-
-  const mail = target?.closest<HTMLElement>('[data-email-user]');
-  if (mail) {
-    const email = reveal(mail);
-    if (email) window.location.href = `mailto:${email}`;
-    return;
-  }
 
   const gpgBtn = target?.closest<HTMLElement>('[data-gpg-copy]');
   const fp = gpgBtn?.dataset.gpgCopy;

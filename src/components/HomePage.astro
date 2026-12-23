@@ -1,31 +1,221 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Nav from './Nav.astro';
-import Hero from './Hero.astro';
-import About from './About.astro';
-import Projects from './Projects.astro';
-import Tools from './Tools.astro';
-import Hardware from './Hardware.astro';
-import Sidefacts from './Sidefacts.astro';
-import TilSection from './TilSection.astro';
-import LiveDrawer from './LiveDrawer.astro';
-import Contact from './Contact.astro';
-import WindowTemplates from './desktop/WindowTemplates.astro';
-import DesktopMode from './desktop/DesktopMode.astro';
+import Overlays from './Overlays.astro';
+import About from './places/About.astro';
+import Contact from './places/Contact.astro';
+import Extras from './places/Extras.astro';
+import Homelab from './places/Homelab.astro';
+import Projects from './places/Projects.astro';
+import Setup from './places/Setup.astro';
+import Sidefacts from './places/Sidefacts.astro';
+import Start from './places/Start.astro';
 ---
 <Layout>
+  <canvas data-scene-canvas aria-hidden="true"></canvas>
   <Nav />
-  <main>
-    <Hero />
+  <main id="view">
+    <Start />
     <About />
     <Projects />
-    <Tools />
-    <Hardware />
+    <Setup />
     <Sidefacts />
-    <TilSection />
-    <LiveDrawer />
+    <Homelab />
     <Contact />
+    <Extras />
   </main>
-  <DesktopMode />
-  <WindowTemplates />
+  <p class="sr-only" role="status" data-place-status></p>
+  <Overlays />
 </Layout>
+
+<style>
+  main {
+    margin: 0 var(--frame) var(--frame);
+    container: view / inline-size;
+  }
+  main:focus-visible { outline-offset: -4px; }
+
+  @media screen {
+    :global(html.js body) {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* A border and not a margin, so that the wheel works above the frame too. */
+    :global(html.js) main {
+      position: relative;
+      height: calc(100dvh - var(--viewport-top));
+      margin: 0;
+      border: solid transparent;
+      border-width: 0 var(--frame) var(--frame);
+      overflow: hidden auto;
+      container-type: size;
+      scroll-snap-type: y mandatory;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Only a registered property can fade. */
+  @property --ink {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #cdd6f4;
+  }
+  @property --ink-accent {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #94e2d5;
+  }
+  :root { --fade: 900ms; }
+  @media (prefers-reduced-motion: reduce) {
+    :root { --fade: 0s; }
+  }
+
+  [data-scene-canvas] {
+    position: fixed;
+    top: var(--viewport-top);
+    left: var(--frame);
+    z-index: -1;
+    display: none;
+    width: calc(100% - 2 * var(--frame));
+    height: calc(100dvh - var(--viewport-top) - var(--frame));
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      opacity var(--fade) var(--ease),
+      filter var(--dur) var(--ease);
+  }
+
+  @media screen {
+    html:is([data-scene='loading'], [data-scene='on']) [data-scene-canvas] { display: block; }
+    /* Without a GPU Chromium would block the page to read the canvas, even with an opacity of 0. */
+    html[data-scene='loading'] [data-scene-canvas] { visibility: hidden; }
+    html[data-scene='on'] {
+      [data-scene-canvas] { opacity: 1; }
+      .wallpaper {
+        visibility: hidden;
+        transition: visibility 0s var(--fade);
+      }
+
+      /* The picture has its own light, whatever the flavor is. */
+      :is(#start .hello, #contact .mail) {
+        --ink: #eef2ff;
+        --ink-accent: #94e2d5;
+        transition-property: --ink, --ink-accent, text-shadow;
+        transition-duration: var(--fade);
+        transition-timing-function: var(--ease);
+      }
+      #contact .mail { text-shadow: 0 0 0.2em rgb(10 22 32 / 0.85), 0 0.02em 0.5em rgb(10 22 32 / 0.85); }
+    }
+  }
+
+  html[data-labels] .houses:not(:focus-within) { display: none; }
+
+  /* With both edges it keeps to the top of the view, before and after its place in the page. */
+  .scene-labels {
+    position: sticky;
+    top: 0;
+    bottom: 100%;
+    z-index: 1;
+    height: 0;
+  }
+  .scene-label,
+  .scene-label-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      visibility var(--dur-fast);
+  }
+  .scene-label {
+    overflow: hidden;
+    height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--base);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    line-height: 26px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene-label.is-reachable,
+  .scene-label-line.is-shown { visibility: visible; }
+  /* A transition would hold back the focus until the next frame. */
+  .scene-label.is-reachable { transition: opacity var(--dur-fast) var(--ease); }
+  .scene-label-line.is-shown { opacity: 1; }
+  /* The focus finds a label too that has no room among the others. */
+  .scene-label.is-shown,
+  .scene-labels.is-near .scene-label:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .scene-label:focus-visible { z-index: 1; }
+  .scene-label em {
+    color: var(--ink-accent);
+    font-style: normal;
+  }
+  .scene-label.is-down,
+  .scene-label.is-down em { color: var(--red); }
+  button.scene-label { cursor: pointer; }
+  button.scene-label:hover { background: var(--surface0); }
+  button.scene-label[aria-pressed='true'] {
+    background: var(--ink-accent);
+    color: var(--crust);
+    font-weight: 700;
+  }
+  .scene-label-line {
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--base);
+    transform-origin: 0.5px 0;
+  }
+  .scene-label-line::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--base);
+  }
+  @media (max-width: 860px) {
+    .scene-label {
+      padding: 0 7px;
+      font-size: 0.72rem;
+    }
+    .scene-label em { display: none; }
+  }
+  @media (max-width: 480px) {
+    .scene-label { max-width: 7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-scene-canvas],
+    .scene-label,
+    .scene-label.is-reachable,
+    .scene-label-line { transition: none; }
+  }
+
+  @media print {
+    #top-nav,
+    #keys,
+    .scene-labels,
+    dialog.overlay[open],
+    .terminal,
+    .wallpaper,
+    .zen-frame { display: none; }
+    [data-place] { min-height: 0 !important; }
+  }
+</style>

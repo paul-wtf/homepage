@@ -1,0 +1,261 @@
+---
+import { Image } from 'astro:assets';
+import { WIDE } from '../../data/breakpoint';
+import { toLang } from '../../data/i18n';
+import { PANES } from '../../data/places';
+import { bmwImage, catImages, paxImage } from '../../data/sidefact-images';
+import { bmw, cats, pax, paxAge } from '../../data/sidefacts';
+import { ui } from '../../data/ui';
+import Place from './Place.astro';
+import Window from './Window.astro';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+const fox = pax[lang];
+---
+<Place id="sidefacts">
+  <Window place="sidefacts" tabs={PANES.sidefacts}>
+    <div class="panes">
+      <div id="car" role="tabpanel" data-pane="car" aria-labelledby="tab-car">
+        <Image
+          class="wide"
+          src={bmwImage}
+          alt={bmw.model}
+          widths={[480, 720, 960]}
+          sizes={`${WIDE} 476px, 100vw`}
+          decoding="async"
+        />
+        <h3>{bmw.model}</h3>
+        <p>{bmw.text[lang]}</p>
+      </div>
+
+      <div id="pax" role="tabpanel" data-pane="pax" aria-labelledby="tab-pax">
+        <div class="fox">
+          <div>
+            <h3>Pax</h3>
+            <p class="meta">{fox.species} · {fox.pronouns} · {paxAge}</p>
+            <p class="bio"><q>{fox.description}</q></p>
+            {([['likes', fox.likes], ['dislikes', fox.dislikes]] as const).map(([kind, tags]) => (
+              <div class="taglist">
+                <span class="cat-label">{t.sidefacts[kind]}</span>
+                <ul class={`tags ${kind}`}>
+                  {tags.map((tag) => <li>{tag}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <Image
+            src={paxImage}
+            alt="Fursona Pax (Arctic Fox)"
+            widths={[300, 545]}
+            sizes={`${WIDE} 170px, 38vw`}
+            decoding="async"
+          />
+        </div>
+      </div>
+
+      <div id="cats" role="tabpanel" data-pane="cats" aria-labelledby="tab-cats">
+        <div class="cats">
+          {cats.map((c) => (
+            <div class="cat">
+              <Image
+                src={catImages[c.name]}
+                alt={t.sidefacts.catAlt(c.name)}
+                widths={[300, 480, 720]}
+                sizes={`${WIDE} 230px, 50vw`}
+                decoding="async"
+              />
+              <h3>{c.name}</h3>
+              <p>{c.personality[lang]}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div id="music" role="tabpanel" data-pane="music" aria-labelledby="tab-music" hidden>
+        <div class="week" data-week>
+          <div class="week-head">
+            <h3>{t.week.title}</h3>
+            <span class="meta" data-week-total></span>
+          </div>
+          <h4>{t.week.artists}</h4>
+          <ol class="plain week-artists" data-week-artists></ol>
+          <div class="week-grid" data-week-grid role="img" aria-label={t.week.grid}></div>
+          <h4>{t.week.tracks}</h4>
+          <ol class="plain week-tracks" data-week-tracks></ol>
+          <a class="text-link" data-week-link href="https://tidalwave.paul.wtf" target="_blank" rel="noopener noreferrer">{t.week.link}</a>
+        </div>
+      </div>
+    </div>
+  </Window>
+</Place>
+
+<style>
+  [data-pane='car'] h3 { margin: 14px 0 6px; }
+
+  .fox {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    gap: 18px;
+  }
+  .fox :global(img) {
+    width: 100%;
+    height: auto;
+    border-radius: var(--r-chip);
+    background: var(--crust);
+  }
+  .fox .meta {
+    margin: 4px 0 12px;
+    text-transform: lowercase;
+  }
+  .bio { font-style: italic; }
+  .taglist { margin-top: 12px; }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tags li {
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    color: var(--green);
+    font-size: 0.74rem;
+  }
+  .tags.dislikes li { color: var(--red); }
+
+  .cats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 18px;
+  }
+  .cat :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--r-chip);
+    object-fit: cover;
+  }
+  .cat h3 {
+    margin: 8px 0 2px;
+    font-size: 0.95rem;
+  }
+  .cat p {
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+</style>
+
+<style is:global>
+  .week-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.2rem 1rem;
+  }
+  .week h4 {
+    margin: 0.9rem 0 0.45rem;
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .week-artists li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(3rem, 35%) 3ch;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .week-artists li + li { margin-top: 0.35rem; }
+  .week-artists :is(img, .noimg) {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-chip);
+    background: var(--surface0);
+    object-fit: cover;
+  }
+  .week .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .week .track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface0);
+    overflow: hidden;
+  }
+  .week .bar {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--teal);
+  }
+  .week .count {
+    color: var(--overlay2);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .week-grid {
+    display: grid;
+    grid-template-columns: auto repeat(24, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    margin-top: 1rem;
+  }
+  .week-grid .day {
+    padding-right: 0.4rem;
+    color: var(--overlay2);
+    font-size: 0.66rem;
+    line-height: 1;
+  }
+  .week-grid .cell {
+    aspect-ratio: 1;
+    border-radius: 2px;
+    background: var(--surface0);
+  }
+  .week-grid .cell[data-level='1'] { background: color-mix(in srgb, var(--teal) 30%, var(--surface0)); }
+  .week-grid .cell[data-level='2'] { background: color-mix(in srgb, var(--teal) 55%, var(--surface0)); }
+  .week-grid .cell[data-level='3'] { background: color-mix(in srgb, var(--teal) 78%, var(--surface0)); }
+  .week-grid .cell[data-level='4'] { background: var(--teal); }
+  @media print {
+    .week-grid {
+      --surface0: #e6e9ef;
+      --teal: #179299;
+      print-color-adjust: exact;
+    }
+  }
+  .week-tracks li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .week-tracks li + li { margin-top: 0.2rem; }
+  .week-tracks a {
+    display: flex;
+    gap: 0 0.5rem;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .week-tracks a:hover { color: var(--teal); }
+  .week-tracks .artist {
+    flex-shrink: 0;
+    color: var(--overlay2);
+  }
+  .week .text-link {
+    display: block;
+    margin-top: 0.8rem;
+  }
+</style>
+
+<script>
+  import '../../scripts/live/week';
+</script>

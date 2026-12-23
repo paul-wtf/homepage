@@ -1,23 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, prepare, run, status } from './term';
+import { expectAt, launcher, mockStatus, openTerminal, options, prepare, project, run, selected, showLauncher, status, textWindow } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Berlin' });
 
 const GERMAN = /[äöüßÄÖÜ„]|\b(und|oder|nicht|eine|einen|mit|von|auch|wechseln|anzeigen|Fenster|Projekt|Projekte|Katze|Katzen|Datei|Befehl|Tage|Std)\b/;
 const term = (page: Page) => page.locator('.term');
-const layer = (page: Page, n: number) => page.locator(`.wm-layer[data-ws="${n}"]`);
-
-async function desktop(page: Page) {
-  await page.goto('/en');
-  await page.keyboard.press('d');
-  await expect(page.locator('html')).toHaveClass(/desktop-on/);
-}
-
-async function terminal(page: Page) {
-  await desktop(page);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.term input')).toBeFocused();
-}
+const terminal = (page: Page) => openTerminal(page, '/en');
 
 test.describe('english scroll page', () => {
   test.beforeEach(async ({ page }) => {
@@ -36,58 +24,63 @@ test.describe('english scroll page', () => {
     expect(hit && text.slice(Math.max(0, hit.index - 60), hit.index + 60)).toBeNull();
   });
 
-  test('bar, hero and section titles', async ({ page }) => {
+  test('bar, start and section titles', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('#top-nav')).toHaveAttribute('aria-label', 'Main navigation');
     await expect(page.locator('#top-nav a[data-section] .label')).toHaveText([
       'about',
       'projects',
-      'tools',
-      'hardware',
+      'setup',
       'sidefacts',
+      'homelab',
       'contact',
     ]);
-    await expect(page.locator('#desktop-toggle')).toHaveAttribute('title', 'Desktop mode (D)');
+    await expect(page.locator('#search-open .label')).toHaveText('Search');
     await expect(page.locator('h1')).toHaveText(/Paul\s+Reitmayer/);
-    await expect(page.locator('.hero .tagline')).toHaveText(
+    await expect(page.locator('#start .tagline')).toHaveText(
       'Electrical technician at the Bierwang gas storage facility. Software engineering as a hobby.'
     );
-    await expect(page.locator('.hero .btn')).toHaveText('See the projects →');
-    await expect(page.locator('.hero img')).toHaveAttribute('alt', 'Photo of Paul Reitmayer');
-    await expect(page.locator('#about h2')).toHaveText('1About');
-    await expect(page.locator('#projects h2')).toHaveText('2Projects');
-    await expect(page.locator('#sidefacts h2 .t-long')).toHaveText('When I am away from the screen');
-    await expect(page.locator('#contact h2')).toHaveText('6Contact');
+    await expect(page.locator('#about img')).toHaveAttribute('alt', 'Photo of Paul Reitmayer');
+    await expect(page.locator('main h2')).toHaveText([
+      'About',
+      'Projects',
+      'Setup',
+      'When I am away from the screen',
+      'Homelab',
+      'Contact',
+    ]);
     await expect(page.locator('#top-nav .clock')).toHaveText(/^\d\d:\d\d$/);
   });
 
-  test('about, projects and hardware', async ({ page }) => {
+  test('about, projects and the server', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('#about')).toContainText('By day I am an electrical technician');
     await expect(page.locator('#about')).toContainText('black boxes that somebody else hosts');
-    const linkhop = page.locator('#projects .pcard', { hasText: 'linkhop' }).first();
+    const linkhop = project(page, 'linkhop');
     await expect(linkhop).toContainText('Converts music links between streaming services.');
     await expect(linkhop.locator('img')).toHaveAttribute('alt', 'Preview of linkhop');
     await expect(linkhop.locator('.meta')).toHaveText('v9.9.9 · last commit 2026-09-17');
-    await expect(linkhop.locator('.live')).toHaveText('live · linkhop.paul.wtf');
-    const tidalwave = page.locator('#projects .pcard', { hasText: 'tidalwave' }).first();
+    await expect(linkhop.locator('.live')).toHaveText('live');
+    const tidalwave = project(page, 'tidalwave');
     await expect(tidalwave).toContainText('"On this day"');
     await expect(tidalwave.locator('.meta')).toHaveText('last commit 2026-11-07');
-    await expect(tidalwave.locator('.live')).toHaveText('down · tidalwave.paul.wtf');
-    await expect(page.locator('#projects .pcard')).toHaveCount(7);
-    await expect(page.locator('#hardware')).toContainText('Hosted at TubeHosting');
-    await expect(page.locator('#hardware')).toContainText('2× 4 TB NVMe (RAID 1, VM storage)');
+    await expect(tidalwave.locator('.live')).toHaveText('down');
+    await expect(page.locator('[data-project-pane]')).toHaveCount(7);
+    await expect(page.locator('#projects')).toContainText('Custom plugins for Tidal Luna.');
+    await expect(page.locator('#homelab')).toContainText('Hosted at TubeHosting');
+    await expect(page.locator('#homelab')).toContainText('2× 4 TB NVMe (RAID 1, VM storage)');
   });
 
   test('sidefacts and contact', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/en');
+    await page.goto('/en#contact');
     const facts = page.locator('#sidefacts');
     await expect(facts).toContainText('My first electric car.');
-    await expect(facts.locator('.pax .meta')).toHaveText('Arctic fox · he/him · 22');
-    await expect(facts.locator('.pax .tag-label')).toHaveText(['likes', 'dislikes']);
-    await expect(facts.locator('.pax .tags').first()).toContainText('poking at things labeled "do not touch"');
+    await expect(facts.locator('#pax .meta')).toHaveText('Arctic fox · he/him · 22');
+    await expect(facts.locator('#pax .cat-label')).toHaveText(['likes', 'dislikes']);
+    await expect(facts.locator('#pax .tags').first()).toContainText('poking at things labeled "do not touch"');
     await expect(facts.locator('.cat', { hasText: 'Jessy' })).toContainText('Asleep more often than awake.');
+    await expect(facts).toContainText('A little cuddle princess.');
     await expect(facts.locator('.cat img').first()).toHaveAttribute('alt', 'Eddy the cat');
 
     const contact = page.locator('#contact');
@@ -139,105 +132,72 @@ test.describe('english scroll page', () => {
     await page.locator('[data-live="music"]').click();
     await expect(pop).toContainText(/last played · \d+ min ago/);
   });
-
-  test('D is still the only key on the scroll page', async ({ page }) => {
-    await page.goto('/en');
-    for (const key of ['s', 'Shift+Enter', '2', 'q']) await page.keyboard.press(key);
-    await page.waitForTimeout(200);
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on|scratch-on/);
-    await expect(page.locator('[data-launcher]')).toBeHidden();
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-  });
 });
 
-test.describe('english desktop mode', () => {
+test.describe('english overlays', () => {
   test.beforeEach(async ({ page }) => {
     await prepare(page);
     await mockStatus(page);
   });
 
-  test('windows, paths and workspaces', async ({ page }) => {
-    await desktop(page);
-    await expect(layer(page, 1).locator('.wm-window')).toHaveCount(3);
-    await expect(layer(page, 1).locator('.wm-window').first()).toHaveAttribute('aria-label', 'About');
-    await expect(layer(page, 1).locator('.path')).toHaveText(['~/about', '~/about/portrait', '~/til']);
-    await page.keyboard.press('2');
-    await expect(layer(page, 2).locator('.path')).toHaveText(['~/projects/linkhop', '~/projects/tidalwave', '~/projects']);
-    await expect(layer(page, 2)).toContainText('Custom plugins for Tidal Luna.');
-    await page.keyboard.press('5');
-    await expect(layer(page, 5).locator('.path')).toHaveText(['~/sidefacts/pax', '~/sidefacts/car', '~/sidefacts/cats']);
-    await expect(layer(page, 5).locator('.wm-window[aria-label="Cats"]')).toContainText('A little cuddle princess.');
-    await page.keyboard.press('6');
-    await expect(layer(page, 6).locator('.path')).toHaveText([
-      '~/contact/github',
-      '~/contact/discord',
-      '~/contact/youtube',
-      '~/contact/email',
-      '~/contact/gpg',
-    ]);
-    await expect(layer(page, 6).locator('[data-email-text]')).toHaveText('paul.reitmayer@paul.wtf');
-    await expect(page.locator('#top-nav a[data-section="contact"]')).toHaveAttribute('aria-current', 'true');
-    for (let n = 1; n <= 6; n++) {
-      await page.keyboard.press(String(n));
-      expect(await layer(page, n).innerText(), `workspace ${n}`).not.toMatch(GERMAN);
-    }
-  });
-
-  test('keybinds window, launcher and overview', async ({ page }) => {
-    await desktop(page);
+  test('key list and launcher', async ({ page }) => {
+    await page.goto('/en');
     await page.keyboard.press('?');
-    const keys = page.locator('.wm-window[aria-label="Keybinds"]');
+    const keys = page.getByRole('dialog', { name: 'Keybinds' });
     await expect(keys.locator('h3')).toHaveText('Keybinds');
     await expect(keys.locator('dd')).toHaveText([
-      'switch workspace',
-      'move window to workspace',
-      'overview of all workspaces',
-      'move focus (arrow keys work too)',
-      'swap window',
-      'open a terminal',
+      'next and previous place',
+      'next and previous place',
+      'one page down in a window',
+      'straight to that place',
+      'start, contact',
       'open the launcher',
-      'toggle the scratchpad with the terminal',
-      'close the window',
-      'toggle fullscreen',
+      'open and close the terminal',
       'this list',
-      'back to the page',
+      'close what is on top',
     ]);
-    await expect(keys).toContainText('Focus follows the mouse.');
-
-    await page.keyboard.press('Shift+Enter');
-    const launcher = page.locator('[data-launcher]');
-    const selected = launcher.locator('[role="option"][aria-selected="true"]');
-    await expect(launcher.locator('input')).toHaveAttribute('placeholder', 'Search...');
-    await expect(selected).toHaveText('1 aboutworkspace');
-    expect(await launcher.locator('[role="listbox"]').innerText()).not.toMatch(GERMAN);
-    await page.keyboard.type('zzzz');
-    await expect(launcher.locator('.launcher-empty')).toHaveText('nothing found');
-    await page.keyboard.press('Control+a');
-    await page.keyboard.type('cats');
-    await expect(selected).toContainText('~/sidefacts/cats');
-    await expect(selected.locator('.launcher-kind')).toHaveText('window');
-    await page.keyboard.press('Control+a');
-    await page.keyboard.type('cat');
-    await expect(selected).toContainText('cat <file>');
-    await page.keyboard.press('Control+a');
-    await page.keyboard.type('leave');
-    await expect(selected).toHaveText('leave desktopaction');
     await page.keyboard.press('Escape');
 
-    await page.keyboard.press('Tab');
-    await expect(page.locator('.wm-overview')).toHaveAttribute('aria-label', 'Workspace overview');
-    await expect(page.locator('.wm-cell')).toHaveText(['1 about', '2 projects', '3 tools', '4 hardware', '5 sidefacts', '6 contact']);
-    await page.keyboard.press('3');
-    await expect(layer(page, 3)).toBeVisible();
-    await expect(layer(page, 3).locator('.wm-window').first()).toHaveAttribute('aria-label', 'System info');
+    await showLauncher(page);
+    await expect(launcher(page).locator('input')).toHaveAttribute('placeholder', 'Search...');
+    await expect(selected(page)).toHaveText('0 startplace');
+    const paths = await options(page).locator('.launcher-detail').allTextContents();
+    expect(paths.filter((p) => p.startsWith('~/'))).toEqual(
+      expect.arrayContaining(['~/projects/linkhop', '~/til', '~/tools/changelog', '~/sidefacts/cats/eddy', '~/keybinds', '~/contact/gpg'])
+    );
+    expect(await launcher(page).locator('[role="listbox"]').innerText()).not.toMatch(GERMAN);
+    await page.keyboard.type('zzzz');
+    await expect(launcher(page).locator('.launcher-empty')).toHaveText('nothing found');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('cats');
+    await expect(selected(page)).toContainText('~/sidefacts/cats');
+    await expect(selected(page).locator('.launcher-kind')).toHaveText('window');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('cat');
+    await expect(selected(page)).toContainText('cat <file>');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('lock');
+    await expect(options(page).filter({ hasText: /^lockaction$/ })).toHaveCount(1);
+  });
+
+  test('go takes the english names', async ({ page }) => {
+    await terminal(page);
+    await run(page, 'go contact');
+    await expectAt(page, '#contact');
+    await run(page, 'go projects/linkhop');
+    await expectAt(page, '#projects');
+    await run(page, 'go kontakt');
+    await expect(term(page).locator('.term-row').last()).toHaveText('go: kontakt: no such place');
+    await run(page, 'go');
+    await expect(term(page).locator('.term-row').last()).toHaveText(
+      'start  about  projects  setup  sidefacts  homelab  contact'
+    );
   });
 
   test('the lock screen', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-11-12T20:15:00+01:00') });
-    await desktop(page);
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('lock');
+    await page.goto('/en');
+    await showLauncher(page, 'lock');
     await page.keyboard.press('Enter');
     const lock = page.locator('[data-lock]');
     await expect(lock).toBeVisible();
@@ -249,18 +209,14 @@ test.describe('english desktop mode', () => {
     await expect(lock).toBeHidden();
   });
 
-  test('scratchpad and theme behave as in german', async ({ page }) => {
-    await desktop(page);
-    await page.keyboard.press('s');
-    await expect(page.locator('html')).toHaveClass(/scratch-on/);
+  test('theme behaves as in german', async ({ page }) => {
+    await terminal(page);
     await run(page, 'theme frappe');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'frappe');
-    await expect(page.locator('.wm-scratch .term')).toContainText('Flavor: frappe');
+    await expect(term(page)).toContainText('Flavor: frappe');
     await run(page, 'theme neon');
-    await expect(page.locator('.wm-scratch .term')).toContainText('theme: neon: unknown flavor (latte, frappe, macchiato, mocha)');
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('s');
-    await expect(page.locator('html')).not.toHaveClass(/scratch-on/);
+    await expect(term(page)).toContainText('theme: neon: unknown flavor (latte, frappe, macchiato, mocha)');
+    await expect(page.locator('[data-terminal-close]')).toHaveAttribute('aria-label', 'Close the terminal');
   });
 });
 
@@ -283,7 +239,8 @@ test.describe('english terminal', () => {
       'theme <flavor>  switch the Catppuccin flavor',
       'exit            close the window',
       'Tab completes commands and file names.',
-      'S shows and hides the scratchpad with this terminal.',
+      'go <place>      jump to a place',
+      'Esc closes the terminal and T opens it again.',
     ]) {
       await expect(term(page)).toContainText(row);
     }
@@ -315,7 +272,9 @@ test.describe('english terminal', () => {
     await expect(term(page)).toContainText('Key          https://paul.wtf/pubkey.asc');
     await run(page, 'cat cats/lily');
     await expect(term(page)).toContainText('Lily: A little cuddle princess.');
-    await expect(page.locator('.wm-window[aria-label="Lily"] .path')).toHaveText('~/sidefacts/cats/lily');
+    await expect(textWindow(page)).toHaveAttribute('aria-label', 'Lily');
+    await expect(textWindow(page).locator('.path')).toHaveText('~/sidefacts/cats/lily');
+    await page.keyboard.press('Escape');
     await run(page, 'cat über-mich');
     await expect(term(page).locator('.term-row.is-err').last()).toHaveText('cat: über-mich: No such file or directory');
     await run(page, 'cat');
@@ -345,6 +304,9 @@ test.describe('english terminal', () => {
   });
 
   test('live commands, errors and the rest', async ({ page }) => {
+    await page.route('https://linkhop.paul.wtf/api/v1/search**', (route) =>
+      route.fulfill({ json: { results: [] }, headers: { 'access-control-allow-origin': '*' } })
+    );
     await terminal(page);
     await run(page, 'uptime');
     await expect(term(page).locator('.term-row').last()).toHaveText('up 158 days, 0 h');
@@ -357,7 +319,7 @@ test.describe('english terminal', () => {
     await run(page, 'fastfetch');
     await expect(term(page)).toContainText('WM        Hyprland');
     await run(page, 'ws 9');
-    await expect(term(page).locator('.term-row').last()).toHaveText('ws: expected a workspace from 1 to 6');
+    await expect(term(page).locator('.term-row').last()).toHaveText('ws: 9: no such place');
     await run(page, 'open');
     await expect(term(page)).toContainText('open: missing project');
     await run(page, 'open nope');

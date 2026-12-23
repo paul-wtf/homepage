@@ -1,0 +1,103 @@
+---
+import { changelog, compareUrl, REPO } from '../../data/changelog';
+import { commitDate } from '../../data/github';
+import { toLang } from '../../data/i18n';
+import { PLACES } from '../../data/places';
+import { loadTil } from '../../data/til-load';
+import { ui } from '../../data/ui';
+
+const lang = toLang(Astro.currentLocale);
+const t = ui[lang];
+const { names } = t.keybinds;
+const keys = [
+  { pair: ['↓', '↑'], action: t.keybinds.step },
+  { pair: [names.pageDown, names.pageUp], action: t.keybinds.step },
+  { pair: [names.space], action: t.keybinds.page },
+  { pair: ['1', String(PLACES.length - 1)], between: t.keybinds.to, action: t.keybinds.place },
+  { pair: [names.home, names.end], action: t.keybinds.ends },
+  { pair: ['/'], action: t.keybinds.launcher },
+  { pair: ['T'], action: t.keybinds.terminal },
+  { pair: ['?'], action: t.keybinds.help },
+  { pair: ['Esc'], action: t.keybinds.close },
+];
+const releases = await changelog();
+const til = loadTil(lang);
+---
+<div class="extras">
+  {til.length > 0 && (
+    <section id="til" class="overlay-window" data-text="til" data-label={t.windows.til} data-path="~/til">
+      <span class="path">~/til</span>
+      <h3>{t.windows.til}</h3>
+      <ol class="plain til">
+        {til.map((e) => (
+          <li>
+            <time datetime={e.date}>{commitDate(e.date, lang)}</time>
+            <p set:html={e.html} />
+            {e.link && <a class="repo source" href={e.link} target="_blank" rel="noopener noreferrer">{e.host} ↗</a>}
+          </li>
+        ))}
+      </ol>
+      <a class="repo" href="/til.xml">RSS</a>
+    </section>
+  )}
+
+  {releases && (
+    <section id="changelog" class="overlay-window" data-text="changelog" data-label={t.windows.changelog} data-path="~/tools/changelog">
+      <span class="path">~/tools/changelog</span>
+      <h3>{t.changelog.title}</h3>
+      <ol class="plain releases">
+        {releases.map((r) => (
+          <li class="release">
+            <div class="release-head">
+              <a class="tag" href={compareUrl(r)} target="_blank" rel="noopener noreferrer" aria-label={t.changelog.compare(r.tag)}>{r.tag}</a>
+              {r.date && <time datetime={r.date}>{commitDate(r.date, lang)}</time>}
+            </div>
+            {r.changes.length > 0 ? (
+              <ul class="plain changes">
+                {r.changes.map((c) => (
+                  <li data-type={c.type}>
+                    <span class="kind">{t.changelog.kinds[c.type]}</span>
+                    <span class="text">{c.scope && <span class="scope">{c.scope}</span>}<span class="subject">{c.subject}</span></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="maintenance">{t.changelog.maintenance}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <a class="repo" href={`https://github.com/${REPO}/tags`} target="_blank" rel="noopener noreferrer">{t.changelog.all}</a>
+    </section>
+  )}
+
+  <section id="keys" class="overlay-window" data-text="keys" data-label={t.keybinds.title} data-path="~/keybinds">
+    <span class="path">~/keybinds</span>
+    <h3>{t.keybinds.title}</h3>
+    <dl class="keys">
+      {keys.map(({ pair: [first, second], between = '', action }) => (
+        <div class="row">
+          <dt><kbd>{first}</kbd>{second && <> {between} <kbd>{second}</kbd></>}</dt>
+          <dd>{action}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</div>
+
+<style>
+  .extras {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+    padding: 22px clamp(12px, 4vw, 64px);
+  }
+  section { scroll-margin-top: calc(var(--viewport-top) + 1rem); }
+  @media screen {
+    :global(html.js) .extras { display: none; }
+  }
+  @media print {
+    section { overflow: visible; }
+    li { break-inside: avoid; }
+  }
+</style>

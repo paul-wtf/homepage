@@ -107,25 +107,18 @@ function renderMeta(el: HTMLElement, meta: RepoMetaPayload): void {
 }
 
 function applyRepos(repos: Record<string, RepoMetaPayload>): void {
-  const roots: ParentNode[] = [document];
-  for (const tpl of document.querySelectorAll<HTMLTemplateElement>('template[data-window]')) {
-    roots.push(tpl.content);
-  }
-  for (const root of roots) {
-    for (const host of root.querySelectorAll<HTMLElement>('[data-repo-meta]')) {
-      const name = host.dataset.repoMeta;
-      if (!name) continue;
-      const meta = repos[name];
-      if (!meta) continue;
-      let target = host.querySelector<HTMLElement>('.meta');
-      if (!target) {
-        target = document.createElement('span');
-        target.className = 'meta';
-        const links = host.matches('.links') ? host : host.querySelector<HTMLElement>('.links') ?? host;
-        links.append(target);
-      }
-      renderMeta(target, meta);
+  for (const host of document.querySelectorAll<HTMLElement>('[data-repo-meta]')) {
+    const name = host.dataset.repoMeta;
+    if (!name) continue;
+    const meta = repos[name];
+    if (!meta) continue;
+    let target = host.querySelector<HTMLElement>('.meta');
+    if (!target) {
+      target = document.createElement('span');
+      target.className = 'meta';
+      host.append(target);
     }
+    renderMeta(target, meta);
   }
 }
 
@@ -188,20 +181,12 @@ function renderReleaseItem(r: ReleasePayload): HTMLLIElement {
 }
 
 function applyChangelog(releases: ReleasePayload[]): void {
-  const lists: Element[] = [...document.querySelectorAll('.wm-window .changelog .releases')];
-  const tpl = document.querySelector<HTMLTemplateElement>('template[data-changelog]');
-  const tplList = tpl?.content.querySelector('.releases');
-  if (tplList) lists.push(tplList);
-  for (const list of lists) {
+  for (const list of document.querySelectorAll('.releases')) {
     list.replaceChildren(...releases.map(renderReleaseItem));
   }
 }
 
-let started = false;
-
-export function hydrateGitHub(): void {
-  if (started) return;
-  started = true;
+function hydrateGitHub(): void {
   const ctrl = new AbortController();
   const abort = setTimeout(() => ctrl.abort(), TIMEOUT);
   void fetch(ENDPOINT, { signal: ctrl.signal })

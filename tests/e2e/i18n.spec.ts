@@ -1,5 +1,7 @@
+import { stat } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
-import { mockStatus, prepare, status } from './term';
+import sharp from 'sharp';
+import { expectPlace, mockStatus, openTerminal, prepare, run, status } from './term';
 import { LANGS, localizedPath } from '../../src/data/i18n';
 import * as about from '../../src/data/about';
 import * as contact from '../../src/data/contact';
@@ -95,6 +97,14 @@ test.describe('language routing', () => {
     expect(await head(page, 'meta[name="description"]', 'content')).toContain('Personal homepage of Paul Reitmayer');
   });
 
+  test('the social pictures have the size that chats expect', async () => {
+    for (const file of ['public/og-image.png', 'public/og-image-en.png']) {
+      const { format, width, height } = await sharp(file).metadata();
+      expect({ format, width, height }).toEqual({ format: 'png', width: 1200, height: 630 });
+      expect((await stat(file)).size).toBeLessThan(600_000);
+    }
+  });
+
   test('both pages name each other as alternates', async ({ page }) => {
     for (const path of ['/', '/en']) {
       await page.goto(path);
@@ -159,10 +169,38 @@ test.describe('language switch', () => {
     expect(new URL(page.url()).pathname).toBe('/');
   });
 
+  test('the switch keeps the place', async ({ page, context }) => {
+    await prepare(page);
+    await page.goto('/');
+    const link = page.locator('#top-nav .langs a');
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    await expect(link).toHaveAttribute('href', '/en#projects');
+
+    const opened = context.waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    const other = await opened;
+    await expect(other.locator('html')).toHaveAttribute('lang', 'en');
+    await expectPlace(other, 2);
+    await other.close();
+
+    await link.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expectPlace(page, 2);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 3);
+    await expect(link).toHaveAttribute('href', '/#setup');
+    await link.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expectPlace(page, 3);
+    await page.keyboard.press('Home');
+    await expect(link).toHaveAttribute('href', '/en');
+  });
+
   test('the bar still fits in both languages', async ({ page }) => {
     await mockStatus(page, status({ music: { ...status().music, track: 'x'.repeat(300) } }));
     for (const path of ['/', '/en']) {
-      for (const width of [1400, 1181, 1180, 960, 780, 390, 360]) {
+      for (const width of [1920, 1400, 1181, 1180, 960, 780, 641, 640, 390, 360, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
         await expect(page.locator('[data-live="music"]')).toBeVisible();
@@ -177,27 +215,19 @@ test.describe('language switch', () => {
     }
   });
 
-  test('mode and theme are shared between the languages', async ({ page }) => {
+  test('the theme is shared between the languages', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await prepare(page);
-    await page.goto('/');
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('theme latte');
-    await page.keyboard.press('Enter');
+    await openTerminal(page);
+    await run(page, 'theme latte');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
 
     await page.locator('#top-nav .langs a').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
-    await expect(page.locator('.wm-layer[data-ws="1"] .wm-window').first()).toHaveAttribute('aria-label', 'About');
 
-    await page.keyboard.press('Escape');
     await page.locator('#top-nav .langs a').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
   });
 });

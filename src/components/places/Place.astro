@@ -1,0 +1,46 @@
+---
+import { toLang } from '../../data/i18n';
+import { PLACES, type PlaceId } from '../../data/places';
+import { ui } from '../../data/ui';
+
+interface Props {
+  id: PlaceId;
+}
+
+const { id } = Astro.props;
+const lang = toLang(Astro.currentLocale);
+---
+<section id={id} data-place={PLACES.indexOf(id)}>
+  {id !== 'start' && <h2 class="sr-only">{ui[lang].sections[id]}</h2>}
+  <slot />
+</section>
+
+<style>
+  section {
+    position: relative;
+    display: grid;
+    align-items: center;
+    justify-items: start;
+    min-height: calc(100svh - var(--viewport-top) - var(--frame));
+    padding: 22px clamp(22px, 4vw, 64px);
+    scroll-margin-top: var(--viewport-top);
+  }
+  @media (max-width: 860px) {
+    section { padding: 12px; }
+  }
+  @media screen {
+    :global(html.js) section {
+      min-height: 100cqh;
+      scroll-margin-top: 0;
+    }
+  }
+  /* A viewport of 560px without the bar and the frame, more with larger text. */
+  @container view (min-height: 32.6rem) {
+    section {
+      height: 100cqh;
+      grid-template-rows: minmax(0, 1fr);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { openTerminal, prepare, run } from './term';
+import { openTerminal, prepare, run, selected, showLauncher } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -27,7 +27,7 @@ test.describe('theme', () => {
     await run(page, 'theme latte');
     await expect(html(page)).toHaveAttribute('data-theme', 'latte');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(220, 224, 232)');
-    await expect(page.locator('.wm-window').first()).toHaveCSS('background-color', 'rgb(239, 241, 245)');
+    await expect(page.locator('[data-terminal]')).toHaveCSS('background-color', 'rgb(239, 241, 245)');
     await expect(page.locator('#top-nav')).toHaveCSS('background-color', 'rgb(230, 233, 239)');
     await expect(term(page).locator('.term-row').last()).toHaveCSS('color', 'rgb(64, 160, 43)');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e6e9ef');
@@ -58,9 +58,6 @@ test.describe('theme', () => {
   test('the flavour survives a reload, on the scroll page and on the 404 page', async ({ page }) => {
     await openTerminal(page);
     await run(page, 'theme macchiato');
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
-    await expect(html(page)).not.toHaveClass(/desktop-on/);
     await page.reload();
     await expect(html(page)).toHaveAttribute('data-theme', 'macchiato');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(24, 25, 38)');
@@ -146,10 +143,8 @@ test.describe('theme', () => {
 
   test('launcher switches flavor directly without opening a terminal', async ({ page }) => {
     await page.goto('/');
-    await page.keyboard.press('d');
-    await page.keyboard.press('Shift+Enter');
-    await page.keyboard.type('frappe');
-    await expect(page.locator('[data-launcher] [role="option"][aria-selected="true"]')).toContainText('theme frappe');
+    await showLauncher(page, 'frappe');
+    await expect(selected(page)).toContainText('theme frappe');
     await page.keyboard.press('Enter');
     await expect(html(page)).toHaveAttribute('data-theme', 'frappe');
     await expect(page.locator('.term')).toHaveCount(0);

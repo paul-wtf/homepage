@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Request, type Route } from '@playwright/test';
+import { pane, run, showTerminal, tab } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -36,7 +37,6 @@ const popout = (page: Page) => page.locator('[data-live-popout]');
 
 test.describe('live bar', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('paulwtf:keybinds-seen', '1'));
     await page.emulateMedia({ reducedMotion: 'reduce' });
   });
 
@@ -238,11 +238,18 @@ test.describe('live bar', () => {
 
   test('bar never overflows', async ({ page }) => {
     await mock(page, status({ music: { ...status().music, track: 'x'.repeat(300) } }));
-    for (const width of [1181, 1180, 960, 780]) {
+    for (const width of [1181, 1180, 960, 780, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/');
       await expect(widget(page, 'music')).toBeVisible();
-      if (width >= 900) await expect(page.locator('#desktop-toggle')).toBeVisible();
+      for (const id of ['[data-live="music"]', '#search-open', '#theme-toggle', '.langs a']) {
+        const free = await page.locator(`#top-nav ${id}`).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hits = [r.left + 2, (r.left + r.right) / 2, r.right - 2].map((x) => document.elementFromPoint(x, r.top + r.height / 2));
+          return hits.every((hit) => el.contains(hit));
+        });
+        expect(free, `${id} at ${width}px is not covered`).toBe(true);
+      }
       const { scroll, client } = await page
         .locator('#top-nav')
         .evaluate((n) => ({ scroll: n.scrollWidth, client: n.clientWidth }));
@@ -289,30 +296,25 @@ test.describe('live bar', () => {
     await mock(page);
     await page.goto('/');
     await expect(widget(page, 'music')).toBeVisible();
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.term input')).toBeFocused();
-    await page.keyboard.type('nowplaying');
-    await page.keyboard.press('Enter');
+    await showTerminal(page);
+    await run(page, 'nowplaying');
     await expect(page.locator('.term')).toContainText('Artist – Track');
   });
 
-  test('Esc in desktop mode closes the popout and stays in desktop mode', async ({ page }) => {
+  test('Esc closes the popout before the terminal', async ({ page }) => {
     await mock(page);
     await page.goto('/');
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
+    await showTerminal(page);
     await widget(page, 'weather').click();
     await expect(popout(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(popout(page)).toBeHidden();
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
+    await expect(page.locator('[data-terminal]')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('html')).not.toHaveClass(/desktop-on/);
+    await expect(page.locator('[data-terminal]')).toBeHidden();
   });
 
-  test('scroll-mode live drawer exposes server, weather, cluster and week on mobile', async ({ page }) => {
+  test('the places show server, weather, cluster and week on mobile', async ({ page }) => {
     const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
     grid[0][12] = 5;
     await mock(
@@ -325,7 +327,7 @@ test.describe('live bar', () => {
           workloads: 60,
           services: 12,
           kubernetes: { version: '1.36', distribution: 'RKE2' },
-          nodes: [{ name: 'server01', ready: true, uptime_s: 172_800, storage_used: 100e9, storage_total: 500e9 }],
+          nodes: [{ name: 'node-a', ready: true, uptime_s: 172_800, storage_used: 100e9, storage_total: 500e9 }],
           storage_used: 100e9,
           storage_total: 500e9,
           cpu_temp_c: 55.0,
@@ -343,16 +345,12 @@ test.describe('live bar', () => {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    const drawer = page.locator('[data-live-drawer]');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('cpu 7.5%');
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('3/3 nodes');
-    await expect(drawer.locator('[data-drawer-pills]')).toContainText('210 Scrobbles');
-
-    await drawer.locator('summary').click();
-    await expect(drawer.locator('[data-drawer-server]')).toBeVisible();
-    await expect(drawer.locator('[data-drawer-weather]')).toContainText('zuhause');
-    await expect(drawer.locator('[data-drawer-cluster]')).toContainText('server01');
-    await expect(drawer.locator('[data-drawer-week]')).toContainText('Kraftklub');
+    await expect(page.locator('#start [data-weather-line]')).toContainText('zuhause');
+    await expect(page.locator('#homelab [data-server]')).toContainText('7.5%');
+    await expect(page.locator('#homelab [data-cluster-stats]')).toContainText('3/3');
+    await expect(page.locator('#homelab [data-cluster]')).toContainText('node-a');
+    await tab(page, 'musik').click();
+    await expect(pane(page, 'music')).toContainText('210 Scrobbles');
+    await expect(pane(page, 'music')).toContainText('Kraftklub');
   });
 });

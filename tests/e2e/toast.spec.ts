@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
-import { status } from './term';
+import { showTerminal, status } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -131,12 +131,10 @@ test.describe('track toast', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test('works in desktop mode', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('paulwtf:keybinds-seen', '1'));
+  test('is on top while the terminal is open', async ({ page }) => {
     const next = await serve(page, track('One'));
     await expect(page.locator('[data-live="music"]')).toContainText('One');
-    await page.keyboard.press('d');
-    await expect(page.locator('html')).toHaveClass(/desktop-on/);
+    await showTerminal(page);
     await next(track('Two'));
     await expect(toast(page)).toBeVisible();
     const top = await toast(page).evaluate((el) => {

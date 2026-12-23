@@ -251,11 +251,11 @@
   }
   .toasts :global(.toast-close:hover) { color: var(--text); }
 
-  @media (max-width: 960px) {
+  @media (max-width: 60em) {
     .live-w[data-live='server'],
     .live-w[data-live='weather'] { display: none; }
   }
-  @media (max-width: 780px) {
+  @media (max-width: 48.75em) {
     .live-text { display: none; }
     .live-w[data-live='music'] { padding: 0.28rem 0.55rem; }
   }
@@ -274,6 +274,7 @@
   import { condition, deg, pct, sparkline, uptime } from '../../scripts/live/format';
   import { ui } from '../../data/ui';
   import { lang } from '../../scripts/lang';
+  import { MOVE_EVENT } from '../../scripts/move';
 
   const t = ui[lang].live;
   const LINKHOP = 'https://linkhop.paul.wtf/';
@@ -455,6 +456,8 @@
     },
     true
   );
+
+  window.addEventListener(MOVE_EVENT, () => close(!!pop?.contains(document.activeElement)));
 
   window.addEventListener('resize', () => {
     if (!open) return;

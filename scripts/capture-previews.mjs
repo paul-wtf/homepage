@@ -6,10 +6,10 @@ import { writePreview } from './lib/write-preview.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const assets = resolve(__dirname, '..', 'src', 'assets');
 
-// Each target is captured into `<name>-preview.webp`, which Projects.astro
-// picks up automatically for the matching featured project. Only live apps
-// whose landing page IS a good preview belong here — tidalwave's public page
-// is a login gate, so its dashboard preview is made by capture-tidalwave-demo.
+// Each target is captured into `<name>-preview.webp`, which src/data/previews.ts
+// picks up automatically for the project of that name. Only live apps whose
+// landing page IS a good preview belong here — tidalwave's public page is a
+// login gate, so its dashboard preview is made by capture-tidalwave-demo.
 const targets = [
   { name: 'linkhop', url: 'https://linkhop.paul.wtf' }
 ];

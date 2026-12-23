@@ -32,6 +32,15 @@ import { ui } from '../data/ui';
 
     <script is:inline>
       document.documentElement.classList.add('js');
+      // A module that is not there, as during a rollout. The error of a failed import() does not come by here.
+      addEventListener(
+        'error',
+        ({ target }) => {
+          if (target.tagName !== 'SCRIPT' || document.querySelector('.panes[data-ready]')) return;
+          document.documentElement.classList.remove('js');
+        },
+        true
+      );
       // Key and names as in src/scripts/theme.ts, set before the first paint.
       try {
         const flavor = localStorage.getItem('paulwtf:theme');
@@ -103,25 +112,6 @@ import { ui } from '../data/ui';
       import { syncThemeColor } from '../scripts/theme';
 
       if (document.documentElement.dataset.theme) syncThemeColor();
-
-      const reveals = document.querySelectorAll<HTMLElement>('[data-reveal]');
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduced || !('IntersectionObserver' in window)) {
-        reveals.forEach((el) => el.classList.add('is-revealed'));
-      } else {
-        const observer = new IntersectionObserver(
-          (entries) => {
-            for (const entry of entries) {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('is-revealed');
-                observer.unobserve(entry.target);
-              }
-            }
-          },
-          { rootMargin: '0px 0px -10% 0px', threshold: 0.05 }
-        );
-        reveals.forEach((el) => observer.observe(el));
-      }
     </script>
   </body>
 </html>

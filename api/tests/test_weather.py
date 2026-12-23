@@ -54,9 +54,10 @@ async def test_weather_current(respx_mock, settings):
     }
 
 
-async def test_weather_snow_depth_in_cm(respx_mock, settings):
-    mock(respx_mock, payload(snow_depth=0.12))
-    assert (await run(settings)).snow_cm == 12.0
+@pytest.mark.parametrize(("metres", "cm"), [(0.12, 12.0), (0.07, 7.0), (0, 0.0)])
+async def test_weather_snow_depth_in_cm(respx_mock, settings, metres, cm):
+    mock(respx_mock, payload(snow_depth=metres))
+    assert (await run(settings)).snow_cm == cm
 
 
 @pytest.mark.parametrize("value", [None, "deep", -1])

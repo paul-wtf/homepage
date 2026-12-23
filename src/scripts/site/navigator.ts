@@ -24,6 +24,8 @@ export interface Navigator {
   press(move: KeyMove): boolean;
   /** False when no window around `from` has more to show at the current place. */
   scrollWindow(move: WindowMove): boolean;
+  /** For a window that shows something else now. */
+  endSlide(): void;
   /** While moving, the place it leads to. */
   readonly current: number;
   /** Runs before each jump, so that the place can show the wanted pane or project. */
@@ -42,6 +44,11 @@ interface Flight {
 interface Slide {
   box: Element;
   to: number;
+  at: number;
+  /** Where the box was left. Anything else means that something else scrolls it. */
+  shown: number;
+  /** The part of the way from keys that have not moved the box yet. */
+  fresh: number;
 }
 
 const LINE_PX = 40;
@@ -59,6 +66,8 @@ export function positionAt(scrollTop: number, tops: number[]): number {
   if (place === tops.length - 1) return place;
   return place + (scrollTop - tops[place]) / (tops[place + 1] - tops[place]);
 }
+
+const clampTop = (box: Element, top: number) => Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
 
 function findScrollable(
   from: Element | null,
@@ -176,37 +185,59 @@ export function createNavigator(view: HTMLElement): Navigator {
 
   /** Not left to the browser: Chromium drops a key between the last step of a smooth scroll and its scrollend. */
   function slideTo(box: Element, top: number): void {
-    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
+    const to = clampTop(box, top);
     if (reduced.matches) {
       box.scrollTo({ top: to, behavior: 'instant' });
       return;
     }
-    if (slide?.box === box) {
-      slide.to = to;
-      return;
+    if (slide?.box !== box) {
+      const { scrollTop } = box;
+      slide = { box, to: scrollTop, at: scrollTop, shown: scrollTop, fresh: 0 };
+      runSlide(slide);
     }
-    const own: Slide = { box, to };
-    slide = own;
-    let at = box.scrollTop;
-    let shown = at;
+    slide.fresh += to - slide.to;
+    slide.to = to;
+  }
+
+  function runSlide(own: Slide): void {
+    const { box } = own;
     let before = 0;
     const frame = (now: number): void => {
       if (slide !== own) return;
-      const scrolledByOther = Math.abs(box.scrollTop - shown) > 1;
-      if (scrolledByOther) return void (slide = null);
-      at += (own.to - at) * (1 - Math.exp(((before || now) - now) / SLIDE_MS));
+      const giveWay = yieldSlide();
+      if (giveWay && !own.fresh) return endSlide();
+      // Writing now would cut the scroll of the browser short.
+      if (!giveWay && before) {
+        own.at += (own.to - own.at) * (1 - Math.exp((before - now) / SLIDE_MS));
+        const done = Math.abs(own.to - own.at) < 0.5;
+        box.scrollTop = done ? own.to : own.at;
+        if (done) return endSlide();
+        own.shown = box.scrollTop;
+        own.fresh = 0;
+      }
       before = now;
-      const done = Math.abs(own.to - at) < 0.5;
-      box.scrollTop = done ? own.to : at;
-      if (done) return void (slide = null);
-      shown = box.scrollTop;
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }
 
+  /** When something else has scrolled the box, only the fresh keys go on, from where it is now. */
+  function yieldSlide(): boolean {
+    if (!slide) return false;
+    const top = slide.box.scrollTop;
+    if (Math.abs(top - slide.shown) < 1) return false;
+    slide.at = slide.shown = top;
+    slide.to = clampTop(slide.box, top + slide.fresh);
+    return true;
+  }
+
+  function endSlide(): void {
+    slide = null;
+  }
+
   function scrollWindow({ direction, by, from }: WindowMove): boolean {
     if (!snapping || !places[current()].contains(from)) return false;
+    yieldSlide();
     const topOf = (el: Element) => (slide?.box === el ? slide.to : el.scrollTop);
     const box = findScrollable(from, view, direction, topOf);
     if (!box) return false;
@@ -290,6 +321,7 @@ export function createNavigator(view: HTMLElement): Navigator {
     step,
     press,
     scrollWindow,
+    endSlide,
     get current() {
       return current();
     },

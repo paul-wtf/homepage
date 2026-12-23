@@ -168,6 +168,7 @@ not be interrupted.
 | wheel, touchpad | one gesture leads to the next or previous place |
 | swipe | the same, using the browser's own scroll snapping |
 | `↓` `↑`, `Page Down` `Page Up` | next or previous place |
+| `Space`, `Shift` `Space` | inside a window the same as `Page Down` `Page Up`, except on a focused button |
 | `Home` `End` | start, contact |
 | `1` to `6` | that place |
 | `/`, `T`, `?`, `Esc` | launcher, terminal, keys, close |

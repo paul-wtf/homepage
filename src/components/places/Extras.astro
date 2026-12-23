@@ -11,6 +11,7 @@ const { names } = t.keybinds;
 const keys = [
   { pair: ['↓', '↑'], action: t.keybinds.step },
   { pair: [names.pageDown, names.pageUp], action: t.keybinds.step },
+  { pair: [names.space], action: t.keybinds.page },
   { pair: ['1', '6'], between: t.keybinds.to, action: t.keybinds.place },
   { pair: [names.home, names.end], action: t.keybinds.ends },
   { pair: ['/'], action: t.keybinds.launcher },

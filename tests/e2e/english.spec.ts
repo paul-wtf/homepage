@@ -148,6 +148,7 @@ test.describe('english overlays', () => {
     await expect(keys.locator('dd')).toHaveText([
       'next and previous place',
       'next and previous place',
+      'one page down in a window',
       'straight to that place',
       'start, contact',
       'open the launcher',

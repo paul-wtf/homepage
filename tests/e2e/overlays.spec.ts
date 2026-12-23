@@ -194,6 +194,7 @@ test.describe('overlay stack', () => {
     await expect(keys.locator('.keys .row')).toHaveText([
       /^\s*↓\s*↑\s*nächster und voriger Ort\s*$/,
       /^\s*Bild↓\s*Bild↑\s*nächster und voriger Ort\s*$/,
+      /^\s*Leertaste\s*in einem Fenster eine Seite weiter\s*$/,
       /^\s*1\s*bis\s*6\s*direkt zu diesem Ort\s*$/,
       /^\s*Pos1\s*Ende\s*Start, Kontakt\s*$/,
       /^\s*\/\s*Launcher öffnen\s*$/,

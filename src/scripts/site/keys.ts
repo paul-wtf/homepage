@@ -13,6 +13,9 @@ function isTyping(el: Element | null): boolean {
   );
 }
 
+/** Space presses it. On a link it only scrolls. */
+const isPressable = (el: Element | null) => !!el?.matches('button, summary, [role="button"], [role="tab"]');
+
 const MOVES: Record<string, { direction: 1 | -1; by: 'line' | 'page' }> = {
   ArrowDown: { direction: 1, by: 'line' },
   ArrowUp: { direction: -1, by: 'line' },
@@ -29,6 +32,10 @@ export function bindKeys(nav: Navigator, overlays: Overlays): void {
   document.addEventListener('pointerdown', (e) => (pressed = e.target as Element), { capture: true });
 
   function move(e: KeyboardEvent, from: Element | null): boolean {
+    if (e.key === ' ') {
+      if (isPressable(document.activeElement) || !from?.closest('[data-win]')) return false;
+      return nav.press({ direction: e.shiftKey ? -1 : 1, by: 'page', repeat: e.repeat, from });
+    }
     if (!e.shiftKey && MOVES[e.key]) return nav.press({ ...MOVES[e.key], repeat: e.repeat, from });
     if (!e.shiftKey && ENDS[e.key]) {
       const { direction, place } = ENDS[e.key];

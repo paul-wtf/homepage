@@ -147,6 +147,7 @@ window.addEventListener('hashchange', () => {
 const start = parseHash(location.hash);
 const left = saved();
 nav.onChange(arrive);
+panes.onChange(nav.endSlide);
 arrive(nav.current);
 if (left !== undefined && left !== start?.place) nav.go(left, { instant: true });
 else if (start) follow(start, true);

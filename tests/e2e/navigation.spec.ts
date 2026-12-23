@@ -415,6 +415,142 @@ test.describe('a window with more to show', () => {
   });
 });
 
+test.describe('keys in a window of 400px with much more to show', () => {
+  test.use({ viewport: { width: 1000, height: 600 } });
+
+  /** Where the window stands once it has stopped moving. */
+  const settled = (page: Page) =>
+    win(page, 3).evaluate(
+      (e) =>
+        new Promise<number>((resolve) => {
+          const look = (last: number, still: number) => {
+            if (still > 15) return resolve(Math.round(last));
+            requestAnimationFrame(() => look(e.scrollTop, e.scrollTop === last ? still + 1 : 0));
+          };
+          look(e.scrollTop, 0);
+        })
+    );
+
+  async function startInTallWindow(page: Page) {
+    await startAt(page, 3);
+    await page.addStyleTag({
+      content: '#setup .win { height: 400px; max-height: none } #setup .panes > * { min-height: 3000px }',
+    });
+    await page.locator('#hardware h3').first().click();
+    await page.evaluate(() => {
+      const w = window as unknown as { lastKey: number };
+      addEventListener('keydown', (e) => (w.lastKey = e.timeStamp), { capture: true });
+    });
+  }
+
+  /** The page counts, so a slow machine can only make the pause longer. */
+  async function pressAfter(page: Page, ms: number, key: string) {
+    await page.waitForFunction(
+      (ms) => performance.now() - (window as unknown as { lastKey: number }).lastKey > ms,
+      ms
+    );
+    await page.keyboard.press(key);
+  }
+
+  const PAIRS = [
+    ['Space', 20, 'ArrowDown', 390],
+    ['Space', 50, 'ArrowDown', 390],
+    ['Space', 130, 'ArrowDown', 390],
+    ['Space', 40, 'PageDown', 700],
+    ['ArrowDown', 10, 'Space', 390],
+  ] as const;
+  for (const [first, ms, second, end] of PAIRS) {
+    test(`${second} ${ms} ms after ${first} adds its way`, async ({ page }) => {
+      await startInTallWindow(page);
+      await page.keyboard.press(first);
+      await pressAfter(page, ms, second);
+      expect(await settled(page)).toBe(end);
+    });
+  }
+
+  for (const [first, ms, second, end] of PAIRS.slice(0, 4)) {
+    test(`${second} ${ms} ms into a smooth scroll of the browser adds its way`, async ({ page }) => {
+      await startInTallWindow(page);
+      // Without the site the browser scrolls for Space, as smoothly as for the wheel of a mouse.
+      await page.evaluate(() =>
+        addEventListener('keydown', (e) => e.key === ' ' && e.stopImmediatePropagation(), { capture: true })
+      );
+      await page.keyboard.press(first);
+      await pressAfter(page, ms, second);
+      expect(await settled(page)).toBe(end);
+    });
+  }
+
+  test('a key in the middle of a turning wheel moves the window further', async ({ page }) => {
+    await startInTallWindow(page);
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.wheel(0, 5);
+      if (i === 10) await page.keyboard.press('ArrowDown');
+    }
+    const top = await settled(page);
+    expect(top).toBeGreaterThanOrEqual(110);
+    expect(top).toBeLessThanOrEqual(140);
+  });
+
+  test('Space and Shift+Space turn its pages, then lead to the next and previous place', async ({ page }) => {
+    await startInTallWindow(page);
+    await page.keyboard.press('Space');
+    expect(await settled(page)).toBe(350);
+    await page.keyboard.press('Shift+Space');
+    expect(await settled(page)).toBe(0);
+    await page.keyboard.press('Shift+Space');
+    await expectPlace(page, 2);
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Space');
+    await expectPlace(page, 4);
+  });
+
+  test('Space presses a focused button and scrolls from a focused link', async ({ page }) => {
+    await startInTallWindow(page);
+    await tab(page, 'tools').focus();
+    await page.keyboard.press('Space');
+    await expect(tab(page, 'tools')).toHaveAttribute('aria-selected', 'true');
+    expect(await settled(page)).toBe(0);
+    await pane(page, 'tools').locator('a').last().evaluate((e) => e.focus({ preventScroll: true }));
+    await page.keyboard.press('Space');
+    expect(await settled(page)).toBe(350);
+    await expectPlace(page, 3);
+  });
+
+  test('with reduced motion a key moves it at once', async ({ page }) => {
+    await prepare(page);
+    await startInTallWindow(page);
+    await page.keyboard.press('ArrowDown');
+    expect(await win(page, 3).evaluate((e) => e.scrollTop)).toBe(40);
+  });
+
+  test('a key right after a jump counts from there', async ({ page }) => {
+    await startInTallWindow(page);
+    await win(page, 3).evaluate((e) => {
+      const jump = () => {
+        e.scrollTo({ top: 0, behavior: 'instant' });
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      };
+      e.addEventListener('scroll', jump, { once: true });
+    });
+    await page.keyboard.press('End');
+    await expect.poll(() => settled(page)).toBe(40);
+    await expectPlace(page, 3);
+  });
+
+  test('another pane does not go on with the scroll of the one before', async ({ page }) => {
+    await startInTallWindow(page);
+    await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown' }));
+      document.querySelector<HTMLElement>('#tab-tools')!.click();
+    });
+    await expect(pane(page, 'tools')).toBeVisible();
+    expect(await settled(page)).toBe(0);
+  });
+});
+
 const ANCHORS: [string, number, string?][] = [
   ['#top', 0],
   ['#about', 1],
@@ -987,6 +1123,7 @@ for (const { path, bar, brand, keys, help } of [
     keys: [
       /↓\s*↑\s*nächster und voriger Ort$/,
       /Bild↓\s*Bild↑\s*nächster und voriger Ort$/,
+      /Leertaste\s*in einem Fenster eine Seite weiter$/,
       /1\s*bis\s*6\s*direkt zu diesem Ort$/,
       /Pos1\s*Ende\s*Start, Kontakt$/,
     ],
@@ -999,6 +1136,7 @@ for (const { path, bar, brand, keys, help } of [
     keys: [
       /↓\s*↑\s*next and previous place$/,
       /PgDn\s*PgUp\s*next and previous place$/,
+      /Space\s*one page down in a window$/,
       /1\s*to\s*6\s*straight to that place$/,
       /Home\s*End\s*start, contact$/,
     ],
@@ -1012,7 +1150,7 @@ for (const { path, bar, brand, keys, help } of [
     await expect(page.locator('#top-nav .brand')).toHaveAttribute('title', brand);
     await page.keyboard.press('?');
     const rows = textWindow(page).locator('.keys .row');
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(9);
     const texts = (await rows.allInnerTexts()).map((text) => text.trim());
     for (const [i, row] of keys.entries()) expect(texts[i]).toMatch(row);
     await page.keyboard.press('Escape');

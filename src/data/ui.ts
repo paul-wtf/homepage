@@ -142,9 +142,10 @@ const de = {
   },
   keybinds: {
     title: 'Tastenkürzel',
-    names: { pageDown: 'Bild↓', pageUp: 'Bild↑', home: 'Pos1', end: 'Ende' },
+    names: { pageDown: 'Bild↓', pageUp: 'Bild↑', space: 'Leertaste', home: 'Pos1', end: 'Ende' },
     to: 'bis',
     step: 'nächster und voriger Ort',
+    page: 'in einem Fenster eine Seite weiter',
     place: 'direkt zu diesem Ort',
     ends: 'Start, Kontakt',
     launcher: 'Launcher öffnen',
@@ -411,9 +412,10 @@ const en: Ui = {
   },
   keybinds: {
     title: 'Keybinds',
-    names: { pageDown: 'PgDn', pageUp: 'PgUp', home: 'Home', end: 'End' },
+    names: { pageDown: 'PgDn', pageUp: 'PgUp', space: 'Space', home: 'Home', end: 'End' },
     to: 'to',
     step: 'next and previous place',
+    page: 'one page down in a window',
     place: 'straight to that place',
     ends: 'start, contact',
     launcher: 'open the launcher',

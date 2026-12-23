@@ -6,11 +6,15 @@ export interface GoOptions {
   instant?: boolean;
 }
 
-export interface KeyMove {
+interface WindowMove {
   direction: 1 | -1;
+  by: 'line' | 'page' | 'end';
+  from: Element | null;
+}
+
+export interface KeyMove extends WindowMove {
   by: 'line' | 'page';
   repeat: boolean;
-  from: Element | null;
 }
 
 export interface Navigator {
@@ -18,8 +22,8 @@ export interface Navigator {
   step(direction: 1 | -1): void;
   /** False when the browser should scroll what surrounds the focus instead. */
   press(move: KeyMove): boolean;
-  /** Whether a window around `from` has more to show at the current place. */
-  hasMore(from: Element | null, direction: 1 | -1): boolean;
+  /** False when no window around `from` has more to show at the current place. */
+  scrollWindow(move: WindowMove): boolean;
   /** While moving, the place it leads to. */
   readonly current: number;
   /** Runs before each jump, so that the place can show the wanted pane or project. */
@@ -35,8 +39,15 @@ interface Flight {
   speed: number;
 }
 
+interface Slide {
+  box: Element;
+  to: number;
+}
+
 const LINE_PX = 40;
 const PAGE = 0.875;
+/** The time in which a slide covers 63 % of the way that is left. */
+const SLIDE_MS = 40;
 const OVERLAYS = 'dialog, [data-terminal], [data-lock]';
 
 /** 480 ms to the next place, 700 ms at most. */
@@ -49,12 +60,17 @@ export function positionAt(scrollTop: number, tops: number[]): number {
   return place + (scrollTop - tops[place]) / (tops[place + 1] - tops[place]);
 }
 
-function canScroll(from: Element | null, until: Element, direction: 1 | -1): boolean {
+function findScrollable(
+  from: Element | null,
+  until: Element,
+  direction: 1 | -1,
+  topOf = (el: Element) => el.scrollTop
+): Element | null {
   for (let el = from; el && el !== until; el = el.parentElement) {
-    const room = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
-    if (room > 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+    const room = direction > 0 ? el.scrollHeight - el.clientHeight - topOf(el) : topOf(el);
+    if (room > 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
   }
-  return false;
+  return null;
 }
 
 export function createNavigator(view: HTMLElement): Navigator {
@@ -76,6 +92,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   let kept = size();
   let snapping = isSnapping();
   let flight: Flight | null = null;
+  let slide: Slide | null = null;
   let position = measure();
   let last = current();
   let raf = 0;
@@ -157,14 +174,50 @@ export function createNavigator(view: HTMLElement): Navigator {
     go(current() + direction);
   }
 
-  function hasMore(from: Element | null, direction: 1 | -1): boolean {
-    return snapping && places[current()].contains(from) && canScroll(from, view, direction);
+  /** Not left to the browser: Chromium drops a key between the last step of a smooth scroll and its scrollend. */
+  function slideTo(box: Element, top: number): void {
+    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
+    if (reduced.matches) {
+      box.scrollTo({ top: to, behavior: 'instant' });
+      return;
+    }
+    if (slide?.box === box) {
+      slide.to = to;
+      return;
+    }
+    const own: Slide = { box, to };
+    slide = own;
+    let at = box.scrollTop;
+    let shown = at;
+    let before = 0;
+    const frame = (now: number): void => {
+      if (slide !== own) return;
+      const scrolledByOther = Math.abs(box.scrollTop - shown) > 1;
+      if (scrolledByOther) return void (slide = null);
+      at += (own.to - at) * (1 - Math.exp(((before || now) - now) / SLIDE_MS));
+      before = now;
+      const done = Math.abs(own.to - at) < 0.5;
+      box.scrollTop = done ? own.to : at;
+      if (done) return void (slide = null);
+      shown = box.scrollTop;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function scrollWindow({ direction, by, from }: WindowMove): boolean {
+    if (!snapping || !places[current()].contains(from)) return false;
+    const topOf = (el: Element) => (slide?.box === el ? slide.to : el.scrollTop);
+    const box = findScrollable(from, view, direction, topOf);
+    if (!box) return false;
+    const way = { line: LINE_PX, page: box.clientHeight * PAGE, end: box.scrollHeight }[by];
+    slideTo(box, topOf(box) + direction * way);
+    return true;
   }
 
   function press({ direction, by, repeat, from }: KeyMove): boolean {
     if (snapping) {
-      if (hasMore(from, direction)) return false;
-      if (!repeat) step(direction);
+      if (!scrollWindow({ direction, by, from }) && !repeat) step(direction);
       return true;
     }
     if (view.contains(from)) return false;
@@ -184,7 +237,7 @@ export function createNavigator(view: HTMLElement): Navigator {
     const move = gesture.feed({
       delta: e.deltaY * unit,
       time: e.timeStamp,
-      canScroll: canScroll(from, view, e.deltaY > 0 ? 1 : -1),
+      canScroll: !!findScrollable(from, view, e.deltaY > 0 ? 1 : -1),
     });
     if (move === 'inside') return;
     e.preventDefault();
@@ -236,7 +289,7 @@ export function createNavigator(view: HTMLElement): Navigator {
     go,
     step,
     press,
-    hasMore,
+    scrollWindow,
     get current() {
       return current();
     },

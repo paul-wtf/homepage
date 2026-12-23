@@ -32,8 +32,7 @@ export function bindKeys(nav: Navigator, overlays: Overlays): void {
     if (!e.shiftKey && MOVES[e.key]) return nav.press({ ...MOVES[e.key], repeat: e.repeat, from });
     if (!e.shiftKey && ENDS[e.key]) {
       const { direction, place } = ENDS[e.key];
-      if (nav.hasMore(from, direction)) return false;
-      if (!e.repeat) nav.go(place);
+      if (!nav.scrollWindow({ direction, by: 'end', from }) && !e.repeat) nav.go(place);
       return true;
     }
     if (!/^[1-6]$/.test(e.key)) return false;

@@ -282,7 +282,7 @@ test.describe('a window with more to show', () => {
     await expect.poll(() => rest(page, 3)).toBeGreaterThan(40);
     for (let before = await rest(page, 3); before > 2; before = await rest(page, 3)) {
       await page.keyboard.press('ArrowDown');
-      await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+      await expect.poll(() => rest(page, 3)).toBe(Math.max(0, before - 40));
       await expectPlace(page, 3);
     }
     await page.keyboard.press('ArrowDown');
@@ -294,6 +294,77 @@ test.describe('a window with more to show', () => {
     await expectPlace(page, 3);
     await page.keyboard.press('PageUp');
     await expectPlace(page, 2);
+  });
+
+  test('counts every key pressed while it still scrolls', async ({ page }) => {
+    await startAt(page, 3);
+    await tab(page, 'hardware').focus();
+    for (let left = await rest(page, 3); left > 2; left -= 40) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 4);
+    expect(await rest(page, 3)).toBe(0);
+
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await page.keyboard.press('PageUp');
+    await page.keyboard.press('PageUp');
+    await expectPlace(page, 2);
+    expect(await win(page, 3).evaluate((e) => e.scrollTop)).toBe(0);
+  });
+
+  test('takes a key in the moment the scroll before it arrives', async ({ page }) => {
+    await startAt(page, 3);
+    await tab(page, 'hardware').focus();
+    // Chromium drops most keys that come a frame after the last step of its own smooth scroll.
+    const frameAfterArrival = () =>
+      win(page, 3).evaluate(
+        (e) =>
+          new Promise<void>((resolve) => {
+            const look = () => void requestAnimationFrame(e.scrollTop === 40 ? () => resolve() : look);
+            look();
+          })
+      );
+    for (let i = 0; i < 3; i++) {
+      for (const [key, end] of [['ArrowDown', 80], ['ArrowUp', 0]] as const) {
+        await page.keyboard.press(key);
+        await frameAfterArrival();
+        await page.keyboard.press(key);
+        await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBe(end);
+      }
+    }
+    await expectPlace(page, 3);
+  });
+
+  test('Home and End scroll it before they lead to the first and last place', async ({ page }) => {
+    await startAt(page, 3);
+    await page.locator('#hardware h3').first().click();
+    await page.keyboard.press('End');
+    await expect.poll(() => rest(page, 3)).toBe(0);
+    await expectPlace(page, 3);
+    await page.keyboard.press('Home');
+    await expect.poll(() => win(page, 3).evaluate((e) => e.scrollTop)).toBe(0);
+    await expectPlace(page, 3);
+    await page.keyboard.press('End');
+    await page.keyboard.press('End');
+    await expectPlace(page, LAST);
+  });
+
+  test('a scroll by something else ends the one of a key', async ({ page }) => {
+    await startAt(page, 3);
+    await tab(page, 'hardware').focus();
+    const later = await win(page, 3).evaluateHandle((e) => ({
+      top: new Promise<number>((resolve) => {
+        const back = () => {
+          e.scrollTo({ top: 0, behavior: 'instant' });
+          const look = (frames: number) =>
+            void requestAnimationFrame(() => (frames ? look(frames - 1) : resolve(e.scrollTop)));
+          look(30);
+        };
+        e.addEventListener('scroll', back, { once: true });
+      }),
+    }));
+    await page.keyboard.press('PageDown');
+    expect(await later.evaluate(({ top }) => top)).toBe(0);
   });
 
   test('scrolls with the keys after a click on its text, a click beside it moves on', async ({ page }) => {

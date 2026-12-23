@@ -27,14 +27,14 @@ const TWILIGHT_WINDOW_MIN = 45;
 const level = (groups: number[][], code: number) =>
   (groups.findIndex((codes) => codes.includes(code)) + 1) as Scene['intensity'];
 
-function minutesOfDay(iso: string | null | undefined): number | null {
+export function minutesOfDay(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const m = /T(\d{2}):(\d{2})/.exec(iso);
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
-function berlinMinutes(date: Date): number {
+export function berlinMinutes(date: Date): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Berlin',
     hour: '2-digit',

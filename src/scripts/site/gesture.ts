@@ -10,7 +10,6 @@ export interface Gesture {
   feed(sample: WheelSample): 'inside' | 'ignore' | 1 | -1;
 }
 
-/** A longer pause ends a gesture. */
 export const PAUSE_MS = 160;
 const STEP_MS = 700;
 const AFTER_WINDOW_MS = 250;

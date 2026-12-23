@@ -2,12 +2,12 @@
 const ENOUGH = 24;
 
 export interface Swipe {
-  /** A finger touches the page, which is at `place` and scrolled to `top`. */
+  /** The page is at `place` and scrolled to `top`. */
   start(place: number, top: number): void;
   scrolled(top: number): void;
-  /** The finger is gone. */
   end(): void;
-  /** All places can be scrolled to again. */
+  /** Without a finger the page can rest only at `place`. */
+  hold(place: number): void;
   free(): void;
   readonly touching: boolean;
   /** Where the last swipe leads to, null after `free`. */
@@ -23,7 +23,6 @@ export function createSwipe(places: HTMLElement[]): Swipe {
   let touching = false;
   let from = 0;
   let began = 0;
-  /** The farthest from the start in the direction of the swipe. */
   let farthest = 0;
   let aim: number | null = null;
   let open = '';
@@ -57,6 +56,10 @@ export function createSwipe(places: HTMLElement[]): Swipe {
       head(Math.abs(way) > ENOUGH && !back ? Math.sign(way) : 0);
     },
     end: () => void (touching = false),
+    hold(place) {
+      aim = place;
+      allow(place, place);
+    },
     free() {
       touching = false;
       aim = null;

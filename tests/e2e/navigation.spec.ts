@@ -1033,6 +1033,20 @@ test.describe('touch', () => {
     await expectPlace(page, 3);
   });
 
+  for (const direction of [1, -1]) {
+    test(`a new size while the page coasts ${direction > 0 ? 'down' : 'up'} does not skip a place`, async ({ page }) => {
+      for (const height of [780, 844, 700, 844]) {
+        await startAt(page, 3);
+        await swipe(page, direction > 0 ? 680 : 60, direction * 600, { ms: 80, x: besideWindow });
+        await page.setViewportSize({ width: 390, height });
+        await page.waitForTimeout(900);
+        expect(await restingPlace(page), `at a height of ${height}px`).toBe(3 + direction);
+      }
+      await swipe(page, 780, 400, { x: besideWindow });
+      await expectPlace(page, 4 + direction);
+    });
+  }
+
   test('a finger that comes back stays at the place', async ({ page }) => {
     await startAt(page, 2);
     await drag(page, besideWindow, [...line(800, 300), ...line(530, -200)], 600);

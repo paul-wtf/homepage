@@ -58,6 +58,8 @@ const LINE_PX = 40;
 const PAGE = 0.875;
 /** The time in which a slide covers 63 % of the way that is left. */
 const SLIDE_MS = 40;
+/** The speed of a swipe outlives a new size and would take the page on. */
+const COAST_MS = 400;
 const OVERLAYS = 'dialog, [data-terminal], [data-lock]';
 
 /** 480 ms to the next place, 700 ms at most. */
@@ -111,6 +113,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   let raf = 0;
   let tabbed = false;
   let wheeled = -Infinity;
+  let coastsUntil = -Infinity;
 
   function current(): number {
     if (flight) return flight.to;
@@ -136,7 +139,10 @@ export function createNavigator(view: HTMLElement): Navigator {
       for (const cb of scrolled) cb(position);
     }
     swipe.scrolled(view.scrollTop);
-    if (!swipe.touching && isAtPlace()) swipe.free();
+    if (!swipe.touching && isAtPlace()) {
+      if (performance.now() < coastsUntil) schedule();
+      else swipe.free();
+    }
     announce();
   }
 
@@ -317,15 +323,20 @@ export function createNavigator(view: HTMLElement): Navigator {
   function keep(): void {
     if (print.matches) return;
     kept = size();
+    const aim = swipe.touching ? null : swipe.aim;
     swipe.free();
     snapping = isSnapping();
     makeRoomToPan();
-    const spot = flight || snapping ? last : position;
+    const spot = flight || snapping ? (aim ?? last) : position;
     const place = Math.floor(spot);
     const top = places[place].offsetTop;
     const next = places[place + 1]?.offsetTop ?? top;
     land();
     view.scrollTo({ top: top + (spot - place) * (next - top), behavior: 'instant' });
+    if (snapping && aim !== null) {
+      swipe.hold(aim);
+      coastsUntil = performance.now() + COAST_MS;
+    }
     schedule();
   }
 

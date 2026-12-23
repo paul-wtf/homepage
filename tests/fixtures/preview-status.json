@@ -1,0 +1,69 @@
+{
+  "music": {
+    "state": "recent",
+    "track": "Example Track",
+    "artist": "Example Artist",
+    "album": "Example Album",
+    "image": "https://img.test/cover.jpg",
+    "url": "https://www.last.fm/music/Example+Artist/_/Example+Track",
+    "played_at": "2026-12-22T18:12:00Z"
+  },
+  "server": {
+    "load1": 1.24,
+    "cpu_pct": 23.4,
+    "mem_pct": 41.7,
+    "uptime_s": 1234567,
+    "cpu_history": [12.1, 18.4, 15.0, 31.2, 23.4]
+  },
+  "weather": {
+    "temp_c": -3.4,
+    "code": 73,
+    "is_day": false,
+    "wind_kmh": 9.0,
+    "sunrise": "2026-12-22T08:01",
+    "sunset": "2026-12-22T16:22",
+    "snow_cm": 12.0
+  },
+  "projects": { "linkhop": "up", "tidalwave": "up" },
+  "week": {
+    "listens": 120,
+    "seconds": 25200,
+    "artists": [
+      { "name": "Example Artist", "count": 40, "image": "https://img.test/artist.jpg" },
+      { "name": "Another Artist", "count": 21, "image": null }
+    ],
+    "tracks": [{ "track": "Example Track", "artist": "Example Artist", "count": 9 }],
+    "grid": [
+      [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 3, 5, 6, 2, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 4, 2, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 6, 4, 1, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4, 4, 3, 2, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 4, 5, 6, 7, 4, 2, 0],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 4, 1, 0, 2, 3, 0, 0, 1, 0, 0, 3, 4, 2],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 1, 2, 0, 0, 3, 2, 0, 0, 0]
+    ],
+    "url": "https://tidalwave.paul.wtf"
+  },
+  "cluster": {
+    "nodes_total": 3,
+    "nodes_ready": 3,
+    "pods": 90,
+    "workloads": 40,
+    "services": 12,
+    "kubernetes": { "version": "1.36", "distribution": "RKE2" },
+    "nodes": [
+      { "name": "node-a", "ready": true, "uptime_s": 400000, "storage_used": 100000000000, "storage_total": 400000000000 },
+      { "name": "node-b", "ready": true, "uptime_s": 300000, "storage_used": 150000000000, "storage_total": 300000000000 },
+      { "name": "node-c", "ready": true, "uptime_s": 200000, "storage_used": 50000000000, "storage_total": 200000000000 }
+    ],
+    "storage_used": 300000000000,
+    "storage_total": 900000000000,
+    "cpu_temp_c": 55.0,
+    "nvme_temp_c": 48.0
+  },
+  "generated_at": "2026-12-22T18:15:00Z",
+  "github": {
+    "repos": { "linkhop": { "release": "v7.8.9", "last_commit": "2026-12-20T10:00:00Z" } },
+    "changelog": null
+  }
+}

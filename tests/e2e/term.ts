@@ -101,6 +101,14 @@ export async function showLauncher(page: Page, query = '') {
   await page.keyboard.type(query);
 }
 
+export const lock = (page: Page) => page.locator('[data-lock]');
+
+export async function lockScreen(page: Page) {
+  await showLauncher(page, 'sperren');
+  await page.keyboard.press('Enter');
+  await expect(lock(page)).toBeVisible();
+}
+
 export const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
 export const pane = (page: Page, name: string) => page.locator(`[role="tabpanel"][data-pane="${name}"]`);
 export const project = (page: Page, name: string) => page.locator(`[data-project-pane="${name}"]`);

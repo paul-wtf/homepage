@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { launcher, mockStatus, showLauncher, showTerminal, status, textWindow } from './term';
+import { contrast } from './contrast';
+import { launcher, lock, lockScreen, mockStatus, prepare, showTerminal, status, textWindow } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'de-DE' });
 
-const lock = (page: Page) => page.locator('[data-lock]');
 const html = (page: Page) => page.locator('html');
 
 async function start(page: Page, body: unknown = status()) {
@@ -11,12 +11,6 @@ async function start(page: Page, body: unknown = status()) {
   await mockStatus(page, body);
   await page.goto('/');
   await expect(page.locator('[data-live="server"]')).toBeVisible();
-}
-
-async function lockScreen(page: Page) {
-  await showLauncher(page, 'sperren');
-  await page.keyboard.press('Enter');
-  await expect(lock(page)).toBeVisible();
 }
 
 test.describe('lock screen', () => {
@@ -91,6 +85,22 @@ test.describe('lock screen', () => {
     await lockScreen(page);
     await expect(lock(page).locator('[data-lock-track]')).toBeHidden();
   });
+
+  for (const flavor of ['latte', 'mocha']) {
+    test(`is readable in ${flavor} by day and at night`, async ({ page }) => {
+      await prepare(page);
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      for (const is_day of [true, false]) {
+        await start(page, status({ weather: { temp_c: 4.2, code: 0, is_day, wind_kmh: 11 } }));
+        await lockScreen(page);
+        for (const part of ['time', 'date', 'track-text']) {
+          const ratio = await contrast(page, page.locator(`[data-lock-${part}]`));
+          test.info().annotations.push({ type: 'contrast', description: `${part}, day ${is_day}: ${ratio.toFixed(2)}` });
+          expect.soft(ratio, `${part}, day ${is_day}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
 
   test('covers the page and has no transition under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

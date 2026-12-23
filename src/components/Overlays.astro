@@ -336,7 +336,10 @@ const t = ui[lang];
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: var(--subtext0);
+    /* In every flavor, because what is behind is always dark. */
+    --ink: #eef2ff;
+    --ink-accent: #94e2d5;
+    color: var(--ink);
     text-align: center;
     animation: overlay-in var(--dur-fast) var(--ease);
   }
@@ -344,7 +347,7 @@ const t = ui[lang];
   .lock:focus-visible { outline: none; }
   .lock p { margin: 0; }
   .lock-time {
-    color: var(--teal);
+    color: var(--ink-accent);
     font-size: clamp(4.5rem, 13vw, 9.5rem);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -376,14 +379,29 @@ const t = ui[lang];
     white-space: nowrap;
   }
   .lock-track[hidden] { display: none; }
-  .lock-track .note { color: var(--teal); }
+  .lock-track .note { color: var(--ink-accent); }
 
   .wallpaper { transition: filter var(--dur) var(--ease); }
-  html.is-locked { overflow: hidden; }
-  html.is-locked :is(#top-nav, main, .terminal, .zen-frame) { visibility: hidden; }
-  html.is-locked .wallpaper {
-    filter: blur(8px) brightness(0.75);
-    transform: scale(1.04);
+  html.is-locked {
+    overflow: hidden;
+    body { background: #11111b; }
+    :is(#top-nav, main, .terminal, .zen-frame) { visibility: hidden; }
+    /* Those that can be reached are visible by themselves. */
+    :is(.scene-label, .scene-label-line) {
+      visibility: hidden;
+      transition: none;
+    }
+    .wallpaper {
+      background-color: var(--canvas);
+      filter: blur(8px) brightness(0.75);
+      transform: scale(1.04);
+    }
+    &[data-theme='latte'] .wallpaper { filter: blur(8px) brightness(0.35); }
+    [data-scene-canvas] {
+      filter: blur(8px) brightness(0.35);
+      /* Up to the edges of the window, where the frame and the bar are otherwise. */
+      transform: scale(1.13);
+    }
   }
 
   /* Measures of catppuccin-zen.rasi: 600px window, 20px radius, 14px padding, eight lines. */

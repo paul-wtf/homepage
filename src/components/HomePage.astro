@@ -84,7 +84,9 @@ import Start from './places/Start.astro';
     height: calc(100dvh - var(--viewport-top) - var(--frame));
     pointer-events: none;
     opacity: 0;
-    transition: opacity var(--fade) var(--ease);
+    transition:
+      opacity var(--fade) var(--ease),
+      filter var(--dur) var(--ease);
   }
 
   @media screen {
@@ -200,6 +202,7 @@ import Start from './places/Start.astro';
   }
   @media (max-width: 480px) {
     .scene-label { max-width: 7rem; }
+    [data-scene-canvas],
   }
   @media (prefers-reduced-motion: reduce) {
     .scene-label,

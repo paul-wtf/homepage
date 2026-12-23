@@ -89,6 +89,18 @@ test('hiccups again and again: it comes back each time', () => {
   for (const end of [399, 799, 1199, 1599, 1999]) expect(steps[end], `batch ${end}`).toBe(1);
 });
 
+test('slow spells every 25 to 83 seconds do not keep the resolution down', () => {
+  for (const pause of [30, 60, 100]) {
+    for (const spell of [1, 2]) {
+      const steps = qualities((quality, frame) => (Math.floor(frame / BATCH) % pause < spell ? 60 * quality ** 2 : 16.7), 2000);
+      const rounds = Array.from({ length: Math.floor(steps.length / pause) }, (_, i) => steps.slice(i * pause, (i + 1) * pause));
+      for (const [i, round] of rounds.entries()) {
+        expect(round.at(-1), `${spell} slow batches, round ${i} of ${pause}`).toBe(1);
+      }
+    }
+  }
+});
+
 test('a slow device settles, with ever fewer tries and each of them a single batch', () => {
   for (const [time, best] of [[60, 0.64], [40, 0.8]]) {
     const steps = qualities((quality) => time * quality ** 2, 2000, 0.3);

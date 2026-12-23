@@ -3,8 +3,8 @@ const SLOW = 26;
 const STEP = 0.8;
 /** Batches of fast frames before the first step back up. Each step up doubles it. */
 const FIRST_WAIT = 8;
-/** So many fast batches in full resolution, and the doubling starts anew. */
-const RECOVERED = 240;
+/** A step up has held after so many fast batches, about ten seconds, and the doubling starts anew. */
+const HELD = 12;
 
 export interface Pace {
   /** Factor for the resolution. */
@@ -15,16 +15,34 @@ export interface Pace {
   tried: { quality: number; median: number } | null;
   /** The quality before the last step up, until its effect is known. */
   climbed: number | null;
+  /** Only fast batches since the last step up. */
+  holding: boolean;
   /** Fast batches in a row, and how many of them it takes for a step up. */
   calm: number;
   wait: number;
 }
 
-export const FULL_PACE: Pace = { quality: 1, limit: SLOW, tried: null, climbed: null, calm: 0, wait: FIRST_WAIT };
+export const FULL_PACE: Pace = {
+  quality: 1,
+  limit: SLOW,
+  tried: null,
+  climbed: null,
+  holding: false,
+  calm: 0,
+  wait: FIRST_WAIT,
+};
 
 /** For a new size: the frames so far cannot tell anymore whether the last step was right. */
 export function withoutTrial(pace: Pace): Pace {
-  return { ...pace, quality: pace.tried?.quality ?? pace.climbed ?? pace.quality, tried: null, climbed: null, calm: 0 };
+  const { quality, tried, climbed, holding } = pace;
+  return {
+    ...pace,
+    quality: tried?.quality ?? climbed ?? quality,
+    tried: null,
+    climbed: null,
+    holding: holding && !climbed,
+    calm: 0,
+  };
 }
 
 /**
@@ -34,8 +52,8 @@ export function withoutTrial(pace: Pace): Pace {
  */
 export function nextPace(pace: Pace, gaps: readonly number[], lowest: number): Pace {
   const median = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
-  const { quality, limit, tried, climbed, wait } = pace;
-  const settled = { ...pace, tried: null, climbed: null, calm: 0 };
+  const { quality, limit, tried, climbed } = pace;
+  const settled = { ...pace, tried: null, climbed: null, holding: false, calm: 0 };
 
   if (tried && median > tried.median * 0.9) return { ...settled, quality: tried.quality, limit: median * 1.25 };
   if (median > limit) {
@@ -44,8 +62,10 @@ export function nextPace(pace: Pace, gaps: readonly number[], lowest: number): P
     return { ...settled, quality: Math.max(lowest, quality * STEP), tried: { quality, median } };
   }
 
-  const fast = { ...settled, limit: median <= SLOW ? SLOW : limit, calm: pace.calm + 1 };
-  if (quality === 1) return fast.calm < RECOVERED ? fast : { ...fast, calm: 0, wait: FIRST_WAIT };
-  if (fast.calm < wait) return fast;
-  return { ...fast, quality: Math.min(1, quality / STEP), climbed: quality, calm: 0, wait: wait * 2 };
+  const holding = pace.holding || quality === 1;
+  const calm = pace.calm + 1;
+  const wait = holding && calm >= HELD ? FIRST_WAIT : pace.wait;
+  const fast = { ...settled, limit: median <= SLOW ? SLOW : limit, holding, calm, wait };
+  if (quality === 1 || calm < wait) return fast;
+  return { ...fast, quality: Math.min(1, quality / STEP), climbed: quality, holding: true, calm: 0, wait: wait * 2 };
 }

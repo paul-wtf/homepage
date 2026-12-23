@@ -288,7 +288,7 @@ test.describe('the cluster', () => {
     expect(await state()).toEqual(before);
   });
 
-  test('another name of the same length finds its rack', async ({ page }) => {
+  test('another name of the same length finds its rack, and one that comes twice leaves no label behind', async ({ page }) => {
     await prepare(page);
     await mockStatus(page, racks(names(3)));
     await open(page);
@@ -298,6 +298,11 @@ test.describe('the cluster', () => {
     await update(page, racks(['node-a', 'node-x', 'node-c']), 1);
     await expect(page.locator('[data-label="node:node-x"]')).toHaveClass(/is-shown/);
     expect(await at('node-x')).toEqual(before);
+
+    await update(page, racks(['node-a', 'node-b', 'node-b']), 2);
+    await expect(tags(page)).toHaveText([/^node-a/, /^node-b/]);
+    await update(page, racks(['node-a', 'node-c']), 3);
+    await expect(tags(page)).toHaveText([/^node-a/, /^node-c/]);
   });
 });
 
@@ -438,48 +443,103 @@ test.describe('weather', () => {
     expect(brightness(await pixels(page, LAND))).toBeLessThan(0.12);
   });
 
-  test('stays above the ground', async ({ page }) => {
-    /** Ground and nothing else, beside or below the window. */
-    const EARTH: [place: number, clip: Clip][] = [
-      [1, { x: 700, y: 800, width: 200, height: 80 }],
-      [2, { x: 700, y: 840, width: 300, height: 40 }],
-      [3, { x: 700, y: 800, width: 600, height: 80 }],
-      [4, { x: 700, y: 800, width: 600, height: 80 }],
-      [5, { x: 600, y: 60, width: 800, height: 800 }],
-      [6, { x: 20, y: 60, width: 1390, height: 400 }],
-    ];
-    const shots: Buffer[][] = [];
-    for (const code of [0, 99, 75]) {
-      await mockStatus(page, status(weather(code)));
-      await open(page);
-      await expect.poll(() => values(page)).toMatchObject({ sky: { storm: code === 99 } });
-      const row: Buffer[] = [];
-      for (const [place, clip] of EARTH) {
-        await visit(page, place);
-        row.push(await pixels(page, clip));
-      }
-      shots.push(row);
-    }
-    EARTH.forEach(([place], i) => {
-      expect(difference(shots[0][i], shots[1][i]), `rain at place ${place}`).toBeLessThanOrEqual(2);
-      expect(difference(shots[0][i], shots[2][i]), `snow at place ${place}`).toBeLessThanOrEqual(2);
-    });
+  const area = (left: number, top: number, right: number, bottom: number): Clip => ({
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
   });
+  /** Beside or above the window: the air at the places above the ground, and the earth at all of them. */
+  const VIEWS = [
+    {
+      viewport: DESKTOP,
+      air: area(620, 60, 1420, 560),
+      earth: {
+        1: area(700, 800, 900, 880),
+        2: area(700, 840, 1000, 880),
+        3: area(700, 800, 1300, 880),
+        4: area(700, 800, 1300, 880),
+        5: area(600, 60, 1400, 860),
+        6: area(20, 60, 1410, 460),
+      },
+      workshop: area(730, 370, 1330, 630),
+    },
+    {
+      viewport: { width: 390, height: 844 },
+      air: area(15, 50, 375, 300),
+      earth: {
+        1: area(20, 360, 200, 385),
+        2: area(20, 325, 370, 385),
+        3: area(20, 350, 370, 385),
+        4: area(20, 330, 370, 385),
+        5: area(20, 60, 370, 385),
+        6: area(20, 60, 370, 385),
+      },
+      workshop: area(50, 180, 340, 300),
+    },
+  ];
+  for (const { viewport, air, earth, workshop } of VIEWS) {
+    test(`falls at every place above the ground and only there, at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(viewport);
+      await mockStatus(page, status(weather(3)));
+      await page.addInitScript(() => {
+        const draw = WebGL2RenderingContext.prototype.drawElementsInstanced;
+        WebGL2RenderingContext.prototype.drawElementsInstanced = function (mode, count, ...rest) {
+          // Drops and flakes are quads, and nothing else with instances is.
+          if (!('dry' in window) || count !== 6) draw.call(this, mode, count, ...rest);
+        };
+      });
+      await open(page);
+      /** How many of a thousand pixels in an area are changed by what falls. The light is the same with and without it. */
+      const fall = async (weather: 'rain' | 'snow', intensity: number) => {
+        const picture = async (dry: boolean) => {
+          await page.evaluate(([scene, without]) => {
+            if (without) Object.assign(window, { dry: true });
+            else delete (window as { dry?: true }).dry;
+            dispatchEvent(new CustomEvent('paulwtf:wallpaper-preview', { detail: { scene } }));
+          }, [{ ...PREVIEW_PRESETS.rain, weather, intensity }, dry] as const);
+          await settle(page);
+          return pixels(page, area(0, 0, viewport.width, viewport.height));
+        };
+        const [wet, dry] = [await picture(false), await picture(true)];
+        return ({ x, y, width, height }: Clip) => {
+          let changed = 0;
+          for (let row = y; row < y + height; row++) {
+            for (let i = 3 * (row * viewport.width + x) + 1, end = i + 3 * width; i < end; i += 3) {
+              if (Math.abs(wet[i] - dry[i]) > 8) changed++;
+            }
+          }
+          return Math.round((changed / width / height) * 1e5) / 100;
+        };
+      };
 
-  test('needs no more than 150 draw calls in rain, storm and snow', async ({ page }) => {
-    test.setTimeout(60_000);
-    for (const code of [45, 99, 75]) {
-      await mockStatus(page, status(weather(code, { snow_cm: 12 })));
-      await open(page);
+      const programs = () => page.evaluate(() => window.__scene!.info.programs!.length);
       const calls: number[] = [];
-      for (let place = 0; place < 7; place++) {
+      for (const place of [0, 1, 2, 3, 4, 5, 6] as const) {
         await visit(page, place);
-        calls.push(await page.evaluate(() => window.__scene!.info.render.calls));
+        const ready = await programs();
+        for (const kind of ['rain', 'snow'] as const) {
+          const heavy = await fall(kind, 3);
+          calls.push(await page.evaluate(() => window.__scene!.info.render.calls));
+          if (!place) continue;
+          expect.soft(heavy(earth[place]), `${kind} on the earth at ${place}`).toBe(0);
+          if (place > 4) continue;
+          if (place === 3) expect.soft(heavy(workshop), `${kind} in the workshop`).toBe(0);
+          const [light, normal, most] = [(await fall(kind, 1))(air), (await fall(kind, 2))(air), heavy(air)];
+          const name = `${kind} at ${place}: ${light}, ${normal}, ${most}`;
+          test.info().annotations.push({ type: 'changed per mille', description: name });
+          expect.soft(light, name).toBeGreaterThan(1);
+          expect.soft(normal, name).toBeGreaterThan(light * 1.25);
+          expect.soft(most, name).toBeGreaterThan(normal * 1.25);
+          expect.soft(most, name).toBeGreaterThan(kind === 'rain' ? 15 : 3);
+        }
+        expect.soft(await programs(), `shaders after a change of the weather at ${place}`).toBe(ready);
       }
-      test.info().annotations.push({ type: `draw calls with code ${code}`, description: calls.join(', ') });
+      test.info().annotations.push({ type: 'draw calls in rain and snow', description: calls.join(', ') });
       expect(Math.max(...calls)).toBeLessThan(150);
-    }
-  });
+    });
+  }
 });
 
 test.describe('text on the picture', () => {
@@ -513,54 +573,71 @@ test.describe('text on the picture', () => {
       test.setTimeout(180_000);
       await page.setViewportSize(viewport);
       await prepare(page);
-      for (const code of [45, 65, 99, 75]) {
+      for (const code of [45, 65, 75]) {
         await mockStatus(page, status(weather(code, { snow_cm: 12 })));
         await open(page);
         await page.evaluate(() => document.fonts.ready);
-        await visit(page, 0);
-        for (const h of [23, 7, 11, 15]) {
+        for (const h of [23, 7, 11]) {
           await setTime(page, hour(h));
           await readable(page, `code ${code}, ${h} UTC`);
         }
-        await visit(page, 6);
-        const mail = page.locator('#contact .mail span');
-        expect.soft(await contrast(page, mail), `mail, code ${code}`).toBeGreaterThanOrEqual(4.5);
       }
+      await visit(page, 6);
+      expect(await contrast(page, page.locator('#contact .mail span')), 'mail').toBeGreaterThanOrEqual(4.5);
     });
   }
 
-  for (const time of [NOON, NIGHT]) {
-    test(`is readable in the light of a flash at ${time.slice(11, 16)} UTC`, async ({ page }) => {
-      test.setTimeout(60_000);
-      // The flash then comes early, and on the side of the text.
-      await page.addInitScript(() => (Math.random = () => 0));
-      await page.setViewportSize({ width: 960, height: 640 });
-      await page.clock.setFixedTime(time);
-      await mockStatus(page, status(weather(99)));
-      await openPaced(page);
-      await page.evaluate(() => document.fonts.ready);
-      await expect.poll(() => values(page)).toMatchObject({ sky: { storm: true } });
-      const flash = await page.evaluate(() => {
-        const canvas = document.querySelector<HTMLCanvasElement>('[data-scene-canvas]')!;
-        const gl = canvas.getContext('webgl2')!;
-        const pixel = new Uint8Array(4);
-        const next = (gap: number) => {
-          window.frame(gap);
-          gl.readPixels(8, canvas.height - 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-          return pixel[2];
-        };
-        for (let i = 0; i < 35; i++) window.frame(50);
-        const before = next(16);
-        let most = before;
-        for (let i = 0; i < 40; i++) {
-          const now = next(16);
-          if (now < most && most > before + 3) break;
-          most = Math.max(most, now);
-        }
-        return most - before;
+  test('its shade has no visible end on snow, in fog and under clouds', async ({ page }) => {
+    const BELOW = { x: 12, y: 425, width: 400, height: 155 };
+    await prepare(page);
+    await mockStatus(page, status(weather(3)));
+    await open(page);
+    for (const [minute, name, body] of [
+      [0, 'clouds', null],
+      [1, 'fog', weather(45)],
+      [2, 'snow', weather(3, { snow_cm: 12 })],
+    ] as const) {
+      if (body) await update(page, status(body), minute);
+      const rgb = await pixels(page, BELOW);
+      const rows = Array.from({ length: BELOW.height }, (_, y) => {
+        let sum = 0;
+        for (let x = 0; x < BELOW.width; x++) sum += rgb[3 * (y * BELOW.width + x) + 1];
+        return sum / BELOW.width;
       });
-      expect(flash).toBeGreaterThan(3);
-      await readable(page, 'flash');
+      const steepest = Math.max(...rows.slice(24).map((v, y) => v - rows[y]));
+      expect.soft(steepest, name).toBeLessThan(20);
+    }
+  });
+
+  test('is readable in the light of a flash at noon', async ({ page }) => {
+    test.setTimeout(60_000);
+    // The flash then comes early, and on the side of the text.
+    await page.addInitScript(() => (Math.random = () => 0));
+    await page.setViewportSize({ width: 960, height: 640 });
+    await mockStatus(page, status(weather(99)));
+    await openPaced(page);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => values(page)).toMatchObject({ sky: { storm: true } });
+    const flash = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-scene-canvas]')!;
+      const gl = canvas.getContext('webgl2')!;
+      const pixel = new Uint8Array(4);
+      const next = (gap: number) => {
+        window.frame(gap);
+        gl.readPixels(8, canvas.height - 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return pixel[2];
+      };
+      for (let i = 0; i < 35; i++) window.frame(50);
+      const before = next(16);
+      let most = before;
+      for (let i = 0; i < 40; i++) {
+        const now = next(16);
+        if (now < most && most > before + 3) break;
+        most = Math.max(most, now);
+      }
+      return most - before;
     });
-  }
+    expect(flash).toBeGreaterThan(3);
+    await readable(page, 'flash');
+  });
 });

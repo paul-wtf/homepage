@@ -399,7 +399,7 @@ test.describe('resolution', () => {
     expect(await ratio(page)).toBe(1);
   });
 
-  test('a new size does not count as a step without effect', async ({ page }) => {
+  test('a new size takes back a step whose effect is not known yet', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await paced(page);
@@ -408,8 +408,9 @@ test.describe('resolution', () => {
     const before = await canvas(page).evaluate((c: HTMLCanvasElement) => c.height);
     await page.setViewportSize({ width: 320, height: 420 });
     await expect.poll(() => canvas(page).evaluate((c: HTMLCanvasElement) => c.height)).toBeGreaterThan(before);
+    expect(await ratio(page)).toBe(1);
     await run(page, Array(55).fill(60));
-    expect(await ratio(page)).toBe(0.75);
+    expect(await ratio(page)).toBeCloseTo(0.8);
   });
 
   test('follows the window to a denser screen', async ({ page }) => {

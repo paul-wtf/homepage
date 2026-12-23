@@ -3,7 +3,7 @@ import { createRig } from './camera';
 import { createKit, type Kit, type Part } from './kit';
 import type { SceneValues } from './mapping';
 import type { TextBox } from './orbit';
-import { FULL_PACE, nextPace } from './pace';
+import { FULL_PACE, nextPace, withoutTrial } from './pace';
 import { buildSky } from './sky';
 import { buildTerrain } from './terrain';
 
@@ -212,7 +212,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   function refit(): void {
     attempt(() => {
       gaps.length = 0;
-      pace = { ...pace, tried: null };
+      pace = withoutTrial(pace);
       resize();
       if (document.visibilityState !== 'visible') return;
       rig.update(0);

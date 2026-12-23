@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { FULL_PACE, nextPace, type Pace } from '../../src/scripts/scene/pace';
+import { FULL_PACE, nextPace, withoutTrial, type Pace } from '../../src/scripts/scene/pace';
 
 const LOWEST = 0.75;
 const BATCH = 50;
@@ -56,6 +56,16 @@ test('after a step without effect and a return to short frames, the next slow on
   expect(steps[3]).toBe(1);
   expect(steps[5]).toBe(1);
   expect(steps.at(-1)).toBeCloseTo(0.8);
+});
+
+test('a trial that is broken off leaves nothing behind, a step that helped stays', () => {
+  const slow = (gap: number) => Array<number>(BATCH).fill(gap);
+  const trial = nextPace(FULL_PACE, slow(33.3), LOWEST);
+  expect(trial.quality).toBeCloseTo(0.8);
+  expect(withoutTrial(trial)).toEqual(FULL_PACE);
+
+  const helped = nextPace(nextPace(FULL_PACE, slow(40), LOWEST), slow(25), LOWEST);
+  expect(withoutTrial(helped).quality).toBeCloseTo(0.8);
 });
 
 test('one long frame changes nothing', () => {

@@ -13,6 +13,11 @@ export interface Pace {
 
 export const FULL_PACE: Pace = { quality: 1, limit: SLOW, tried: null };
 
+/** For a new size: the frames so far cannot tell anymore whether the last step helped. */
+export function withoutTrial(pace: Pace): Pace {
+  return { ...pace, quality: pace.tried?.quality ?? pace.quality, tried: null };
+}
+
 /**
  * One step down for a batch of slow frames, and back again if that did not make them shorter: a phone that saves
  * power draws 30 frames per second in any resolution.

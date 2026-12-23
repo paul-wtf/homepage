@@ -1,0 +1,269 @@
+import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Material, type Object3D, type WebGLInfo } from 'three';
+import { createRig } from './camera';
+import { createKit, type Kit, type Part } from './kit';
+import type { SceneValues } from './mapping';
+import { buildSky } from './sky';
+import { buildTerrain } from './terrain';
+
+export interface SceneInput {
+  projects: { name: string; live: boolean }[];
+  tools: { label: string; value: string }[];
+  logo: string;
+  palette: string[];
+  reduced: boolean;
+}
+
+export interface Label {
+  /** `project:<name>` or `node:<name>` */
+  id: string;
+  /** Pixels from the upper left corner of the canvas. */
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export type Hit = { kind: 'project'; name: string } | { kind: 'terminal' } | null;
+export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string>;
+
+export interface SceneHandle {
+  position(p: number): void;
+  lean(target: { project: string } | { pane: string } | null): void;
+  apply(v: SceneValues): void;
+  accents(colors: Accents): void;
+  /** From pixels on the canvas. */
+  pick(x: number, y: number): Hit;
+  /** Runs after each frame. */
+  onFrame(cb: (labels: Label[]) => void): void;
+  /** 0 = top edge of the first screen, 1 = bottom edge. */
+  skyLuminance(y: number): number;
+  dispose(): void;
+}
+
+declare global {
+  interface Window {
+    /** Only with `?debug` in the address. */
+    __scene?: { readonly position: number; readonly ratio: number; info: WebGLInfo };
+  }
+}
+
+/** The subjects of the places. The order decides which random numbers they get. */
+const SUBJECTS: ((k: Kit, input: SceneInput) => Part)[] = [buildTerrain];
+
+const MAX_RATIO = 1.75;
+const MIN_RATIO = 0.75;
+/** Slower than this, in milliseconds per frame, the resolution goes down. */
+const SLOW = 26;
+const SAMPLES = 50;
+const MAX_STEP = 0.05;
+
+function free(root: Object3D): void {
+  root.traverse((object) => {
+    const { geometry, material } = object as Object3D & { geometry?: { dispose(): void }; material?: Material | Material[] };
+    geometry?.dispose();
+    for (const m of [material ?? []].flat()) {
+      for (const value of Object.values(m)) if (value instanceof Texture) value.dispose();
+      m.dispose();
+    }
+    (object as { dispose?(): void }).dispose?.();
+  });
+}
+
+export function createScene(canvas: HTMLCanvasElement, input: SceneInput): SceneHandle {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const scene = new Scene();
+  const events = new AbortController();
+  const listeners: ((labels: Label[]) => void)[] = [];
+  const ray = new Raycaster();
+  const spot = new Vector3();
+  const rig = createRig(input.reduced);
+  const parts: Part[] = [];
+  const gaps: number[] = [];
+  let kit: Kit | null = null;
+  let width = 0;
+  let height = 0;
+  let quality = 1;
+  let raf = 0;
+  /** The time of the frame before, 0 after a rest. */
+  let last = 0;
+  let disposed = false;
+  let resizes: ResizeObserver | null = null;
+
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    rest();
+    events.abort();
+    resizes?.disconnect();
+    free(scene);
+    kit?.dispose();
+    renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+    delete window.__scene;
+  }
+
+  function build() {
+    const k = (kit = createKit(Math.min(innerWidth, innerHeight) < 600));
+    const sky = buildSky(k);
+    parts.push(sky, ...SUBJECTS.map((subject) => subject(k, input)));
+    scene.add(...parts.map(({ group }) => group));
+    scene.fog = sky.fog;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    return { k, sky };
+  }
+
+  let built: ReturnType<typeof build>;
+  try {
+    built = build();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  const { k, sky } = built;
+  const alive = !input.reduced && parts.some((part) => part.tick);
+
+  function labels(): Label[] {
+    return parts.flatMap((part) => part.labels?.() ?? []).map(({ id, at }) => {
+      spot.copy(at).project(rig.camera);
+      return {
+        id,
+        x: (spot.x * 0.5 + 0.5) * width,
+        y: (0.5 - spot.y * 0.5) * height,
+        visible: spot.z < 1 && Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1,
+      };
+    });
+  }
+
+  function draw(): void {
+    sky.haze(rig.extra);
+    renderer.render(scene, rig.camera);
+    const now = labels();
+    for (const cb of listeners) cb(now);
+  }
+
+  function request(): void {
+    if (raf || disposed || document.visibilityState !== 'visible') return;
+    raf = requestAnimationFrame(frame);
+  }
+
+  function rest(): void {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    last = 0;
+  }
+
+  function frame(now: number): void {
+    raf = 0;
+    const gap = last ? now - last : 0;
+    last = now;
+    if (gap) pace(gap);
+    const dt = Math.min(MAX_STEP, gap / 1000);
+    try {
+      const moving = rig.update(dt);
+      if (alive) for (const part of parts) part.tick?.(dt, rig.position);
+      draw();
+      if (moving || alive) request();
+      else if (!raf) last = 0;
+    } catch (error) {
+      console.warn('3D scene stopped:', error);
+      renderer.forceContextLoss();
+    }
+  }
+
+  /** Lowers the resolution when most frames take too long. A single long one does not count. */
+  function pace(gap: number): void {
+    gaps.push(gap);
+    if (gaps.length < SAMPLES) return;
+    const [median] = gaps.sort((a, b) => a - b).slice(SAMPLES / 2);
+    gaps.length = 0;
+    if (median <= SLOW || renderer.getPixelRatio() <= MIN_RATIO) return;
+    quality *= 0.8;
+    sharpen();
+  }
+
+  function sharpen(): void {
+    renderer.setPixelRatio(Math.max(MIN_RATIO, Math.min(devicePixelRatio, MAX_RATIO) * quality));
+  }
+
+  function resize(): void {
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    if (!width || !height) return;
+    sharpen();
+    renderer.setSize(width, height, false);
+    rig.resize(width, height);
+  }
+
+  resize();
+  // A new size empties the canvas, so the picture has to come before the browser paints.
+  resizes = new ResizeObserver(() => {
+    if (canvas.clientWidth === width && canvas.clientHeight === height) return;
+    resize();
+    if (document.visibilityState !== 'visible') return;
+    rig.update(0);
+    draw();
+  });
+  resizes.observe(canvas);
+
+  const { signal } = events;
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? request() : rest()), { signal });
+  if (!input.reduced) {
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return;
+        rig.point(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+        request();
+      },
+      { signal, passive: true }
+    );
+  }
+
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.__scene = {
+      get position() {
+        return rig.position;
+      },
+      get ratio() {
+        return renderer.getPixelRatio();
+      },
+      info: renderer.info,
+    };
+  }
+
+  return {
+    position(p) {
+      rig.go(p);
+      request();
+    },
+    lean(target) {
+      const id = target && 'project' in target ? `project:${target.project}` : null;
+      const all = id ? parts.flatMap((part) => part.labels?.() ?? []) : [];
+      rig.lean(all.find((label) => label.id === id)?.at ?? null);
+      request();
+    },
+    apply(v) {
+      for (const part of parts) part.apply?.(v);
+      renderer.shadowMap.needsUpdate = true;
+      request();
+    },
+    accents(colors) {
+      k.paint(colors);
+      request();
+    },
+    pick(x, y) {
+      const targets = parts.flatMap((part) => part.hits?.() ?? []);
+      ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), rig.camera);
+      let object: Object3D | null = ray.intersectObjects(targets.map((t) => t.object))[0]?.object ?? null;
+      while (object) {
+        const target = targets.find((t) => t.object === object);
+        if (target) return target.hit;
+        object = object.parent;
+      }
+      return null;
+    },
+    onFrame: (cb) => void listeners.push(cb),
+    skyLuminance: sky.luminance,
+    dispose,
+  };
+}

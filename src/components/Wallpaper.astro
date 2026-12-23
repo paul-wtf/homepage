@@ -152,8 +152,19 @@ const STARS: [number, number, number, number][] = [
   if (root && canvas) {
     const particles = createParticles(canvas);
     let preview: WallpaperPreview | null = null;
+    let shown: Scene | null = null;
+
+    const fall = () => {
+      const covered = document.documentElement.dataset.scene === 'on';
+      if (!covered && (shown?.weather === 'rain' || shown?.weather === 'snow')) {
+        particles.set(shown.weather, shown.intensity, shown.storm);
+      } else {
+        particles.set(null, 0, false);
+      }
+    };
 
     const apply = (scene: Scene | null, moon?: number) => {
+      shown = scene;
       if (!scene) {
         root.removeAttribute('data-sky');
         root.removeAttribute('data-weather');
@@ -162,7 +173,7 @@ const STARS: [number, number, number, number][] = [
         root.removeAttribute('data-storm');
         root.removeAttribute('data-stars');
         showPhase(root, false);
-        particles.set(null, 0, false);
+        fall();
         return;
       }
       showPhase(root, scene.sky === 'night', moon);
@@ -173,8 +184,10 @@ const STARS: [number, number, number, number][] = [
       root.toggleAttribute('data-stars', scene.stars);
       if (scene.light) root.dataset.light = scene.light;
       else root.removeAttribute('data-light');
-      particles.set(scene.weather === 'rain' || scene.weather === 'snow' ? scene.weather : null, scene.intensity, scene.storm);
+      fall();
     };
+
+    new MutationObserver(fall).observe(document.documentElement, { attributeFilter: ['data-scene'] });
 
     subscribe((status) => {
       if (preview) return;

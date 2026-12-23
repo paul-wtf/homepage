@@ -1,9 +1,13 @@
 import { contacts, type ContactEntry } from '../../data/contact';
 import { PANES, PLACES, type PaneId, type PlaceId } from '../../data/places';
 import { projects } from '../../data/projects';
+import { nixLogo, tools } from '../../data/tools';
 import { ui } from '../../data/ui';
 import { revealEmail } from '../contact-actions';
 import { lang } from '../lang';
+import type { SceneHandle } from '../scene/index';
+import { loadScene } from '../scene/loader';
+import { sceneValues } from '../scene/mapping';
 import { FLAVORS, setFlavor } from '../theme';
 import { parseHash, type Target } from './anchors';
 import { bindKeys } from './keys';
@@ -151,3 +155,57 @@ if (left !== undefined && left !== start?.place) nav.go(left, { instant: true })
 else if (start) follow(start, true);
 bindKeys(nav, overlays);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
+
+const css = getComputedStyle(document.documentElement);
+const color = (name: string): string => css.getPropertyValue(`--${name}`).trim();
+const houses = projects.map(({ name, liveUrl }) => ({ name, live: !!liveUrl }));
+const startPlace = document.querySelector<HTMLElement>('#start')!;
+const startLines = [...startPlace.querySelectorAll('p')];
+let scene: SceneHandle | null = null;
+let position = nav.current;
+
+/** The lines under the name stand where the sky goes from its dark upper to its lighter lower color. */
+function ink(): void {
+  if (!scene) return;
+  const { top, height } = startPlace.getBoundingClientRect();
+  for (const line of startLines) {
+    const { bottom } = line.getBoundingClientRect();
+    const dark = scene.skyLuminance((bottom - top) / height) > 0.18;
+    line.dataset.ink = dark ? 'dark' : 'light';
+  }
+}
+
+function light(): void {
+  if (!scene || document.visibilityState !== 'visible') return;
+  const values = sceneValues(null, houses, new Date(), null);
+  scene.apply(values);
+  document.documentElement.style.setProperty('--sky-top', values.light.top);
+  document.documentElement.style.setProperty('--sky-low', values.light.low);
+  ink();
+}
+
+nav.onScroll((p) => {
+  position = p;
+  scene?.position(p);
+});
+setInterval(light, 60_000);
+document.addEventListener('visibilitychange', light);
+const sizes = new ResizeObserver(ink);
+for (const element of [startPlace, ...startLines]) sizes.observe(element);
+
+loadScene(
+  {
+    projects: houses,
+    tools,
+    logo: nixLogo.join('\n'),
+    palette: ['surface1', 'red', 'green', 'sun', 'sky', 'teal', 'subtext1', 'text'].map(color),
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  },
+  (ready) => {
+    scene = ready;
+    scene.accents({ teal: color('teal'), yellow: color('sun'), red: color('red'), green: color('green'), sky: color('sky') });
+    scene.position(position);
+    light();
+  },
+  () => (scene = null)
+);

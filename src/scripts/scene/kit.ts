@@ -1,0 +1,167 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Points,
+  PointsMaterial,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  type Color,
+  type ColorRepresentation,
+  type Material,
+  type MeshBasicMaterialParameters,
+  type MeshLambertMaterialParameters,
+  type Object3D,
+  type Vector3,
+} from 'three';
+import type { Accents, Hit } from './index';
+import type { SceneValues } from './mapping';
+
+export interface Part {
+  group: Object3D;
+  apply?(v: SceneValues): void;
+  /** With it the scene is drawn all the time, without it only after a change. */
+  tick?(dt: number, position: number): void;
+  labels?(): { id: string; at: Vector3 }[];
+  hits?(): { object: Object3D; hit: Hit }[];
+}
+
+export type Accent = keyof Accents;
+type Triple = [x: number, y: number, z: number];
+
+export const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const smooth = (from: number, to: number, v: number) => {
+  const t = clamp((v - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+
+export const hash = (x: number, y: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+export const noise = (x: number, y: number) => {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const u = smooth(0, 1, x - i);
+  const v = smooth(0, 1, y - j);
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+};
+
+function ridged(x: number, y: number): number {
+  let sum = 0;
+  let strength = 0.55;
+  for (let octave = 0; octave < 4; octave++) {
+    sum += strength * (1 - Math.abs(2 * noise(x, y) - 1));
+    x = x * 2.03 + 11;
+    y = y * 2.03 + 5;
+    strength *= 0.48;
+  }
+  return sum;
+}
+
+/** The ground: nearly flat in front, hills at the sides, mountains at the back. */
+export function height(x: number, z: number): number {
+  const far = smooth(70, 270, -z);
+  const side = smooth(75, 190, Math.abs(x)) * smooth(10, 70, -z);
+  return (
+    (noise(x * 0.055, z * 0.055) - 0.5) * 1.8 +
+    side * 16 * noise(x * 0.03, z * 0.03) +
+    far * (ridged(x * 0.0085 + 3, z * 0.0085) - 0.28) * 125
+  );
+}
+
+function createRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type Kit = ReturnType<typeof createKit>;
+
+/** `small` asks for less detail. */
+export function createKit(small: boolean) {
+  const tinted: { material: Material & { color: Color }; accent: Accent }[] = [];
+
+  function sheet(width: number, height: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    draw(canvas.getContext('2d')!, width, height);
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }
+
+  const halo = sheet(128, 128, (g) => {
+    const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fade.addColorStop(0, 'rgba(255,255,255,1)');
+    fade.addColorStop(0.3, 'rgba(255,255,255,.35)');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 128, 128);
+  });
+
+  const light = { map: halo, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false };
+
+  return {
+    small,
+    /** The same numbers on every visit. Another order of calls gives another landscape. */
+    random: createRandom(7),
+    sheet,
+
+    matte: (color: ColorRepresentation, extra?: MeshLambertMaterialParameters) =>
+      new MeshLambertMaterial({ color, flatShading: true, ...extra }),
+
+    glow: (color: ColorRepresentation, extra?: MeshBasicMaterialParameters) =>
+      new MeshBasicMaterial({ color, ...extra }),
+
+    add(parent: Object3D, geometry: BufferGeometry, material: Material, ...at: [] | Triple): Mesh {
+      const mesh = new Mesh(geometry, material);
+      mesh.position.set(at[0] ?? 0, at[1] ?? 0, at[2] ?? 0);
+      mesh.castShadow = mesh.receiveShadow = !(material instanceof MeshBasicMaterial);
+      parent.add(mesh);
+      return mesh;
+    },
+
+    shine(parent: Object3D, color: ColorRepresentation, size: number, opacity: number, ...at: Triple): Sprite {
+      const sprite = new Sprite(new SpriteMaterial({ ...light, color, opacity }));
+      sprite.scale.setScalar(size);
+      sprite.position.set(...at);
+      parent.add(sprite);
+      return sprite;
+    },
+
+    dots(count: number, place: (i: number) => Triple, color: ColorRepresentation, size: number, opacity: number) {
+      const at = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) at.set(place(i), i * 3);
+      const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(at, 3));
+      const points = new Points(geometry, new PointsMaterial({ ...light, color, size, opacity }));
+      points.frustumCulled = false;
+      return points;
+    },
+
+    /** Lets a material follow an accent color of the flavor. */
+    tint<M extends Material & { color: Color }>(material: M, accent: Accent): M {
+      tinted.push({ material, accent });
+      return material;
+    },
+
+    paint(colors: Accents): void {
+      for (const { material, accent } of tinted) material.color.set(colors[accent]);
+    },
+
+    dispose: () => halo.dispose(),
+  };
+}

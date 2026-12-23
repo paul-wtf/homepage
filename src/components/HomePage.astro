@@ -12,6 +12,7 @@ import Sidefacts from './places/Sidefacts.astro';
 import Start from './places/Start.astro';
 ---
 <Layout>
+  <canvas data-scene-canvas aria-hidden="true"></canvas>
   <Nav />
   <main id="view">
     <Start />
@@ -56,6 +57,53 @@ import Start from './places/Start.astro';
 </style>
 
 <style is:global>
+  [data-scene-canvas] {
+    --fade: 900ms;
+    position: fixed;
+    top: var(--viewport-top);
+    left: var(--frame);
+    z-index: -1;
+    display: none;
+    width: calc(100% - 2 * var(--frame));
+    height: calc(100dvh - var(--viewport-top) - var(--frame));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--fade) var(--ease);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-scene-canvas] { --fade: 0s; }
+  }
+
+  @media screen {
+    html:is([data-scene='loading'], [data-scene='on']) [data-scene-canvas] { display: block; }
+    html[data-scene='on'] {
+      [data-scene-canvas] { opacity: 1; }
+      .wallpaper {
+        visibility: hidden;
+        transition: visibility 0s 900ms;
+      }
+      .houses:not(:focus-within) { display: none; }
+
+      /* The picture has its own light, whatever the flavor is. The shadow is haze in the color of the sky. */
+      :is(#start, #contact) {
+        --ink: #eef2ff;
+        --ink-accent: #94e2d5;
+        --haze: color-mix(in srgb, var(--sky-top), black 60%);
+      }
+      #start [data-ink='dark'] {
+        --ink: #0b0b14;
+        --haze: color-mix(in srgb, var(--sky-low), white 45%);
+      }
+      #start h1 { text-shadow: 0 0 0.1em var(--haze), 0 0 0.2em var(--haze); }
+      #start p {
+        --near: 0 0 0.3em var(--haze);
+        --far: 0 0 0.7em var(--haze);
+        text-shadow: var(--near), var(--near), var(--near), var(--near), var(--far), var(--far), 0 0 1.5em var(--haze);
+      }
+      #contact .mail { text-shadow: 0 0 0.2em rgb(10 22 32 / 0.8), 0 0.02em 0.5em rgb(10 22 32 / 0.8); }
+    }
+  }
+
   @media print {
     #top-nav,
     .terminal,

@@ -304,6 +304,9 @@ test.describe('english terminal', () => {
   });
 
   test('live commands, errors and the rest', async ({ page }) => {
+    await page.route('https://linkhop.paul.wtf/api/v1/search**', (route) =>
+      route.fulfill({ json: { results: [] }, headers: { 'access-control-allow-origin': '*' } })
+    );
     await terminal(page);
     await run(page, 'uptime');
     await expect(term(page).locator('.term-row').last()).toHaveText('up 158 days, 0 h');

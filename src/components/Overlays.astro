@@ -468,6 +468,20 @@ const t = ui[lang];
   }
   .launcher-empty[hidden] { display: none; }
 
+  /* Set by scripts/site/keyboard.ts. Both keep to the part above an on-screen keyboard. */
+  html[data-keyboard] {
+    .overlay {
+      top: var(--seen-top);
+      height: var(--seen-height);
+      padding-block: 0.5rem;
+    }
+    .launcher [role='listbox'] { height: min(8 * 40px + 7 * 4px, var(--seen-height) - 7rem); }
+    .terminal {
+      bottom: calc(max(var(--frame), var(--covered)) + 4px);
+      height: min(26rem, 0.7 * var(--seen-height));
+    }
+  }
+
   /* iOS zooms into a focused field with a smaller font. */
   @media (pointer: coarse) {
     .term-line input,

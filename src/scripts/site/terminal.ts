@@ -683,7 +683,7 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
       const line = input.value;
       input.value = '';
       exec(line);
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault();
       const done = complete(input.value);
       input.value = done.line;
@@ -700,6 +700,11 @@ export function createTerminal(ctx: Omit<TerminalContext, 'clear'>): Terminal {
 
   // A closing dialog hands back the focus, but the caret stays where the last click was, and typing goes nowhere.
   input.addEventListener('focus', () => input.setSelectionRange(input.selectionStart, input.selectionEnd));
+
+  // An on-screen keyboard makes the terminal lower, and the prompt is at its end.
+  new ResizeObserver(() => {
+    if (document.activeElement === input) toBottom();
+  }).observe(root);
 
   root.addEventListener('click', (e) => {
     if ((e.target as Element | null)?.closest('a')) return;

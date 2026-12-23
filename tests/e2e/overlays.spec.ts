@@ -113,6 +113,73 @@ test.describe('terminal dock', () => {
   });
 });
 
+test.describe('with an on-screen keyboard on top of the page', () => {
+  /** The part of the page that is in view. A browser on iOS changes nothing else when the keyboard opens. */
+  const see = (page: Page, top: number, height: number, scale = 1) =>
+    page.evaluate((part) => {
+      Object.assign(window.visualViewport!, part);
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    }, { offsetTop: top, height, scale });
+
+  for (const [width, height, keyboard] of [[390, 844, 336], [320, 568, 253], [844, 390, 220]]) {
+    test.describe(`at ${width}x${height}`, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.addInitScript(({ width, height }) => {
+          const seen = Object.assign(new EventTarget(), { width, height, offsetTop: 0, offsetLeft: 0, scale: 1 });
+          Object.defineProperty(window, 'visualViewport', { value: seen });
+        }, { width, height });
+        await page.goto('/');
+      });
+
+      for (const top of [0, 40]) {
+        test(`prompt and output stay above it, ${top}px down`, async ({ page }) => {
+          await showTerminal(page);
+          const before = (await dock(page).boundingBox())!;
+          await run(page, 'help');
+          const bottom = top + height - keyboard;
+          await see(page, top, height - keyboard);
+          const box = async () => (await dock(page).boundingBox())!;
+          await expect.poll(async () => (await box()).y + (await box()).height).toBeLessThanOrEqual(bottom);
+          expect((await box()).y).toBeGreaterThanOrEqual(top);
+          expect((await box()).height).toBeGreaterThan(90);
+          await expect
+            .poll(async () => {
+              const line = (await input(page).boundingBox())!;
+              return line.y >= (await box()).y && line.y + line.height <= bottom;
+            })
+            .toBe(true);
+          await see(page, 0, height);
+          await expect.poll(box).toEqual(before);
+        });
+      }
+
+      test('field and selected entry of the launcher stay above it', async ({ page }) => {
+        await showLauncher(page);
+        const before = await page.locator('.launcher-box').boundingBox();
+        await see(page, 0, height - keyboard);
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowDown');
+        for (const part of [field(page), selected(page), page.locator('.launcher-box')]) {
+          const box = (await part.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(0);
+          expect(box.height).toBeGreaterThan(20);
+          expect(box.y + box.height).toBeLessThanOrEqual(height - keyboard);
+        }
+        await see(page, 0, height);
+        await expect.poll(() => page.locator('.launcher-box').boundingBox()).toEqual(before);
+      });
+
+      test('an enlarged page moves nothing', async ({ page }) => {
+        await showTerminal(page);
+        const before = await dock(page).boundingBox();
+        await see(page, 100, height / 2, 2);
+        expect(await dock(page).boundingBox()).toEqual(before);
+      });
+    });
+  }
+});
+
 test.describe('overlay stack', () => {
   test('the slash key and the bar button open the launcher', async ({ page }) => {
     await page.goto('/');

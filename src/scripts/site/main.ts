@@ -169,7 +169,7 @@ else if (start) follow(start, true);
 nav.onChange(tell);
 bindKeys(nav, overlays);
 bindKeyboard();
-nav.onScroll(() => window.dispatchEvent(new Event(MOVE_EVENT)));
+nav.onChange(() => window.dispatchEvent(new Event(MOVE_EVENT)));
 window.addEventListener('beforeprint', revealEmail);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
 bindLandscape(nav, panes, overlays);

@@ -94,6 +94,18 @@ test.describe('a menu of the bar', () => {
       });
     }
 
+    test(`${name} stays when it opens on the way to a place`, async ({ page }) => {
+      await mockStatus(page);
+      await startAt(page, 2);
+      await expect(page.locator(opener)).toBeVisible();
+      await page.evaluate((selector) => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true }));
+        document.querySelector<HTMLElement>(selector)!.click();
+      }, opener);
+      await expectPlace(page, 5);
+      await expect(page.locator(box)).toBeVisible();
+    });
+
     test(`${name} stays when nothing moves, and gives the focus back when it closes`, async ({ page }) => {
       await mockStatus(page);
       await startAt(page, 0);
@@ -113,12 +125,14 @@ test.describe('a menu of the bar', () => {
     });
   }
 
-  test('closes when a low window scrolls freely', async ({ page }) => {
+  test('closes when a low window scrolls freely to another place', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 420 });
     await page.goto('/');
     await page.locator('#theme-toggle').press('Enter');
+    await expect(page.locator('#theme-menu')).toBeVisible();
     await page.mouse.move(1200, 300);
-    await page.mouse.wheel(0, 120);
+    await page.mouse.wheel(0, 500);
+    await expect(page.locator('#top-nav [aria-current]')).toHaveCount(1);
     await expect(page.locator('#theme-menu')).toBeHidden();
   });
 });

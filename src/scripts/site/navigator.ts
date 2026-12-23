@@ -1,4 +1,5 @@
-import { createGesture } from './gesture';
+import { createGesture, PAUSE_MS } from './gesture';
+import { createSwipe } from './swipe';
 
 export interface GoOptions {
   pane?: string;
@@ -49,6 +50,8 @@ interface Slide {
   shown: number;
   /** The part of the way from keys that have not moved the box yet. */
   fresh: number;
+  /** The last key leads to the very end, wherever the box is by then. */
+  toEnd: boolean;
 }
 
 const LINE_PX = 40;
@@ -87,6 +90,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const print = matchMedia('print');
   const gesture = createGesture();
+  const swipe = createSwipe(places);
   const going: ((place: number, opts: GoOptions) => void)[] = [];
   const changed: ((place: number) => void)[] = [];
   const scrolled: ((position: number) => void)[] = [];
@@ -106,6 +110,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   let last = current();
   let raf = 0;
   let tabbed = false;
+  let wheeled = -Infinity;
 
   function current(): number {
     if (flight) return flight.to;
@@ -130,7 +135,29 @@ export function createNavigator(view: HTMLElement): Navigator {
       position = now;
       for (const cb of scrolled) cb(position);
     }
+    swipe.scrolled(view.scrollTop);
+    if (!swipe.touching && isAtPlace()) swipe.free();
     announce();
+  }
+
+  const isAtPlace = () => Math.abs(places[current()].offsetTop - view.scrollTop) <= 1;
+
+  /** Not while the page is enlarged, when a finger pans it, or with a second finger, which enlarges it. */
+  function touch({ touches }: TouchEvent): void {
+    if (snapping && !flight && touches.length === 1 && !isZoomed()) swipe.start(swipe.aim ?? current(), view.scrollTop);
+    else swipe.free();
+  }
+
+  function touchMove(e: TouchEvent): void {
+    if (!flight) return;
+    land();
+    touch(e);
+  }
+
+  function touchEnd({ touches }: TouchEvent): void {
+    if (touches.length) return;
+    swipe.end();
+    schedule();
   }
 
   function schedule(): void {
@@ -168,6 +195,7 @@ export function createNavigator(view: HTMLElement): Navigator {
 
   function go(place: number, opts: GoOptions = {}): void {
     if (!places[place]) return;
+    swipe.free();
     for (const cb of going) cb(place, opts);
     if (opts.instant || reduced.matches) {
       land();
@@ -184,7 +212,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   }
 
   /** Not left to the browser: Chromium drops a key between the last step of a smooth scroll and its scrollend. */
-  function slideTo(box: Element, top: number): void {
+  function slideTo(box: Element, top: number, toEnd: boolean): void {
     const to = clampTop(box, top);
     if (reduced.matches) {
       box.scrollTo({ top: to, behavior: 'instant' });
@@ -192,11 +220,12 @@ export function createNavigator(view: HTMLElement): Navigator {
     }
     if (slide?.box !== box) {
       const { scrollTop } = box;
-      slide = { box, to: scrollTop, at: scrollTop, shown: scrollTop, fresh: 0 };
+      slide = { box, to: scrollTop, at: scrollTop, shown: scrollTop, fresh: 0, toEnd };
       runSlide(slide);
     }
     slide.fresh += to - slide.to;
     slide.to = to;
+    slide.toEnd = toEnd;
   }
 
   function runSlide(own: Slide): void {
@@ -227,7 +256,8 @@ export function createNavigator(view: HTMLElement): Navigator {
     const top = slide.box.scrollTop;
     if (Math.abs(top - slide.shown) < 1) return false;
     slide.at = slide.shown = top;
-    slide.to = clampTop(slide.box, top + slide.fresh);
+    if (!slide.toEnd || !slide.fresh) slide.to = clampTop(slide.box, top + slide.fresh);
+    slide.fresh = slide.to - top;
     return true;
   }
 
@@ -242,7 +272,7 @@ export function createNavigator(view: HTMLElement): Navigator {
     const box = findScrollable(from, view, direction, topOf);
     if (!box) return false;
     const way = { line: LINE_PX, page: box.clientHeight * PAGE, end: box.scrollHeight }[by];
-    slideTo(box, topOf(box) + direction * way);
+    slideTo(box, topOf(box) + direction * way, by === 'end');
     return true;
   }
 
@@ -262,14 +292,22 @@ export function createNavigator(view: HTMLElement): Navigator {
   function onWheel(e: WheelEvent): void {
     const from = e.target as Element;
     if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || from.closest(OVERLAYS)) return;
-    if (!snapping) return land();
-    if (isZoomed()) return;
+    if (snapping && isZoomed()) return;
     const unit = [1, LINE_PX, view.clientHeight][e.deltaMode];
     const move = gesture.feed({
       delta: e.deltaY * unit,
       time: e.timeStamp,
-      canScroll: !!findScrollable(from, view, e.deltaY > 0 ? 1 : -1),
+      canScroll: snapping && !!findScrollable(from, view, e.deltaY > 0 ? 1 : -1),
     });
+    const goesOn = e.timeStamp - wheeled < PAUSE_MS;
+    wheeled = e.timeStamp;
+    if (!snapping) {
+      if (!flight) return;
+      // The fading rest of a gesture from before the flight does not end it.
+      if (!goesOn || move !== 'ignore') land();
+      else if (e.cancelable) e.preventDefault();
+      return;
+    }
     if (move === 'inside') return;
     e.preventDefault();
     if (move !== 'ignore') step(move);
@@ -279,6 +317,7 @@ export function createNavigator(view: HTMLElement): Navigator {
   function keep(): void {
     if (print.matches) return;
     kept = size();
+    swipe.free();
     snapping = isSnapping();
     makeRoomToPan();
     const spot = flight || snapping ? last : position;
@@ -300,13 +339,18 @@ export function createNavigator(view: HTMLElement): Navigator {
   }
 
   view.addEventListener('scroll', schedule, { passive: true });
-  view.addEventListener('touchmove', land, { passive: true });
+  view.addEventListener('touchstart', touch, { passive: true });
+  view.addEventListener('touchmove', touchMove, { passive: true });
+  for (const type of ['touchend', 'touchcancel'] as const) view.addEventListener(type, touchEnd, { passive: true });
   document.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('keydown', (e) => (tabbed = e.key === 'Tab'), { capture: true });
   document.addEventListener('focusin', (e) => {
-    const place = tabbed && snapping ? placeOf(e.target) : -1;
+    if (!tabbed) return;
     tabbed = false;
-    if (place < 0) return;
+    const floating = (e.target as Element).closest<HTMLElement>('[data-belongs-to]');
+    const place = floating ? Number(floating.dataset.belongsTo) : placeOf(e.target);
+    // Without snapping the browser scrolls there, but not for what floats over the page.
+    if (place < 0 || !(snapping || floating)) return;
     if (place !== current()) go(place);
     // The browser has scrolled there already. Its scroll event comes later, maybe after the next Tab.
     else announce();

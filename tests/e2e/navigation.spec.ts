@@ -557,14 +557,42 @@ test.describe('keys in a window of 400px with much more to show', () => {
     await expectPlace(page, 3);
   });
 
-  test('another pane does not go on with the scroll of the one before', async ({ page }) => {
-    await startInTallWindow(page);
-    await page.evaluate(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown' }));
-      document.querySelector<HTMLElement>('#tab-tools')!.click();
+  for (const [name, what] of [['tools', 'another pane'], ['hardware', 'the same pane, picked again,']] as const) {
+    test(`${what} does not go on with the scroll of a key before`, async ({ page }) => {
+      await startInTallWindow(page);
+      await page.evaluate((id) => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown' }));
+        document.querySelector<HTMLElement>(`#tab-${id}`)!.click();
+      }, name);
+      await expect(pane(page, name)).toBeVisible();
+      expect(await settled(page)).toBe(0);
     });
-    await expect(pane(page, 'tools')).toBeVisible();
+  }
+
+  /** Keys and jumps of the window in a single task, before a frame can move it. Jumps count from the end if negative. */
+  const inOneTask = (page: Page, steps: (string | number)[]) =>
+    win(page, 3).evaluate((box, all) => {
+      const end = box.scrollHeight - box.clientHeight;
+      for (const step of all) {
+        if (typeof step === 'string') document.dispatchEvent(new KeyboardEvent('keydown', { key: step }));
+        else box.scrollTo({ top: Object.is(step, -0) || step < 0 ? end + step : step, behavior: 'instant' });
+      }
+    }, steps);
+
+  test('Home and End reach the end from wherever something else scrolls it to', async ({ page }) => {
+    await startInTallWindow(page);
+    await inOneTask(page, [1000, 'End', 500]);
+    await settled(page);
+    expect(await rest(page, 3)).toBe(0);
+    await inOneTask(page, [500, 'Home', 1000]);
     expect(await settled(page)).toBe(0);
+    await expectPlace(page, 3);
+  });
+
+  test('the part of a key beyond the end does not count against the next one', async ({ page }) => {
+    await startInTallWindow(page);
+    await inOneTask(page, [-20, 'PageDown', -0, 'ArrowUp', 1000]);
+    expect(await settled(page)).toBe(960);
   });
 });
 
@@ -797,6 +825,26 @@ test.describe('without snapping', () => {
     expect(top).toBeLessThan(end - 100);
   });
 
+  test('the fading rest of a touchpad swipe does not end the way of a key', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const view = document.querySelector('#view')!;
+          let delta = 60;
+          const fade = setInterval(() => {
+            view.dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true, cancelable: true }));
+            if (delta === 48) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+            delta--;
+            if (delta) return;
+            clearInterval(fade);
+            resolve();
+          }, 16);
+        })
+    );
+    await expectPlace(page, LAST);
+  });
+
   test('a browser zoom that leaves too little height counts too', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await startAt(page, 3);
@@ -914,32 +962,98 @@ test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   /**
-   * Less than half a place needs a fling to get on, and there is none when the finger rests before it leaves. A slow
-   * machine looks like that, unless the events say themselves that they come `every` so many seconds.
+   * A finger moves through all `ys` in `ms` milliseconds. The browser takes the speed from the times of the events, and
+   * a slow machine sends them late, so they carry the times they should have come at.
    */
-  async function swipe(page: Page, from: number, distance: number, { steps = 10, x = 200, every = 0 } = {}) {
+  async function drag(page: Page, x: number, ys: number[], ms: number) {
     const client = await page.context().newCDPSession(page);
-    let time = Date.now() / 1000;
-    const send = (type: string, y?: number) =>
-      client.send('Input.dispatchTouchEvent', {
-        type: type as 'touchStart',
+    const began = Date.now();
+    const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', at: number, y?: number) => {
+      await new Promise((done) => setTimeout(done, began + at - Date.now()));
+      await client.send('Input.dispatchTouchEvent', {
+        type,
         touchPoints: y === undefined ? [] : [{ x, y }],
-        timestamp: every ? (time += every) : undefined,
+        timestamp: (began + at) / 1000,
       });
-    await send('touchStart', from);
-    for (let i = 1; i <= steps; i++) await send('touchMove', from - (distance * i) / steps);
-    await send('touchEnd');
+    };
+    for (const [i, y] of ys.entries()) await send(i ? 'touchMove' : 'touchStart', (ms * i) / (ys.length - 1), y);
+    await send('touchEnd', ms + 4);
+    await client.detach();
   }
 
-  test('one swipe is one place, however long it is', async ({ page }) => {
-    const besideWindow = 16;
-    await page.goto('/');
-    await swipe(page, 700, 450);
-    await expectPlace(page, 1);
-    await swipe(page, 780, 700, { x: besideWindow });
+  const line = (from: number, distance: number, steps = 10) =>
+    Array.from({ length: steps + 1 }, (_, i) => from - (distance * i) / steps);
+
+  const swipe = (page: Page, from: number, distance: number, { ms = 160, x = 200 } = {}) =>
+    drag(page, x, line(from, distance), ms);
+
+  const besideWindow = 16;
+
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    test.describe(`one swipe is one place at ${width}x${height}`, () => {
+      test.use({ viewport: { width, height } });
+
+      for (const ms of [40, 160, 400]) {
+        test(`in ${ms} ms, short and long, up and down`, async ({ page }) => {
+          await startAt(page, 2);
+          for (const share of [0.15, 0.5, 0.88]) {
+            await swipe(page, height - 12, share * height, { ms, x: besideWindow });
+            await expectPlace(page, 3);
+            await swipe(page, 60, -share * height, { ms, x: besideWindow });
+            await expectPlace(page, 2);
+          }
+        });
+      }
+
+      test('on a window that shows everything', async ({ page }) => {
+        await startAt(page, 5);
+        expect(await rest(page, 5)).toBeLessThanOrEqual(0);
+        const box = (await win(page, 5).boundingBox())!;
+        for (const ms of [40, 160, 400]) {
+          await swipe(page, box.y + box.height - 8, 0.45 * height, { ms });
+          await expectPlace(page, 6);
+          await swipe(page, 80, -0.45 * height, { ms, x: besideWindow });
+          await expectPlace(page, 5);
+          await swipe(page, box.y + 8, -0.45 * height, { ms });
+          await expectPlace(page, 4);
+          await page.keyboard.press('5');
+          await expectPlace(page, 5);
+        }
+      });
+    });
+  }
+
+  test('a second swipe counts from where the first one leads to', async ({ page }) => {
+    await startAt(page, 1);
+    await swipe(page, 800, 400, { ms: 80, x: besideWindow });
+    await swipe(page, 800, 400, { ms: 80, x: besideWindow });
+    await expectPlace(page, 3);
+    await swipe(page, 800, 400, { ms: 80, x: besideWindow });
+    await swipe(page, 60, -400, { ms: 80, x: besideWindow });
+    await expectPlace(page, 3);
+  });
+
+  test('a finger that comes back stays at the place', async ({ page }) => {
+    await startAt(page, 2);
+    await drag(page, besideWindow, [...line(800, 300), ...line(530, -200)], 600);
     await expectPlace(page, 2);
-    await swipe(page, 200, -450);
-    await expectPlace(page, 1);
+    await page.touchscreen.tap(besideWindow, 300);
+    await page.keyboard.press('5');
+    await expectPlace(page, 5);
+  });
+
+  test('a finger on a page that is on its way takes it over', async ({ page }) => {
+    await startAt(page, 1);
+    await page.keyboard.press('6');
+    await page.touchscreen.tap(besideWindow, 300);
+    await expectPlace(page, 6);
+    await page.keyboard.press('1');
+    await expect.poll(() => scrollTop(page), { intervals: [5] }).toBeLessThan(4000);
+    await swipe(page, 700, 200, { x: besideWindow });
+    await expect.poll(() => restingPlace(page)).toBeGreaterThan(1);
+    const place = await restingPlace(page);
+    await swipe(page, 700, 200, { x: besideWindow });
+    await expectPlace(page, Math.min(LAST, place + 1));
   });
 
   for (const [width, height] of [[390, 600], [390, 844], [360, 640]]) {
@@ -949,15 +1063,43 @@ test.describe('touch', () => {
       expect(await rest(page, 3)).toBeGreaterThan(100);
       while ((await rest(page, 3)) > 1) {
         const before = await rest(page, 3);
-        await swipe(page, 450, 300, { steps: 30 });
+        await swipe(page, 450, 300, { ms: 400 });
         await expectStill(page, 3);
         expect(await rest(page, 3)).toBeLessThan(before);
         await expectPlace(page, 3);
       }
-      await swipe(page, 450, 300, { every: 0.016 });
+      await swipe(page, 450, 300);
       await expectPlace(page, 4);
+      await swipe(page, 60, -300, { x: besideWindow });
+      await expectPlace(page, 3);
+      await swipe(page, height - 80, -150, { ms: 40 });
+      await expectStill(page, 3);
+      expect(await rest(page, 3)).toBeGreaterThan(100);
+      await expectPlace(page, 3);
     });
   }
+
+  test('a finger pans the enlarged page and leaves the place alone', async ({ page }) => {
+    await startAt(page, 2);
+    const top = await scrollTop(page);
+    const zoom = await page.context().newCDPSession(page);
+    const setZoom = async (scale: number) => {
+      await zoom.send('Emulation.setPageScaleFactor', { pageScaleFactor: scale });
+      await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBeCloseTo(scale);
+    };
+    const panned = () => page.evaluate(() => visualViewport!.offsetTop);
+    await setZoom(2);
+    const before = await panned();
+    await swipe(page, 380, 200, { ms: 400, x: besideWindow });
+    await expect.poll(panned).toBeGreaterThan(before + 60);
+    const after = await panned();
+    await swipe(page, 100, -100, { ms: 400, x: besideWindow });
+    await expect.poll(panned).toBeLessThan(after - 30);
+    expect(await scrollTop(page)).toBe(top);
+    await setZoom(1);
+    await swipe(page, 780, 400, { x: besideWindow });
+    await expectPlace(page, 3);
+  });
 });
 
 test.describe('layout', () => {
@@ -1048,7 +1190,7 @@ test.describe('navigator', () => {
   type Probe = { nav: Places; places: number[]; positions: number[]; times: number[] };
   type Win = Window & { probe: Probe };
 
-  const source = ['gesture', 'navigator']
+  const source = ['gesture', 'swipe', 'navigator']
     .map((name) => readFileSync(`src/scripts/site/${name}.ts`, 'utf8').replace(/^import .*;$/gm, ''))
     .join('\n');
   const script = ts.transpileModule(source, {

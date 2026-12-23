@@ -13,7 +13,7 @@ export interface Panes {
   readonly sidefact: string;
   /** False until a visitor picks one. */
   readonly projectChosen: boolean;
-  /** Also when the project that was shown already is picked for the first time. */
+  /** Also when the one that is shown already is picked again. */
   onChange(cb: (state: { place: PlaceId; pane: string }) => void): void;
 }
 
@@ -74,7 +74,13 @@ export function createPanes(root: ParentNode): Panes {
     if (group.active === item) return;
     group.active = item;
     render(group);
+    centre(item.control);
     announce(group);
+  }
+
+  /** On a touch screen the controls stand in one line that scrolls. `scrollIntoView` would move the page too. */
+  function centre({ parentElement: line, offsetLeft, offsetWidth }: HTMLElement): void {
+    line!.scrollTo({ left: offsetLeft - (line!.clientWidth - offsetWidth) / 2, behavior: 'instant' });
   }
 
   function announce({ place, active }: Group): void {
@@ -82,12 +88,10 @@ export function createPanes(root: ParentNode): Panes {
   }
 
   function pick(group: Group, item: Item): void {
-    if (group === projects && !chosen) {
-      chosen = true;
-      if (group.active === item) announce(group);
-    }
+    if (group === projects) chosen = true;
     if (group.place === 'sidefacts') musicWanted = false;
-    activate(group, item);
+    if (group.active === item) announce(group);
+    else activate(group, item);
     item.panel.closest('[data-win]')?.scrollTo({ top: 0, behavior: 'instant' });
   }
 

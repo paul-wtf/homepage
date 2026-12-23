@@ -36,13 +36,13 @@ test.describe('cluster in the homelab window', () => {
     await expect(stats.locator('dd')).toHaveText(['3/3', '168', '75', '15', '1.36 · RKE2']);
     const rows = w.locator('[data-cluster-nodes] li');
     await expect(rows).toHaveCount(3);
-    await expect(rows.nth(0).locator('.name')).toHaveText('server01');
+    await expect(rows.nth(0).locator('.name')).toHaveText('node-a');
     await expect(rows.nth(0).locator('.up')).toHaveText('up 3 Tage');
     await expect(rows.nth(2).locator('.up')).toHaveText('up 2 Tage');
     await expect(rows.nth(0).locator('.amount')).toHaveText('154 GB / 528 GB');
     await expect(rows.nth(0).locator('.dot')).toHaveAttribute('data-ready', 'true');
     await expect(rows.nth(0).locator('.dot')).toHaveCSS('background-color', 'rgb(166, 227, 161)');
-    await expect(rows.nth(0).locator('.track')).toHaveAttribute('aria-label', 'Speicher von server01: 154 GB von 528 GB belegt');
+    await expect(rows.nth(0).locator('.track')).toHaveAttribute('aria-label', 'Speicher von node-a: 154 GB von 528 GB belegt');
     const bars = await rows.locator('.bar').evaluateAll((els) => els.map((e) => (e as HTMLElement).style.width));
     expect(bars).toEqual(['29%', '56%', '73%']);
     await expect(w.locator('[data-cluster-total] .amount')).toHaveText('486 GB / 1,06 TB');
@@ -116,7 +116,7 @@ test.describe('cluster in the homelab window', () => {
     const rows = page.locator('.term .term-row');
     await expect(rows.filter({ hasText: 'nodes 3/3 · pods 168 · workloads 75 · dienste 15' })).toHaveCount(1);
     await expect(rows.filter({ hasText: 'kubernetes 1.36 · RKE2' })).toHaveCount(1);
-    await expect(rows.filter({ hasText: /^server01 +up 3 Tage +\[\|+ +\] +154 GB \/ 528 GB$/ })).toHaveCount(1);
+    await expect(rows.filter({ hasText: /^node-a +up 3 Tage +\[\|+ +\] +154 GB \/ 528 GB$/ })).toHaveCount(1);
     await expect(rows.filter({ hasText: /^gesamt +\[\|+ +\] +486 GB \/ 1,06 TB$/ })).toHaveCount(1);
     await expect(rows.filter({ hasText: 'cpu 75 °C · nvme 73 °C' })).toHaveCount(1);
   });

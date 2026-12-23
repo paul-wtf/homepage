@@ -320,7 +320,7 @@ test.describe('homelab', () => {
     await expect(server.locator('dt')).toHaveText(['load', 'cpu', 'speicher', 'uptime']);
     await expect(server.locator('dd')).toHaveText(['0.42', '7.5%', '38.1%', '158 Tage']);
     await expect(server.locator('svg.spark polyline')).toHaveCount(1);
-    await expect(page.locator('#homelab [data-cluster]')).toContainText('server03');
+    await expect(page.locator('#homelab [data-cluster]')).toContainText('node-c');
     await expect(page.locator('#homelab')).toContainText('Hosted bei TubeHosting');
 
     body = status({ server: { ...status().server, cpu_history: [] } });
@@ -594,7 +594,7 @@ test.describe('fit and contrast', () => {
     ];
     return status({
       projects: { linkhop: 'up', tidalwave: 'down', studyrun: 'up' },
-      cluster: cluster({ nodes_total: 5, nodes_ready: 5, nodes: ['server01', 'server02', 'server03', 'server04', 'server05'].map((n) => node(n)) }),
+      cluster: cluster({ nodes_total: 5, nodes_ready: 5, nodes: ['node-a', 'node-b', 'node-c', 'node-d', 'node-e'].map((n) => node(n)) }),
       week: week({
         artists: artists.map((name, i) => ({ name, count: 45 - i, image: 'https://img.test/a.svg' })),
         tracks: tracks.map(([track, artist], i) => ({ track, artist, count: 19 - i })),

@@ -34,9 +34,9 @@ export const cluster = (over: Record<string, unknown> = {}) => ({
   services: 15,
   kubernetes: { version: '1.36', distribution: 'RKE2' },
   nodes: [
-    node('server01'),
-    node('server02', { uptime_s: 283_616, storage_used: 177_507_315_712, storage_total: 316_967_923_712 }),
-    node('server03', { uptime_s: 199_955, storage_used: 154_977_693_696, storage_total: 211_181_367_296 }),
+    node('node-a'),
+    node('node-b', { uptime_s: 283_616, storage_used: 177_507_315_712, storage_total: 316_967_923_712 }),
+    node('node-c', { uptime_s: 199_955, storage_used: 154_977_693_696, storage_total: 211_181_367_296 }),
   ],
   storage_used: 486_277_197_824,
   storage_total: 1_056_492_826_624,

@@ -327,7 +327,7 @@ test.describe('live bar', () => {
           workloads: 60,
           services: 12,
           kubernetes: { version: '1.36', distribution: 'RKE2' },
-          nodes: [{ name: 'server01', ready: true, uptime_s: 172_800, storage_used: 100e9, storage_total: 500e9 }],
+          nodes: [{ name: 'node-a', ready: true, uptime_s: 172_800, storage_used: 100e9, storage_total: 500e9 }],
           storage_used: 100e9,
           storage_total: 500e9,
           cpu_temp_c: 55.0,
@@ -348,7 +348,7 @@ test.describe('live bar', () => {
     await expect(page.locator('#start [data-weather-line]')).toContainText('zuhause');
     await expect(page.locator('#homelab [data-server]')).toContainText('7.5%');
     await expect(page.locator('#homelab [data-cluster-stats]')).toContainText('3/3');
-    await expect(page.locator('#homelab [data-cluster]')).toContainText('server01');
+    await expect(page.locator('#homelab [data-cluster]')).toContainText('node-a');
     await tab(page, 'musik').click();
     await expect(pane(page, 'music')).toContainText('210 Scrobbles');
     await expect(pane(page, 'music')).toContainText('Kraftklub');

@@ -32,13 +32,15 @@ function savesData(): boolean {
 }
 
 /** Chromium gives a context to its own software renderer even where that is a major performance caveat. */
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render/i;
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render|apple software renderer/i;
 
 function rendererOf(options?: WebGLContextAttributes): string | null {
   const probe = document.createElement('canvas').getContext('webgl2', options);
   if (!probe) return null;
-  const names = probe.getExtension('WEBGL_debug_renderer_info');
-  const name = String(probe.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : probe.RENDERER));
+  let name = String(probe.getParameter(probe.RENDERER));
+  // Chromium and Safari hide the name behind the extension, and Firefox warns about it.
+  const names = name === 'WebKit WebGL' && probe.getExtension('WEBGL_debug_renderer_info');
+  if (names) name = String(probe.getParameter(names.UNMASKED_RENDERER_WEBGL));
   probe.getExtension('WEBGL_lose_context')?.loseContext();
   return name;
 }

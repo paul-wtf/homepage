@@ -480,6 +480,44 @@ test.describe('without a GPU', () => {
     }
   });
 
+  test('a browser that refuses the first probe gets it too', async ({ page }) => {
+    await page.addInitScript(() => {
+      const canvas = HTMLCanvasElement.prototype;
+      const { getContext } = canvas;
+      canvas.getContext = function (this: HTMLCanvasElement, type: string, options?: WebGLContextAttributes) {
+        return options?.failIfMajorPerformanceCaveat ? null : Reflect.apply(getContext, this, [type, options]);
+      } as typeof getContext;
+      const gl = WebGL2RenderingContext.prototype;
+      const { getParameter } = gl;
+      gl.getParameter = function (name) {
+        return name === 0x9246 ? 'a GPU' : getParameter.call(this, name);
+      };
+    });
+    await open(page);
+    const still = await drawn(page);
+    await page.waitForTimeout(700);
+    expect(await frames(page)).toBe(still);
+  });
+
+  test('a renderer that tells its name is not asked again', async ({ page }) => {
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const { getParameter, getExtension } = gl;
+      gl.getParameter = function (name) {
+        return name === gl.RENDERER ? 'Apple Software Renderer' : getParameter.call(this, name);
+      };
+      const asked: string[] = [];
+      Object.assign(window, { asked });
+      gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+        asked.push(name);
+        return Reflect.apply(getExtension, this, [name]);
+      } as typeof getExtension;
+    });
+    await open(page);
+    await drawn(page);
+    expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).not.toContain('WEBGL_debug_renderer_info');
+  });
+
   test('labels stand at their houses', async ({ page }) => {
     await open(page);
     await page.keyboard.press('2');

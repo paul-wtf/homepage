@@ -655,11 +655,13 @@ test.describe('fit and contrast', () => {
             .filter((e) => e.getBoundingClientRect().right > right)
             .map((e) => e.className || e.tagName);
         });
-      for (const id of ['about', 'projects', 'homelab']) expect(await escaped(id), `${id} at ${width}`).toEqual([]);
+      // Polled, because Chrome 149 gives the old positions in closed panes at the first look after a resize.
+      const stays = (id: string, name: string) => expect.poll(() => escaped(id), { message: `${name} at ${width}` }).toEqual([]);
+      for (const id of ['about', 'projects', 'homelab']) await stays(id, id);
       for (const place of ['setup', 'sidefacts'] as const) {
         for (const name of PANES[place]) {
           await page.locator(`#${place} [role="tab"][aria-controls="${name}"]`).click();
-          expect(await escaped(place), `${name} at ${width}`).toEqual([]);
+          await stays(place, name);
         }
       }
     }

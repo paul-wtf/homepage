@@ -268,7 +268,10 @@ test.describe('in forced colors', () => {
       [4, '#sidefacts [role="tab"]'],
     ] as const) {
       await visit(page, place);
-      for (const control of await page.locator(controls).all()) await expect(control).toHaveCSS('outline', /^1px solid/);
+      for (const control of await page.locator(controls).all()) {
+        await expect(control).toHaveCSS('outline-style', 'solid');
+        await expect(control).toHaveCSS('outline-width', '1px');
+      }
     }
     const color = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
     for (const [chosen, other] of [

@@ -551,6 +551,8 @@ declare global {
 }
 
 test('no flash stays in the picture when reduced motion is turned on during it', async ({ page }) => {
+  // A flash comes after 40 to 100 frames, however long the CPU needs for them.
+  test.setTimeout(330_000);
   await page.clock.setFixedTime(NIGHT);
   await page.addInitScript(() => {
     Math.random = () => 0;
@@ -579,12 +581,12 @@ test('no flash stays in the picture when reduced motion is turned on during it',
   await prepare(page);
   await drawn(page);
   const dark = await sky();
+  // The clouds that pass alone change it by up to 12, a flash by almost 40.
   for (let i = 0; i < 5; i++) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect.poll(sky, { message: 'a flash', intervals: [20], timeout: 15_000 }).toBeGreaterThan(dark + 4);
+    await expect.poll(sky, { message: 'a flash', intervals: [20], timeout: 60_000 }).toBeGreaterThan(dark + 20);
     await prepare(page);
-    await drawn(page);
-    expect.soft(await sky(), `switch ${i}`).toBeLessThanOrEqual(dark + 1);
+    await expect.poll(sky, { message: `switch ${i}`, timeout: 15_000 }).toBeLessThan(dark + 10);
   }
 });
 

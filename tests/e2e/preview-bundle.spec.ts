@@ -4,7 +4,7 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { test, expect, type Page } from '@playwright/test';
 
@@ -207,16 +207,23 @@ test('names the path it cannot use, without a stack trace', async () => {
   }
 });
 
-test('leaves nothing behind when the preload helper has changed', async () => {
-  const site = join(dir, 'site');
-  await mkdir(join(site, 'dist/_astro'), { recursive: true });
-  await mkdir(join(site, 'dist/en'));
-  await mkdir(join(site, 'scripts'));
-  await copyFile('scripts/preview-bundle.mjs', join(site, 'scripts/preview-bundle.mjs'));
-  for (const name of ['index.html', 'en/index.html', 'favicon.svg']) await writeFile(join(site, 'dist', name), '');
-  await writeFile(join(site, 'dist/_astro/page.js'), 'const __vite__mapDeps = 0;');
-  const out = join(site, 'bundle');
-  const script = join(site, 'scripts/preview-bundle.mjs');
-  await expect(run('node', [script, '--status', FIXTURE, '--out', out])).rejects.toThrow('preload helper of Vite');
-  expect(existsSync(out)).toBe(false);
-});
+for (const { name, file, content, message } of [
+  { name: 'the preload helper has changed', file: 'page.js', content: 'const __vite__mapDeps = 0;', message: 'preload helper of Vite' },
+  { name: 'the build has a folder it does not know', file: 'fonts/a.woff2', content: '', message: '_astro/fonts is a folder' },
+]) {
+  test(`leaves nothing behind when ${name}`, async () => {
+    const site = join(dir, dirname(file), 'site');
+    await mkdir(join(site, 'dist/_astro', dirname(file)), { recursive: true });
+    await mkdir(join(site, 'dist/en'));
+    await mkdir(join(site, 'scripts'));
+    await copyFile('scripts/preview-bundle.mjs', join(site, 'scripts/preview-bundle.mjs'));
+    for (const page of ['index.html', 'en/index.html', 'favicon.svg']) await writeFile(join(site, 'dist', page), '');
+    await writeFile(join(site, 'dist/_astro', file), content);
+    const out = join(site, 'bundle');
+    const script = join(site, 'scripts/preview-bundle.mjs');
+    const { stderr } = await run('node', [script, '--status', FIXTURE, '--out', out]).catch((e: { stderr: string }) => e);
+    expect(stderr).toContain(message);
+    expect(stderr.trim().split('\n')).toHaveLength(1);
+    expect(existsSync(out)).toBe(false);
+  });
+}

@@ -98,7 +98,9 @@ const icon = await readFile(join(dist, 'favicon.svg'), 'utf8');
 for (const { source, file } of PAGES) {
   files.set(file, toPage(await readFile(join(dist, source), 'utf8'), icon, script));
 }
-for (const name of await readdir(join(dist, '_astro'))) {
+for (const entry of await readdir(join(dist, '_astro'), { withFileTypes: true })) {
+  const { name } = entry;
+  if (entry.isDirectory()) fail(`dist/_astro/${name} is a folder, and the bundle can only hold the files next to it`);
   const convert = name.endsWith('.css') ? toStyle : name.endsWith('.js') ? toScript : null;
   const content = await readFile(join(dist, '_astro', name));
   files.set(join('_astro', name), convert ? convert(content.toString(), name) : content);

@@ -119,7 +119,7 @@ const t = ui[lang];
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
-  @container (max-width: 400px) {
+  @container (max-width: 25.8rem) {
     .cluster-table { grid-template-columns: 0.5rem max-content minmax(3rem, 1fr) max-content; }
     .cluster-nodes li { row-gap: 0.2rem; }
     .cluster .up { grid-column: 3 / 5; }
@@ -129,11 +129,19 @@ const t = ui[lang];
     .cluster-total .track { grid-column: 3; }
     .cluster-total .amount { grid-column: 4; }
   }
-  @container (max-width: 280px) {
+  @container (max-width: 18.1rem) {
     .cluster-table {
       grid-template-columns: 0.5rem max-content minmax(1.2rem, 1fr) max-content;
       column-gap: 0.5rem;
     }
+  }
+  @container (max-width: 14rem) {
+    .cluster-table { grid-template-columns: 0.5rem minmax(0, 1fr); }
+    .cluster .up { grid-column: 2; }
+    .cluster-nodes .track,
+    .cluster-nodes .amount,
+    .cluster-total > * { grid-column: 2; grid-row: auto; }
+    .cluster .amount { text-align: left; }
   }
   .cluster .temps {
     display: flex;

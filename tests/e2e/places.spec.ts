@@ -602,8 +602,9 @@ test.describe('fit and contrast', () => {
     });
   };
 
-  for (const path of ['/', '/en']) {
-    test(`no window of ${path} scrolls inside at 1440x900`, async ({ page }) => {
+  for (const [path, width, height] of [['/', 1440, 900], ['/en', 1440, 900], ['/', 1920, 1080], ['/en', 1920, 1080]] as const) {
+    test(`no window of ${path} scrolls inside at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
       await mockStatus(page, full());
       await page.goto(path);
       await expect(page.locator('[data-week-tracks] li')).toHaveCount(5);

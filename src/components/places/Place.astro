@@ -34,8 +34,8 @@ const lang = toLang(Astro.currentLocale);
       scroll-margin-top: 0;
     }
   }
-  /* A viewport of 560px without the bar and the frame. */
-  @container view (min-height: 506px) {
+  /* A viewport of 560px without the bar and the frame, more with larger text. */
+  @container view (min-height: 32.6rem) {
     section {
       height: 100cqh;
       grid-template-rows: minmax(0, 1fr);

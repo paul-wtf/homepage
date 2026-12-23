@@ -40,9 +40,10 @@ const t = ui[lang];
     display: flex;
     flex-direction: column;
     gap: 12px;
-    width: min(520px, 42cqw);
+    width: min(max(520px, 33.5rem), 42cqw);
     min-width: 0;
-    padding: 14px 22px 20px;
+    --side: 22px;
+    padding: 14px var(--side) 20px;
     border-radius: var(--r-window);
   }
   /* Centred, the tabs would move away from the pointer with each change of height. */
@@ -51,8 +52,10 @@ const t = ui[lang];
     align-self: start;
     margin-top: var(--drop);
   }
-  @container view (min-height: 506px) {
+  @container view (min-height: 32.6rem) {
     .win {
+      /* With a plain color Chromium leaves out the picture above the window when it draws without a GPU. */
+      background: linear-gradient(var(--base), var(--base));
       max-height: calc(100% - var(--drop, 0px));
       overflow: hidden auto;
       scrollbar-color: var(--surface1) transparent;
@@ -60,12 +63,17 @@ const t = ui[lang];
     }
     .win > * { flex-shrink: 0; }
   }
+  /* Forced colors leave out a gradient. */
+  @media (forced-colors: active) {
+    .win { background: Canvas; }
+  }
   .win:focus-visible { border-radius: var(--r-window); }
   .win .top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.5rem 1rem;
   }
   .win .path {
     color: var(--overlay2);
@@ -127,6 +135,7 @@ const t = ui[lang];
     color: var(--subtext1);
     font: inherit;
     font-size: 0.76rem;
+    overflow-wrap: anywhere;
     cursor: pointer;
     transition:
       color var(--dur-fast) var(--ease),
@@ -143,24 +152,43 @@ const t = ui[lang];
   }
   .win :is(.tabs, .houses) button[hidden] { display: none; }
 
+  @media (pointer: coarse) {
+    .win :is(.tabs button, .houses button, .next) { position: relative; }
+    .win :is(.tabs button, .houses button, .next)::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - 44px) / 2) -0.15rem;
+    }
+    /* Rows as high as a finger needs would fill the window of a phone, so the houses share one that scrolls. */
+    .win .houses {
+      position: relative;
+      flex-wrap: nowrap;
+      margin: -3px calc(-1 * var(--side)) -10px;
+      padding: 10px var(--side);
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .win .houses button { flex-shrink: 0; }
+  }
+
   html:not(.js) .panes > * + * { margin-top: 2rem; }
   html.js .panes:not([data-ready]) > :not(:first-child) { display: none; }
 
   @media (max-width: 860px) {
     .win {
       width: 100%;
-      padding: 14px 16px 18px;
+      --side: 16px;
+      padding-bottom: 18px;
     }
     .win:has(> .panes) { --drop: 0px; }
   }
   /* The picture keeps the upper part, also where only the wallpaper is, so that nothing moves when it comes. */
   @media (max-width: 860px) {
-    @container view (min-height: 506px) {
+    @container view (min-height: 32.6rem) {
       .win {
         align-self: end;
         max-height: 54cqh;
-        /* With a plain color Chromium leaves out the picture above the window when it draws without a GPU. */
-        background: linear-gradient(var(--base), var(--base));
       }
       /* Without a fixed height the tabs at its top would move with each pane. */
       .win:has(> .panes) {

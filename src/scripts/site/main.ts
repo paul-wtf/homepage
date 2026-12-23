@@ -109,6 +109,12 @@ function arrive(place: number): void {
   history.replaceState({ place }, '');
 }
 
+/** A key or a swipe moves the page but not the focus, so a screen reader would say nothing. */
+function tell(place: number): void {
+  const heading = document.querySelector(`#${PLACES[place]} :is(h1, h2)`)!;
+  document.querySelector('[data-place-status]')!.textContent = heading.textContent;
+}
+
 function follow({ text, place, ...opts }: Target, instant = false): void {
   nav.go(place, { ...opts, instant });
   if (text) overlays.openText(text);
@@ -152,7 +158,8 @@ panes.onChange(nav.endSlide);
 arrive(nav.current);
 if (left !== undefined && left !== start?.place) nav.go(left, { instant: true });
 else if (start) follow(start, true);
+nav.onChange(tell);
 bindKeys(nav, overlays);
+bindKeyboard();
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
 bindLandscape(nav, panes, overlays);
-bindKeyboard();

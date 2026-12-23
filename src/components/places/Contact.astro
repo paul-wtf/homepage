@@ -80,7 +80,7 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
     max-width: 100%;
     margin-bottom: 1.6rem;
     color: var(--ink);
-    font-size: clamp(1.6rem, 6.4vw, 6rem);
+    font-size: clamp(min(1.6rem, 7.8vw), 6.4vw, 6rem);
     font-weight: 800;
     letter-spacing: -0.055em;
     line-height: 1.1;
@@ -153,13 +153,18 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
   .copy:hover { color: var(--text); }
   .copy.copied { color: var(--green); }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 67.5em) {
     .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .gpg { grid-column: 1 / -1; }
   }
-  @media (max-width: 860px) {
+  @media (max-width: 53.75em) {
     .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cards > [data-contact='youtube'] { grid-column: 1 / -1; }
+  }
+  @media (max-width: 19.9em) {
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    .gpg { flex-direction: column; }
+    .copy { padding: 0.8rem 1rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .copy { transition: none; }

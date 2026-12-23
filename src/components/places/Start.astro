@@ -20,7 +20,7 @@ const lang = toLang(Astro.currentLocale);
   }
   h1 {
     color: var(--ink);
-    font-size: clamp(2.8rem, min(8.4vw, 13svh), 8rem);
+    font-size: clamp(min(2.8rem, 17vw), min(8.4vw, 13svh), 8rem);
     font-weight: 800;
     letter-spacing: -0.055em;
     line-height: 0.96;
@@ -33,6 +33,7 @@ const lang = toLang(Astro.currentLocale);
   p {
     margin: 0;
     max-width: 44ch;
+    overflow-wrap: anywhere;
     color: var(--ink);
     font-weight: 500;
   }
@@ -45,7 +46,7 @@ const lang = toLang(Astro.currentLocale);
     margin-top: 0.8rem;
     font-size: 0.9rem;
   }
-  @media (min-width: 961px) {
+  @media (width > 60em) {
     .weather { display: none; }
   }
   @media (max-width: 860px) {

@@ -47,7 +47,8 @@
      --viewport-top wird von der Bar auf deren Höhe überschrieben —
      die Bar ERSETZT die obere Rahmenkante (wie auf dem Desktop). */
   --frame: 10px;
-  --bar-h: 44px;
+  --bar-row: max(44px, 2.4rem);
+  --bar-h: var(--bar-row);
   --viewport-r: 16px;
   --viewport-top: var(--frame);
 
@@ -152,6 +153,8 @@
 
 html {
   scrollbar-color: var(--surface1) var(--crust);
+  /* 15.5px, unless the visitor has set another size in the browser. */
+  font-size: 96.875%;
 }
 
 html, body {
@@ -160,7 +163,6 @@ html, body {
   min-height: 100vh;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 15.5px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -210,6 +212,24 @@ body {
   .window,
   .window--focusable,
   .window.is-focus { transition: none; }
+}
+
+/* The system replaces backgrounds and drops shadows, so neither an edge nor what is chosen would show. */
+@media (forced-colors: active) {
+  :is(.window, .overlay-window, .launcher-box, .theme-menu, .popout, .scene-label):not(:focus-visible) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']) {
+    background: Highlight !important;
+    forced-color-adjust: none;
+  }
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']),
+  :is([aria-current='true'], [aria-selected='true'], [aria-pressed='true'], [aria-checked='true']) * {
+    color: HighlightText !important;
+  }
+  .cluster :is(.dot, .track),
+  .theme-picker :is(.swatch, .dot) { forced-color-adjust: none; }
 }
 
 html:not(.js) :is(button, .js-only) { display: none !important; }

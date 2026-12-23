@@ -74,6 +74,21 @@ const t = ui[lang].nav;
      html:root schlägt das :root-Default aus tokens.css unabhängig
      von der Bundle-Reihenfolge. */
   html:root { --viewport-top: var(--bar-h); }
+  /* No phone is that narrow, but with large text the bar needs two rows. */
+  @media (max-width: 19.9em) {
+    html:root { --bar-h: calc(2 * var(--bar-row)); }
+  }
+
+  /* A finger may miss the pill, as long as it is on the bar. */
+  @media (pointer: coarse) {
+    #top-nav :is(.brand, ul a, .live-w, .search, .theme-btn, .langs a) { position: relative; }
+    #top-nav :is(.brand, ul a, .live-w, .search, .theme-btn, .langs a)::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - var(--bar-row)) / 2) calc(var(--pill-gap, 0px) / -2);
+    }
+    #top-nav .theme-menu button { min-height: 44px; }
+  }
 </style>
 
 <style>
@@ -304,7 +319,7 @@ const t = ui[lang].nav;
 
   /* Labels bleiben per sr-only-Clip im Accessibility-Tree — die Nummer
      allein ist aria-hidden. */
-  @media (max-width: 1180px) {
+  @media (max-width: 73.75em) {
     ul a .label,
     .search .label {
       position: absolute;
@@ -319,17 +334,27 @@ const t = ui[lang].nav;
     ul a { padding: 0.28rem 0.55rem; }
     ul a .num { font-size: 0.82rem; }
   }
-  @media (max-width: 640px) {
+  @media (max-width: 40em) {
     .brand,
     .langs .here { display: none; }
   }
-  @media (max-width: 480px) {
+  @media (max-width: 30em) {
     nav { gap: 0.4rem; }
-    ul { gap: 0.1rem; }
+    ul {
+      --pill-gap: clamp(4px, (100vw - 296px) / 6, 0.8rem);
+      gap: var(--pill-gap);
+    }
     ul a { padding: 0.28rem 0.4rem; }
     .right { gap: 0.2rem; }
     .search { padding: 0.28rem 0.35rem; }
     .clock { display: none; }
+  }
+  @media (max-width: 19.9em) {
+    nav {
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    .right { margin-left: auto; }
   }
 </style>
 

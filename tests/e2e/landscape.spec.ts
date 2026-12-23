@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { ui } from '../../src/data/ui';
 import { createOrbit } from '../../src/scripts/scene/orbit';
@@ -17,6 +18,8 @@ const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SIZE_LIMIT = 184_320;
 
+/** Without the setting nginx compresses at level 1. */
+const GZIP_LEVEL = Number(readFileSync('nginx.conf', 'utf8').match(/^\s*gzip_comp_level (\d);/m)?.[1] ?? 1);
 test.use({ viewport: { width: 960, height: 640 } });
 test.beforeEach(async ({ page }) => mockStatus(page));
 
@@ -129,9 +132,9 @@ test.describe('loading', () => {
     }, urls);
     expect(early).toEqual([]);
     let size = 0;
-    for (const url of urls) size += gzipSync(await (await page.request.get(url)).body(), { level: 9 }).length;
-    test.info().annotations.push({ type: 'scene size', description: `${size} of ${SIZE_LIMIT} bytes` });
-    expect(size).toBeLessThanOrEqual(SIZE_LIMIT);
+    for (const url of urls) size += gzipSync(await (await page.request.get(url)).body(), { level: GZIP_LEVEL }).length;
+    test.info().annotations.push({ type: 'scene size', description: `${size} of ${SIZE_LIMIT} bytes at level ${GZIP_LEVEL}` });
+    expect(size, `at gzip level ${GZIP_LEVEL}`).toBeLessThanOrEqual(SIZE_LIMIT);
   });
 
   test('the 404 page keeps the wallpaper', async ({ page }) => {

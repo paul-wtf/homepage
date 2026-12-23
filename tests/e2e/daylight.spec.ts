@@ -3,8 +3,9 @@ import { lightAt, sunTimes, type Light } from '../../src/scripts/scene/daylight'
 import type { Weather } from '../../src/scripts/live/status';
 
 const at = (h: number, m = 0) => h * 60 + m;
-// The sunrise and sunset the light keyframes are drawn for, so that no stretching happens.
+// The sunrise and sunset the light keyframes are drawn for.
 const KEY = { rise: at(7, 24), set: at(16, 42) };
+const SHORTEST = { rise: at(8, 20), set: at(15, 50) };
 const JUNE = { rise: at(5, 15), set: at(21, 15) };
 const DECEMBER = { rise: at(7, 55), set: at(16, 20) };
 
@@ -70,15 +71,19 @@ test.describe('lightAt', () => {
     expect(half.stars).toBeCloseTo(0.575);
   });
 
-  test('stretches the keyframes to the real sunrise and sunset', () => {
-    for (const sun of [JUNE, DECEMBER]) {
-      expect(lightAt(sun.rise, sun)).toEqual(lightAt(KEY.rise, KEY));
-      expect(lightAt(sun.set, sun)).toEqual(lightAt(KEY.set, KEY));
+  test('dawn and dusk last as long as in the keyframes, however long the day is', () => {
+    const colours = (minutes: number, sun: typeof KEY) => ({ ...lightAt(minutes, sun), sun: null });
+    for (const sun of [JUNE, DECEMBER, SHORTEST]) {
+      for (let m = -120; m <= 180; m += 6) {
+        expect(colours(sun.rise + m, sun), `sunrise ${m}`).toEqual(colours(KEY.rise + m, KEY));
+        expect(colours(sun.set - m, sun), `sunset ${-m}`).toEqual(colours(KEY.set - m, KEY));
+      }
     }
   });
 
-  test('noon is full day in June and in December', () => {
-    for (const sun of [JUNE, DECEMBER]) expect(lightAt(at(12), sun)).toMatchObject(DAY);
+  test('noon is full day in June and in December, and a June sky stays blue until the evening', () => {
+    for (const sun of [JUNE, DECEMBER, SHORTEST]) expect(lightAt(at(12), sun)).toMatchObject(DAY);
+    for (const hour of [8, 10, 14, 16, 18]) expect(lightAt(at(hour), JUNE), `${hour}:00`).toMatchObject(DAY);
   });
 
   test('21:00 in June is not night', () => {
@@ -93,7 +98,7 @@ test.describe('lightAt', () => {
   });
 
   test('changes without a jump through the whole day and over midnight', () => {
-    for (const sun of [JUNE, DECEMBER]) {
+    for (const sun of [JUNE, DECEMBER, SHORTEST]) {
       for (let m = 0; m < 1440; m++) {
         const a = lightAt(m, sun);
         const b = lightAt((m + 1) % 1440, sun);

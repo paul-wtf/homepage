@@ -20,7 +20,6 @@ export interface SunTimes {
 
 type Rgb = [number, number, number];
 
-const DAY_MINUTES = 24 * 60;
 const at = (hours: number, minutes = 0) => hours * 60 + minutes;
 
 // Mid-month clock times in Europe/Berlin, January first.
@@ -71,32 +70,28 @@ const LATE_DUSK = { top: rgb('#15152a'), low: rgb('#46395c'), key: rgb('#b3cfe8'
 /** The sunrise and sunset the keyframes are drawn for. */
 export const KEYFRAME_SUN: SunTimes = { rise: at(7, 24), set: at(16, 42) };
 
-const KEYFRAMES: [number, typeof NIGHT][] = [
-  [0, NIGHT],
+type Keyframe = [minutes: number, light: typeof NIGHT];
+
+const MORNING: Keyframe[] = [
   [at(6, 36), NIGHT],
   [at(8), DAWN],
   [at(10), DAY],
+];
+const EVENING: Keyframe[] = [
   [at(14), DAY],
   [at(16), DUSK],
   [at(17, 36), LATE_DUSK],
   [at(18, 36), NIGHT],
-  [DAY_MINUTES, NIGHT],
 ];
 
-const stretch = (m: number, from: number, to: number, start: number, end: number) =>
-  start + ((m - from) / (to - from)) * (end - start);
-
-function keyframeMinutes(minutes: number, { rise, set }: SunTimes): number {
-  if (minutes < rise) return stretch(minutes, 0, rise, 0, KEYFRAME_SUN.rise);
-  if (minutes < set) return stretch(minutes, rise, set, KEYFRAME_SUN.rise, KEYFRAME_SUN.set);
-  return stretch(minutes, set, DAY_MINUTES, KEYFRAME_SUN.set, DAY_MINUTES);
-}
-
 export function lightAt(minutes: number, sun: SunTimes): Light {
-  const m = keyframeMinutes(minutes, sun);
-  const next = KEYFRAMES.findIndex(([time], i) => i > 0 && m <= time);
-  const [from, a] = KEYFRAMES[next - 1];
-  const [to, b] = KEYFRAMES[next];
+  const morning = minutes < (sun.rise + sun.set) / 2;
+  const frames = morning ? MORNING : EVENING;
+  const shifted = minutes + (morning ? KEYFRAME_SUN.rise - sun.rise : KEYFRAME_SUN.set - sun.set);
+  const m = Math.min(frames[frames.length - 1][0], Math.max(frames[0][0], shifted));
+  const next = frames.findIndex(([time], i) => i > 0 && m <= time);
+  const [from, a] = frames[next - 1];
+  const [to, b] = frames[next];
   const t = (m - from) / (to - from);
   return {
     top: mixHex(a.top, b.top, t),

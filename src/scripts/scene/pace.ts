@@ -6,6 +6,31 @@ const FIRST_WAIT = 8;
 /** A step up has held after so many fast batches, about ten seconds, and the doubling starts anew. */
 const HELD = 12;
 
+/** 60 frames per second, in milliseconds. */
+const FRAME = 1000 / 60;
+/** How much earlier the next frame of a screen with 60 Hz can come. */
+const EARLY = 2;
+
+/**
+ * Tells for each frame of the screen whether to draw it: every one while something is `moving` and on a screen of up to
+ * 60 Hz, otherwise those nearest to 60 per second.
+ */
+export function createCap(): (now: number, moving: boolean) => boolean {
+  let seen = -Infinity;
+  let due = 0;
+  return (now, moving) => {
+    const step = now - seen;
+    seen = now;
+    if (moving || step > FRAME - EARLY) {
+      due = now + FRAME;
+      return true;
+    }
+    if (now < due - step / 2) return false;
+    due += FRAME;
+    return true;
+  };
+}
+
 export interface Pace {
   /** Factor for the resolution. */
   quality: number;

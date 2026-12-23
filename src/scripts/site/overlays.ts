@@ -19,6 +19,7 @@ export interface Overlays {
   openTerminal(line?: string, run?: boolean): void;
   toggleTerminal(): void;
   closeTop(): boolean;
+  onLock(cb: (locked: boolean) => void): void;
   readonly blocking: boolean;
 }
 
@@ -156,6 +157,7 @@ export function createOverlays(nav: Navigator, entries: () => LauncherEntry[]): 
       else return false;
       return true;
     },
+    onLock: lock.onChange,
     get blocking() {
       return launcher.isOpen() || text.open || lock.isLocked();
     },

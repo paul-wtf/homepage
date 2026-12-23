@@ -4,7 +4,7 @@ import { createRig, VILLAGE, YARD } from './camera';
 import { createKit, type Anchor, type Kit, type Part, type Spot } from './kit';
 import type { SceneValues } from './mapping';
 import type { TextBox } from './orbit';
-import { FULL_PACE, nextPace, withoutTrial } from './pace';
+import { createCap, FULL_PACE, nextPace, withoutTrial } from './pace';
 import { buildPlant } from './plant';
 import { buildReservoir } from './reservoir';
 import { buildRoom } from './room';
@@ -67,6 +67,8 @@ export interface SceneHandle {
   room(box: Box | null): void;
   /** Where the text on the start stands. Sun and moon keep clear of it, and the sky behind it gets darker. */
   text(box: TextBox): void;
+  /** While it is frozen a frame is drawn only for a new size. */
+  freeze(on: boolean): void;
   dispose(): void;
 }
 
@@ -155,6 +157,10 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   let last = 0;
   let disposed = false;
   let warm = false;
+  let frozen = false;
+  /** Something has changed or the camera moves, so the next frame of the screen is drawn in any case. */
+  let wanted = false;
+  const isDue = createCap();
   let resizes: ResizeObserver | null = null;
 
   function dispose(): void {
@@ -306,7 +312,12 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   }
 
   function request(): void {
-    if (raf || disposed || !warm || document.visibilityState !== 'visible') return;
+    wanted = true;
+    goOn();
+  }
+
+  function goOn(): void {
+    if (raf || disposed || !warm || frozen || document.visibilityState !== 'visible') return;
     raf = requestAnimationFrame(frame);
   }
 
@@ -332,6 +343,8 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
 
   function frame(now: number): void {
     raf = 0;
+    if (!isDue(now, wanted)) return goOn();
+    wanted = false;
     const gap = last ? now - last : 0;
     last = now;
     const dt = Math.min(MAX_STEP, gap / 1000);
@@ -342,7 +355,8 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
       const moving = rig.update(dt);
       if (alive) for (const part of parts) part.tick?.(dt, rig.position);
       draw();
-      if (moving || alive) request();
+      if (moving) request();
+      else if (alive) goOn();
       else if (!raf) last = 0;
     });
   }
@@ -505,6 +519,11 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
       text = box;
       arrange();
       request();
+    },
+    freeze(on) {
+      frozen = on;
+      if (on) rest();
+      else request();
     },
     dispose,
   };

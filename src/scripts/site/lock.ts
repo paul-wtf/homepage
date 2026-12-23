@@ -7,6 +7,7 @@ const CLOCK_MS = 1000;
 export interface Lock {
   now(): void;
   isLocked(): boolean;
+  onChange(cb: (locked: boolean) => void): void;
 }
 
 export function createLock(): Lock {
@@ -16,6 +17,7 @@ export function createLock(): Lock {
   const track = el?.querySelector<HTMLElement>('[data-lock-track]');
   const trackText = el?.querySelector<HTMLElement>('[data-lock-track-text]');
   const html = document.documentElement;
+  const listeners: ((locked: boolean) => void)[] = [];
 
   let locked = false;
   let clock = 0;
@@ -39,6 +41,11 @@ export function createLock(): Lock {
     el.hidden = false;
     html.classList.add('is-locked');
     el.focus({ preventScroll: true });
+    announce();
+  }
+
+  function announce(): void {
+    for (const cb of listeners) cb(locked);
   }
 
   function unlock(e: Event): void {
@@ -51,6 +58,7 @@ export function createLock(): Lock {
     html.classList.remove('is-locked');
     if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     before = null;
+    announce();
   }
 
   // On window, so the unlocking key is swallowed before any document listener sees it.
@@ -60,5 +68,5 @@ export function createLock(): Lock {
     if (locked) render();
   });
 
-  return { now: lock, isLocked: () => locked };
+  return { now: lock, isLocked: () => locked, onChange: (cb) => void listeners.push(cb) };
 }

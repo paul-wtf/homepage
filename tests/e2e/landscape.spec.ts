@@ -583,6 +583,28 @@ test.describe('resolution', () => {
 
 test.describe('sun and moon', () => {
   /** The lines of the text on the start with each weather, in pixels of the canvas. */
+test('on a fast screen the picture at rest gets 60 frames a second, and all of them while the camera moves', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 300 });
+  await openPaced(page);
+  const count = (gap: number, frames: number, sway = false) =>
+    page.evaluate(([gap, frames, sway]) => {
+      const { render } = window.__scene!.info;
+      const before = render.frame;
+      for (let i = 0; i < frames; i++) {
+        if (sway) window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: i % 2 ? 0 : innerWidth }));
+        window.frame(gap);
+      }
+      return render.frame - before;
+    }, [gap, frames, sway] as const);
+  // The camera comes to rest first.
+  await count(16.7, 120);
+  expect(await count(1000 / 60, 60), 'at 60 Hz').toBe(60);
+  const slow = await count(1000 / 120, 120);
+  expect(slow, 'at 120 Hz').toBeGreaterThanOrEqual(59);
+  expect(slow, 'at 120 Hz').toBeLessThanOrEqual(61);
+  expect(await count(1000 / 120, 60, true), 'at 120 Hz, moving').toBe(60);
+});
+
   const lines = (page: Page, weathers: string[]) =>
     page.evaluate((texts) => {
       const { left, top } = document.querySelector('[data-scene-canvas]')!.getBoundingClientRect();

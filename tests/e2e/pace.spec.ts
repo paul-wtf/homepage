@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { FULL_PACE, nextPace, withoutTrial, type Pace } from '../../src/scripts/scene/pace';
+import { createCap, FULL_PACE, nextPace, withoutTrial, type Pace } from '../../src/scripts/scene/pace';
 
 const LOWEST = 0.75;
 const BATCH = 50;
@@ -137,4 +137,48 @@ test('a new size takes back a step up that is still on trial', () => {
 
 test('one long frame changes nothing', () => {
   expect(new Set(qualities((_, frame) => (frame === 60 ? 9000 : 16.7)))).toEqual(new Set([1]));
+});
+
+/** The times of the frames that are drawn, when the screen shows one every `step(i)` milliseconds. */
+function drawn(step: (i: number) => number, count: number, moving = false): number[] {
+  const isDue = createCap();
+  const times: number[] = [];
+  let now = 1000;
+  for (let i = 0; i < count; i++) {
+    now += step(i);
+    if (isDue(now, moving)) times.push(now);
+  }
+  return times;
+}
+const gapsOf = (times: number[]) => times.slice(1).map((time, i) => time - times[i]);
+
+test('a screen of about 60 Hz gets every frame, also one that comes a little early', () => {
+  const jitter = [0, 1.2, -1.2, 0.4, -0.9, 0.5];
+  for (const rate of [30, 50, 59.94, 60, 60.3, 61]) {
+    expect(drawn(() => 1000 / rate, 20_000), `${rate} Hz`).toHaveLength(20_000);
+    expect(drawn((i) => 1000 / rate + jitter[i % jitter.length], 20_000), `${rate} Hz with jitter`).toHaveLength(20_000);
+  }
+  expect(drawn((i) => (i % 3 ? 17 : 16), 20_000), 'whole milliseconds').toHaveLength(20_000);
+});
+
+for (const rate of [75, 90, 120, 144, 165, 240]) {
+  test(`at ${rate} Hz it draws 60 frames a second at rest, and all of them while the camera moves`, () => {
+    const seconds = 60;
+    const times = drawn(() => 1000 / rate, seconds * rate);
+    expect(times.length).toBeLessThanOrEqual(60 * seconds + 1);
+    expect(times.length).toBeGreaterThan(59 * seconds);
+    expect(drawn(() => 1000 / rate, seconds * rate, true)).toHaveLength(seconds * rate);
+
+    const gaps = gapsOf(times);
+    let pace: Pace = FULL_PACE;
+    for (let i = 0; i + BATCH <= gaps.length; i += BATCH) {
+      pace = nextPace(pace, gaps.slice(i, i + BATCH), LOWEST);
+      expect(pace.quality, 'skipped frames are no slow ones').toBe(1);
+    }
+  });
+}
+
+test('at 120 Hz it draws every second frame, evenly', () => {
+  const gaps = gapsOf(drawn(() => 1000 / 120, 12_000));
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.01);
 });

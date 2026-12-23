@@ -66,6 +66,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   let labels: Labels | null = null;
   let position = nav.current;
   let moved = -Infinity;
+  let locked = false;
   let preview: WallpaperPreview | null = null;
 
   function show(): void {
@@ -110,6 +111,10 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
     position = p;
     scene?.position(p);
   });
+  overlays.onLock((now) => {
+    locked = now;
+    scene?.freeze(now);
+  });
   subscribe(show);
   window.addEventListener(WALLPAPER_PREVIEW_EVENT, (e) => {
     preview = (e as CustomEvent<WallpaperPreview | null>).detail;
@@ -131,6 +136,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
     () => performance.now() - moved < STILL,
     (ready) => {
       scene = ready;
+      scene.freeze(locked);
       paint();
       scene.position(position);
       labels = createLabels({

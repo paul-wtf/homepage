@@ -156,7 +156,7 @@ test.describe('loading', () => {
 
 test.describe('building', () => {
   /** The browser is idle only when the test says so. */
-  async function openBusy(page: Page) {
+  async function openBusy(page: Page, path = '/?debug') {
     await prepare(page);
     await page.addInitScript(() => {
       let queue: IdleRequestCallback[] = [];
@@ -168,7 +168,7 @@ test.describe('building', () => {
         return due.length;
       };
     });
-    await page.goto('/?debug');
+    await page.goto(path);
     await idleUntil(page, 'loading');
   }
   const idleUntil = (page: Page, state: string) =>
@@ -217,6 +217,47 @@ test.describe('building', () => {
     });
     expect(await isBuilt(page)).toBe(false);
     await idleUntil(page, 'on');
+  });
+
+  test('the project buttons stay until the picture is there, then the labels take over', async ({ page }) => {
+    const labels = page.locator('[data-labels-layer] button');
+    await openBusy(page, '/?debug#projects');
+    await expectPlace(page, 2);
+    await build(page);
+    await expect(labels).not.toHaveCount(0);
+    await expect(houses(page)).toBeVisible();
+    await expect(labels.filter({ visible: true })).toHaveCount(0);
+
+    const pointers = await page.evaluate(() => {
+      const view = document.querySelector<HTMLElement>('#view')!;
+      const seen = new Set<string>();
+      for (let x = 20; x < innerWidth; x += 10) {
+        for (let y = 60; y < innerHeight; y += 10) {
+          const target = document.elementFromPoint(x, y)!;
+          target.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true }));
+          seen.add(view.style.cursor);
+        }
+      }
+      return [...seen];
+    });
+    expect(pointers).toEqual(['']);
+
+    await houses(page).locator('button').last().focus();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement!.closest('[data-labels-layer]'))).toBe(false);
+    }
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    await page.locator('[data-house="studyrun"]').focus();
+    await expect(html(page)).toHaveAttribute('data-scene', 'loading');
+
+    await idleUntil(page, 'on');
+    await expect(houses(page)).toBeHidden();
+    await expect(page.locator('[data-label="project:studyrun"]')).toBeFocused();
+    await expect(labels.filter({ visible: true })).toHaveCount(await labels.count());
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-project-pane="studyrun"] h3')).toBeVisible();
   });
 
   test('ends when the context is lost in between', async ({ page }) => {

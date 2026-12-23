@@ -53,7 +53,10 @@ interface Offset {
 
 const root = () => document.documentElement;
 
-/** The names in front of the picture. While there is room for them they replace the project buttons in the window. */
+/**
+ * The names in front of the picture. From its first frame on they replace the project buttons in the window, while there
+ * is room for them.
+ */
 export function createLabels({ view, projects, title, locale, isStill, onPick, onRoom }: Options): Labels {
   const place = (id: PlaceId) => {
     const section = view.querySelector<HTMLElement>(`#${id}`)!;
@@ -69,6 +72,7 @@ export function createLabels({ view, projects, title, locale, isStill, onPick, o
   type Kind = keyof typeof areas;
 
   const tags = new Map<string, Tag>();
+  let live = false;
   let last: Label[] = [];
   /** x and y of the labels at the last layout and in the last frame. */
   const laid: number[] = [];
@@ -107,11 +111,19 @@ export function createLabels({ view, projects, title, locale, isStill, onPick, o
       area.covered = wide && box.top < MIN_ROWS * ROW + GAP ? null : box;
     }
     for (const tag of tags.values()) tag.w = tag.el.offsetWidth;
-    const focused = areas.project.covered ? null : focusedProject();
-    root().toggleAttribute('data-labels', !!areas.project.covered);
     onRoom(roomForHouses());
+    if (live) swap();
+  }
+
+  /** Between labels and plain buttons, and the focus goes along. */
+  function swap(): void {
+    const { covered } = areas.project;
+    const label = covered && focusedPlain();
+    const plain = covered ? null : focusedProject();
+    root().toggleAttribute('data-labels', !!covered);
     update();
-    if (focused) focusPlain(focused);
+    if (label) tags.get(`project:${label}`)?.el.focus({ preventScroll: true });
+    if (plain) focusPlain(plain);
   }
 
   function roomForHouses(): Box | null {
@@ -131,6 +143,7 @@ export function createLabels({ view, projects, title, locale, isStill, onPick, o
     const el = document.activeElement;
     return group.contains(el) ? el!.textContent : null;
   };
+  const focusedPlain = () => document.activeElement?.closest<HTMLElement>('[data-house]')?.dataset.house;
   const focusPlain = (project: string) =>
     areas.project.section
       .querySelector<HTMLElement>(`[data-house="${CSS.escape(project)}"]`)
@@ -157,6 +170,7 @@ export function createLabels({ view, projects, title, locale, isStill, onPick, o
   }
 
   function update(): void {
+    if (!live) return;
     keep(laid);
     laidAt = performance.now();
     layer.classList.toggle('is-near', isNear(camera));
@@ -245,6 +259,10 @@ export function createLabels({ view, projects, title, locale, isStill, onPick, o
       const moved = shift(drawn) > 0.05;
       if (moved) movedAt = now;
       keep(drawn);
+      if (!live) {
+        live = true;
+        return swap();
+      }
       if (changed) return update();
       if (!isNear(position)) return;
       const off = shift(laid);

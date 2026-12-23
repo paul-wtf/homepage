@@ -95,7 +95,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
   /** What a click on the picture does at the current place. */
   function actionAt(x: number, y: number): (() => void) | null {
     const place = PLACES[nav.current];
-    if (!scene || (place !== 'projects' && place !== 'setup')) return null;
+    if (!scene || root.dataset.scene !== 'on' || (place !== 'projects' && place !== 'setup')) return null;
     const hit = scene.pick(x, y);
     if (hit?.kind === 'project' && place === 'projects') return () => void panes.selectProject(hit.name);
     if (hit?.kind === 'terminal' && place === 'setup') return () => overlays.openTerminal();

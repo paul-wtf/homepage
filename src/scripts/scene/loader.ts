@@ -2,6 +2,7 @@ import type { SceneHandle, SceneInput } from './index';
 
 const IDLE_TIMEOUT = 3000;
 const IDLE_FALLBACK = 300;
+const FONT_TIMEOUT = 1500;
 
 const root = document.documentElement;
 const show = (state: 'off' | 'loading' | 'on') => void (root.dataset.scene = state);
@@ -14,6 +15,12 @@ function whenIdle(run: () => void): void {
   if (document.readyState === 'complete') wait();
   else window.addEventListener('load', wait, { once: true });
 }
+
+const fontForScreens = () =>
+  Promise.race([
+    document.fonts.load('700 25px "JetBrains Mono Variable"').catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT)),
+  ]);
 
 function isWanted(): boolean {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
@@ -42,7 +49,8 @@ export function loadScene(input: SceneInput, onReady: (s: SceneHandle) => void, 
       { once: true }
     );
     try {
-      const { createScene } = await import('./index');
+      // A canvas does not wait for the font of the text on it.
+      const [{ createScene }] = await Promise.all([import('./index'), fontForScreens()]);
       scene = createScene(canvas, input);
       scene.onFrame(() => {
         if (root.dataset.scene === 'loading') show('on');

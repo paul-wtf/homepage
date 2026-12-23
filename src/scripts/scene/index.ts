@@ -1,11 +1,17 @@
 import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Material, type Object3D, type WebGLInfo } from 'three';
-import { createRig } from './camera';
-import { createKit, type Kit, type Part } from './kit';
+import { createRig, VILLAGE, YARD } from './camera';
+import { createKit, type Kit, type Part, type Spot } from './kit';
 import type { SceneValues } from './mapping';
 import type { TextBox } from './orbit';
 import { FULL_PACE, nextPace, withoutTrial } from './pace';
+import { buildPlant } from './plant';
+import { buildReservoir } from './reservoir';
+import { buildRoom } from './room';
 import { buildSky } from './sky';
 import { buildTerrain } from './terrain';
+import { buildVillage } from './village';
+import { buildWorkshop } from './workshop';
+import { buildYard } from './yard';
 
 export interface SceneInput {
   projects: { name: string; live: boolean }[];
@@ -18,11 +24,15 @@ export interface SceneInput {
 export interface Label {
   /** `project:<name>` or `node:<name>` */
   id: string;
-  /** Pixels from the upper left corner of the canvas. */
+  /** Pixels from the upper left corner of the canvas. Can be outside of it. */
   x: number;
   y: number;
-  visible: boolean;
+  /** False behind the camera, where the pixels mean nothing. */
+  ahead: boolean;
 }
+
+/** `position` is that of the camera. */
+type FrameListener = (labels: Label[], position: number) => void;
 
 export type Hit = { kind: 'project'; name: string } | { kind: 'terminal' } | null;
 export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string>;
@@ -34,7 +44,7 @@ export interface SceneHandle {
   accents(colors: Accents): void;
   /** From pixels on the canvas. */
   pick(x: number, y: number): Hit;
-  onFrame(cb: (labels: Label[]) => void): void;
+  onFrame(cb: FrameListener): void;
   /** Where the text on the start stands. Sun and moon keep clear of it, and the sky behind it gets darker. */
   text(box: TextBox): void;
   dispose(): void;
@@ -43,12 +53,27 @@ export interface SceneHandle {
 declare global {
   interface Window {
     /** Only with `?debug` in the address. */
-    __scene?: { readonly position: number; readonly ratio: number; readonly text: TextBox | null; info: WebGLInfo };
+    __scene?: {
+      readonly position: number;
+      readonly ratio: number;
+      readonly text: TextBox | null;
+      info: WebGLInfo;
+      /** In pixels on the canvas. */
+      spot(id: Spot): { x: number; y: number } | null;
+    };
   }
 }
 
 /** The subjects of the places. The order decides which random numbers they get. */
-const SUBJECTS: ((k: Kit, input: SceneInput) => Part)[] = [buildTerrain];
+const SUBJECTS: ((k: Kit, input: SceneInput) => Part)[] = [
+  buildTerrain,
+  buildPlant,
+  buildVillage,
+  buildWorkshop,
+  buildYard,
+  buildRoom,
+  buildReservoir,
+];
 
 const MAX_RATIO = 1.75;
 const MIN_RATIO = 0.75;
@@ -72,7 +97,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
   const events = new AbortController();
-  const listeners: ((labels: Label[]) => void)[] = [];
+  const listeners: FrameListener[] = [];
   const ray = new Raycaster();
   const spot = new Vector3();
   const rig = createRig(input.reduced);
@@ -107,7 +132,10 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   function build() {
     const k = (kit = createKit(Math.min(innerWidth, innerHeight) < 600));
     const sky = buildSky(k);
-    parts.push(sky, ...SUBJECTS.map((subject) => subject(k, input)));
+    const subjects = SUBJECTS.map((subject) => subject(k, input));
+    // Drawn before the shade of the sky, which has to cover their light behind the text too.
+    for (const { group } of subjects) group.renderOrder = -1;
+    parts.push(sky, ...subjects);
     scene.add(...parts.map(({ group }) => group));
     scene.fog = sky.fog;
     renderer.shadowMap.enabled = true;
@@ -125,24 +153,19 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   const { k, sky } = built;
   const alive = !input.reduced && parts.some((part) => part.tick);
 
-  function labels(): Label[] {
-    return parts.flatMap((part) => part.labels?.() ?? []).map(({ id, at }) => {
-      spot.copy(at).project(rig.camera);
-      return {
-        id,
-        x: (spot.x * 0.5 + 0.5) * width,
-        y: (0.5 - spot.y * 0.5) * height,
-        visible: spot.z < 1 && Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1,
-      };
-    });
+  function onScreen(at: Vector3) {
+    spot.copy(at).project(rig.camera);
+    return { x: (spot.x * 0.5 + 0.5) * width, y: (0.5 - spot.y * 0.5) * height, ahead: spot.z < 1 };
   }
+
+  const find = (id: Spot) => parts.find((part) => part.spots?.[id])?.spots?.[id] ?? null;
 
   function draw(): void {
     sky.haze(rig.extra);
     sky.scroll(scrolled, rig.camera);
     renderer.render(scene, rig.camera);
-    const now = labels();
-    for (const cb of listeners) cb(now);
+    const labels = parts.flatMap((part) => part.labels?.() ?? []).map(({ id, at }) => ({ id, ...onScreen(at) }));
+    for (const cb of listeners) cb(labels, rig.position);
   }
 
   function request(): void {
@@ -248,7 +271,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     window.addEventListener(
       'pointermove',
       (e) => {
-        if (e.pointerType !== 'mouse') return;
+        // A label would run away from the pointer.
+        if (e.pointerType !== 'mouse' || (e.target as Element).closest?.('button')) return;
         rig.point(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
         request();
       },
@@ -268,6 +292,10 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
         return text;
       },
       info: renderer.info,
+      spot(id) {
+        const at = find(id);
+        return at && onScreen(at);
+      },
     };
   }
 
@@ -278,9 +306,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       request();
     },
     lean(target) {
-      const id = target && 'project' in target ? `project:${target.project}` : null;
-      const all = id ? parts.flatMap((part) => part.labels?.() ?? []) : [];
-      rig.lean(all.find((label) => label.id === id)?.at ?? null);
+      if (!target || 'project' in target) rig.lean(VILLAGE, target && find(`project:${target.project}`));
+      if (!target || 'pane' in target) rig.lean(YARD, target && find(`pane:${target.pane}`));
       request();
     },
     apply(v) {
@@ -293,15 +320,10 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       request();
     },
     pick(x, y) {
-      const targets = parts.flatMap((part) => part.hits?.() ?? []);
+      const targets = parts.flatMap((part) => part.hits ?? []);
       ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), rig.camera);
-      let object: Object3D | null = ray.intersectObjects(targets.map((t) => t.object))[0]?.object ?? null;
-      while (object) {
-        const target = targets.find((t) => t.object === object);
-        if (target) return target.hit;
-        object = object.parent;
-      }
-      return null;
+      const [first] = ray.intersectObjects(targets.map((target) => target.object));
+      return targets.find(({ object }) => object === first?.object)?.hit ?? null;
     },
     onFrame: (cb) => void listeners.push(cb),
     text(box) {

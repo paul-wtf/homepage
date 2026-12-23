@@ -10,8 +10,10 @@ export interface Panes {
   /** The place the visitor is at now. */
   visit(place: PlaceId): void;
   readonly project: string;
+  readonly sidefact: string;
   /** False until a visitor picks one. */
   readonly projectChosen: boolean;
+  /** Also when the project that was shown already is picked for the first time. */
   onChange(cb: (state: { place: PlaceId; pane: string }) => void): void;
 }
 
@@ -72,11 +74,18 @@ export function createPanes(root: ParentNode): Panes {
     if (group.active === item) return;
     group.active = item;
     render(group);
-    for (const cb of listeners) cb({ place: group.place, pane: item.name });
+    announce(group);
+  }
+
+  function announce({ place, active }: Group): void {
+    for (const cb of listeners) cb({ place, pane: active.name });
   }
 
   function pick(group: Group, item: Item): void {
-    if (group === projects) chosen = true;
+    if (group === projects && !chosen) {
+      chosen = true;
+      if (group.active === item) announce(group);
+    }
     if (group.place === 'sidefacts') musicWanted = false;
     activate(group, item);
     item.panel.closest('[data-win]')?.scrollTo({ top: 0, behavior: 'instant' });
@@ -154,6 +163,9 @@ export function createPanes(root: ParentNode): Panes {
     },
     get project() {
       return projects.active.name;
+    },
+    get sidefact() {
+      return groups.get('sidefacts')!.active.name;
     },
     get projectChosen() {
       return chosen;

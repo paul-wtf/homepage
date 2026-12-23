@@ -1,3 +1,4 @@
+import { PLACES } from '../../data/places';
 import { projects } from '../../data/projects';
 import { nixLogo, tools } from '../../data/tools';
 import { ui } from '../../data/ui';
@@ -6,7 +7,11 @@ import type { SceneHandle } from '../scene/index';
 import { loadScene } from '../scene/loader';
 import { sceneValues } from '../scene/mapping';
 import type { TextBox } from '../scene/orbit';
+import { createLabels, type Labels } from './labels';
 import type { Navigator } from './navigator';
+import type { Overlays } from './overlays';
+import type { Panes } from './panes';
+import { bindPicture } from './picture';
 
 const root = document.documentElement;
 const houses = projects.map(({ name, liveUrl }) => ({ name, live: !!liveUrl }));
@@ -46,18 +51,40 @@ function measureText(): TextBox {
   return box;
 }
 
-/** Puts the scene behind the page and keeps it in step with the place and the time of day. */
-export function bindLandscape(nav: Navigator): void {
+/** Puts the scene behind the page and keeps it in step with the place, the panes and the time of day. */
+export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays): void {
+  const view = document.querySelector<HTMLElement>('#view')!;
   const css = getComputedStyle(root);
   const color = (name: string): string => css.getPropertyValue(`--${name}`).trim();
   let scene: SceneHandle | null = null;
+  let labels: Labels | null = null;
   let position = nav.current;
 
   function light(): void {
     if (!scene || document.visibilityState !== 'visible') return;
-    scene.apply(sceneValues(null, houses, new Date(), null));
+    const values = sceneValues(null, houses, new Date(), null);
+    scene.apply(values);
+    labels?.nodes(values.racks);
   }
 
+  function turn(): void {
+    if (panes.projectChosen) scene?.lean({ project: panes.project });
+    scene?.lean({ pane: panes.sidefact });
+    labels?.select(panes.project);
+  }
+
+  /** What a click on the picture does at the current place. */
+  function actionAt(x: number, y: number): (() => void) | null {
+    const place = PLACES[nav.current];
+    if (!scene || (place !== 'projects' && place !== 'setup')) return null;
+    const hit = scene.pick(x, y);
+    if (hit?.kind === 'project' && place === 'projects') return () => void panes.selectProject(hit.name);
+    if (hit?.kind === 'terminal' && place === 'setup') return () => overlays.openTerminal();
+    return null;
+  }
+
+  bindPicture(view, actionAt);
+  panes.onChange(turn);
   nav.onScroll((p) => {
     position = p;
     scene?.position(p);
@@ -80,9 +107,21 @@ export function bindLandscape(nav: Navigator): void {
       scene = ready;
       scene.accents({ teal: color('teal'), yellow: color('sun'), red: color('red'), green: color('green'), sky: color('sky') });
       scene.position(position);
+      labels = createLabels({
+        view,
+        projects: houses.map(({ name }) => name),
+        title: ui[lang].projects.choose,
+        locale: ui[lang].locale,
+        onPick: (project) => panes.selectProject(project),
+      });
+      scene.onFrame(labels.follow);
+      turn();
       measure();
       light();
     },
-    () => (scene = null)
+    () => {
+      labels?.dispose();
+      scene = labels = null;
+    }
   );
 }

@@ -20,12 +20,26 @@ const STOPS = [
   stop([6, 25, 98], [6, 33, -40], 0),
   stop([-57, 9, 33], [-49, 4.2, -4], 1),
   stop([-10, 14, 51], [-7, 5, -12], 1),
-  stop([36, 8, 24], [39.6, 4.7, -5], 1),
+  stop([36, 8, 26], [39.6, 4.7, -5], 1),
   stop([76, 5.5, 25], [67, 3.4, -7], 1),
-  stop([4, -26, 48], [0, -26, 0], 1),
+  stop([4, -26, 51], [0, -26, 0], 1),
   stop([-16, -73, 66], [-16, -74, 0], 0),
 ];
-const VILLAGE = 2;
+export const VILLAGE = 2;
+export const YARD = 4;
+/** Where the camera leans towards a part of the place: how far it turns, and how much closer it comes. */
+const LEANS = [
+  { place: VILLAGE, turn: 0.62, near: 0.27 },
+  { place: YARD, turn: 0.4, near: 0.12 },
+];
+
+type Lean = (typeof LEANS)[number] & {
+  subject: Vector3;
+  wanted: Vector3 | null;
+  /** From 0 to 1. */
+  done: number;
+};
+
 const FOV = 40;
 const SPEED = 4.2;
 
@@ -48,15 +62,13 @@ export function createRig(reduced: boolean) {
   const narrow = matchMedia('(max-width: 860px)');
   const eye = new Vector3();
   const look = new Vector3();
-  const subject = STOPS[VILLAGE].look.clone();
+  const leans = LEANS.map((lean): Lean => ({ ...lean, subject: STOPS[lean.place].look.clone(), wanted: null, done: 0 }));
   const pointer = { x: 0, y: 0 };
   const sway = { x: 0, y: 0 };
   let width = 1;
   let height = 1;
   let goal: number | null = null;
   let position = 0;
-  let wanted: Vector3 | null = null;
-  let lean = 0;
   let extra = 0;
 
   function aim(): void {
@@ -72,17 +84,22 @@ export function createRig(reduced: boolean) {
       eye.y += lift;
       eye.z += lift * 1.5;
     }
-    look.lerp(subject, lean * 0.62);
-    eye.lerp(subject, lean * 0.27);
-    eye.y += lean * 0.8;
+    // The closer it comes, the higher it stands and the less it sways.
+    let still = 0;
+    for (const { subject, turn, near, done } of leans) {
+      look.lerp(subject, done * turn);
+      eye.lerp(subject, done * near);
+      eye.y += done * near * 3;
+      still += done * near * 2.6;
+    }
 
     const slim = narrow.matches;
     const pull = pullFor(camera.aspect, slim);
     eye.sub(look);
     extra = eye.length() * (pull - 1);
     eye.multiplyScalar(pull).add(look);
-    eye.x += sway.x * 3 * (1 - lean * 0.7);
-    eye.y -= sway.y * 1.6 * (1 - lean * 0.7);
+    eye.x += sway.x * 3 * (1 - still);
+    eye.y -= sway.y * 1.6 * (1 - still);
     camera.position.copy(eye);
     camera.lookAt(look);
     const free = mix(a.window, b.window, t);
@@ -107,8 +124,8 @@ export function createRig(reduced: boolean) {
       if (goal === null) position = next;
       goal = next;
     },
-    lean(to: Vector3 | null): void {
-      wanted = to;
+    lean(place: number, to: Vector3 | null): void {
+      leans.find((lean) => lean.place === place)!.wanted = to;
     },
     /** Both from -0.5 to 0.5. */
     point(x: number, y: number): void {
@@ -123,21 +140,24 @@ export function createRig(reduced: boolean) {
     },
     update(dt: number): boolean {
       const speed = reduced ? 1 : 1 - Math.exp(-dt * SPEED);
-      const near = wanted ? clamp(1 - Math.abs(position - VILLAGE) * 2.5) : 0;
       const target = goal ?? 0;
+      const share = ({ place, wanted }: Lean) => (wanted ? clamp(1 - Math.abs(position - place) * 2.5) : 0);
       const rest = Math.max(
         Math.abs(target - position),
-        Math.abs(near - lean),
         Math.abs(pointer.x - sway.x),
         Math.abs(pointer.y - sway.y),
-        wanted && near ? subject.distanceTo(wanted) : 0
+        ...leans.map((lean) =>
+          Math.max(Math.abs(share(lean) - lean.done), share(lean) && lean.subject.distanceTo(lean.wanted!))
+        )
       );
       const step = rest < 0.0004 ? 1 : speed;
       position += (target - position) * step;
-      lean += (near - lean) * step;
       sway.x += (pointer.x - sway.x) * step;
       sway.y += (pointer.y - sway.y) * step;
-      if (wanted) subject.lerp(wanted, step);
+      for (const lean of leans) {
+        lean.done += (share(lean) - lean.done) * step;
+        if (lean.wanted) lean.subject.lerp(lean.wanted, step);
+      }
       aim();
       return step < 1;
     },

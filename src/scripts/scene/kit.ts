@@ -1,38 +1,52 @@
 import {
   AdditiveBlending,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  Color,
+  CylinderGeometry,
+  ExtrudeGeometry,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  Object3D,
   Points,
   PointsMaterial,
+  Shape,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
-  type Color,
+  Vector2,
   type ColorRepresentation,
+  type ExtrudeGeometryOptions,
+  type Group,
   type Material,
   type MeshBasicMaterialParameters,
   type MeshLambertMaterialParameters,
-  type Object3D,
   type Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Light } from './daylight';
 import type { Accents, Hit } from './index';
 import type { SceneValues } from './mapping';
 
 export interface Part {
-  group: Object3D;
+  group: Group;
   apply?(v: SceneValues): void;
   /** With it the scene is drawn all the time, without it only after a change. */
   tick?(dt: number, position: number): void;
+  /** Those in front come first. */
   labels?(): { id: string; at: Vector3 }[];
-  hits?(): { object: Object3D; hit: Hit }[];
+  hits?: { object: Object3D; hit: Hit }[];
+  /** What the camera can lean towards. */
+  spots?: Partial<Record<Spot, Vector3>>;
 }
 
+export type Spot = `project:${string}` | `pane:${string}` | 'terminal';
 export type Accent = keyof Accents;
-type Triple = [x: number, y: number, z: number];
+export type Triple = [x: number, y: number, z: number];
 
 export const clamp = (v: number, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -85,6 +99,59 @@ function createRandom(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** How much the lamps show: 0 in full daylight, 1 from dusk to dawn. */
+export const darkness = ({ hemiPower }: Light) => 1 - smooth(1.6, 2.1, hemiPower);
+
+export const box = (width: number, height: number, depth: number) => new BoxGeometry(width, height, depth);
+export const tube = (radius: number, length: number, sides = 10) => new CylinderGeometry(radius, radius, length, sides);
+
+/** A flat shape, pulled out along z around the middle. */
+export const slab = (points: [x: number, y: number][], depth: number, bevel?: ExtrudeGeometryOptions) =>
+  new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(x, y))), {
+    depth,
+    bevelEnabled: !!bevel,
+    ...bevel,
+  }).translate(0, 0, -depth / 2);
+
+/** Collects shapes for one geometry with a color per vertex, so that all of them take a single draw call. */
+export function createPile() {
+  const shapes: BufferGeometry[] = [];
+  const local = new Object3D();
+  const base = new Matrix4();
+  let count = 0;
+  return {
+    /** Where the shapes stand that come next. */
+    base,
+    /** The number of vertices so far. */
+    get count() {
+      return count;
+    },
+    put(shape: BufferGeometry, color: ColorRepresentation, at: Triple = [0, 0, 0], turn: Triple = [0, 0, 0]): void {
+      local.position.set(...at);
+      local.rotation.set(...turn);
+      local.updateMatrix();
+      const own = shape.index ? shape.toNonIndexed() : shape.clone();
+      own.applyMatrix4(local.matrix).applyMatrix4(base);
+      own.deleteAttribute('uv');
+      const vertices = own.attributes.position.count;
+      const { r, g, b } = new Color(color);
+      const colors = new Float32Array(vertices * 3);
+      for (let i = 0; i < vertices; i++) colors.set([r, g, b], i * 3);
+      shapes.push(own.setAttribute('color', new BufferAttribute(colors, 3)));
+      count += vertices;
+    },
+    merge: () => mergeGeometries(shapes),
+  };
+}
+
+export type Pile = ReturnType<typeof createPile>;
+
+export function moveDots({ geometry }: Points, place: (i: number) => Triple): void {
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) position.setXYZ(i, ...place(i));
+  position.needsUpdate = true;
 }
 
 export type Kit = ReturnType<typeof createKit>;
@@ -141,6 +208,10 @@ export function createKit(small: boolean) {
       parent.add(sprite);
       return sprite;
     },
+
+    /** The same light as `shine`, for planes. */
+    halo: (color: ColorRepresentation, opacity: number, extra?: MeshBasicMaterialParameters) =>
+      new MeshBasicMaterial({ ...light, color, opacity, ...extra }),
 
     dots(count: number, place: (i: number) => Triple, color: ColorRepresentation, size: number, opacity: number) {
       const at = new Float32Array(count * 3);

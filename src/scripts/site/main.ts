@@ -153,4 +153,4 @@ if (left !== undefined && left !== start?.place) nav.go(left, { instant: true })
 else if (start) follow(start, true);
 bindKeys(nav, overlays);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
-bindLandscape(nav);
+bindLandscape(nav, panes, overlays);

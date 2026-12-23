@@ -94,7 +94,6 @@ import Start from './places/Start.astro';
         visibility: hidden;
         transition: visibility 0s var(--fade);
       }
-      .houses:not(:focus-within) { display: none; }
 
       /* The picture has its own light, whatever the flavor is. */
       :is(#start .hello, #contact .mail) {
@@ -108,8 +107,72 @@ import Start from './places/Start.astro';
     }
   }
 
+  html[data-labels] .houses:not(:focus-within) { display: none; }
+
+  /* With both edges it keeps to the top of the view, before and after its place in the page. */
+  .labels {
+    position: sticky;
+    top: 0;
+    bottom: 100%;
+    z-index: 1;
+    height: 0;
+  }
+  .label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    overflow: hidden;
+    height: 26px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--base);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    line-height: 26px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0;
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      visibility var(--dur-fast);
+  }
+  .label.is-shown {
+    visibility: visible;
+    opacity: 1;
+  }
+  .label em {
+    color: var(--ink-accent);
+    font-style: normal;
+  }
+  .label.is-down,
+  .label.is-down em { color: var(--red); }
+  button.label { cursor: pointer; }
+  button.label:hover { background: var(--surface0); }
+  button.label[aria-pressed='true'] {
+    background: var(--ink-accent);
+    color: var(--crust);
+    font-weight: 700;
+  }
+  @media (max-width: 860px) {
+    .label {
+      padding: 0 7px;
+      font-size: 0.72rem;
+    }
+    .label em { display: none; }
+  }
+  @media (max-width: 480px) {
+    .label { max-width: 7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .label { transition: none; }
+  }
+
   @media print {
     #top-nav,
+    .labels,
     .terminal,
     .wallpaper,
     .zen-frame { display: none; }

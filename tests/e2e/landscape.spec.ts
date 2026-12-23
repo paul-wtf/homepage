@@ -25,18 +25,20 @@ async function open(page: Page, path = '/?debug') {
   await expect(html(page)).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
 }
 
-/** The number of frames once no new one came for a while. */
-async function settledFrames(page: Page) {
+/** The value once it stayed the same for a while. */
+async function settled(page: Page, read: (page: Page) => Promise<number>) {
   let last = -1;
   await expect
     .poll(async () => {
       const before = last;
-      last = await frames(page);
+      last = await read(page);
       return last === before;
     }, { intervals: [400], timeout: 20_000 })
     .toBe(true);
   return last;
 }
+/** Only under reduced motion, otherwise something always moves. */
+const settledFrames = (page: Page) => settled(page, frames);
 
 const saveData = (page: Page) =>
   page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
@@ -259,9 +261,7 @@ test.describe('camera', () => {
       }, { intervals: [30], timeout: 15_000 })
       .toBeCloseTo(3, 2);
     expect(seen.size, 'positions on the way').toBeGreaterThan(2);
-    const still = await settledFrames(page);
-    await page.waitForTimeout(500);
-    expect(await frames(page)).toBe(still);
+    expect(await settled(page, position)).toBe(3);
   });
 
   test('starts at the place the page starts at', async ({ page }) => {
@@ -663,7 +663,7 @@ test.describe('text on the picture', () => {
   /** Checks the texts that are still fully visible in a window too low to snap. */
   async function expectReadableAt(page: Page, part: number, sky: string) {
     await page.locator('#view').evaluate((view, p) => (view.scrollTop = p * view.clientHeight), part);
-    await settledFrames(page);
+    await settled(page, position);
     for (const selector of START) {
       const text = page.locator(`#start ${selector}`);
       const hidden = await text.evaluate((e) => e.getBoundingClientRect().top < document.querySelector('#view')!.getBoundingClientRect().top);

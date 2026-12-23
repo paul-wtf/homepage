@@ -306,7 +306,10 @@ export function createNavigator(view: HTMLElement): Navigator {
   document.addEventListener('focusin', (e) => {
     const place = tabbed && snapping ? placeOf(e.target) : -1;
     tabbed = false;
-    if (place >= 0 && place !== current()) go(place);
+    if (place < 0) return;
+    if (place !== current()) go(place);
+    // The browser has scrolled there already. Its scroll event comes later, maybe after the next Tab.
+    else announce();
   });
   view.addEventListener('beforematch', (e) => {
     if (snapping) go(placeOf(e.target), { instant: true });

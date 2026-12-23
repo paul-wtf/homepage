@@ -73,14 +73,16 @@ Only `src/scripts/site/landscape.ts` connects the page with the scene. It hands 
 | --- | --- |
 | `loader` | decides whether there is a scene, and loads it when the page is idle |
 | `index` | builds the scene, draws the frames |
-| `camera`, `pace` | the camera's path; lower resolution when frames take too long |
+| `camera`, `pace` | the camera's path; at most 60 frames a second at rest, lower resolution when frames take too long |
 | `mapping` | turns the API's answer into the values the scene draws |
 | `daylight`, `orbit`, `air` | light by time of day; path of sun and moon; soft changes of light and weather |
 | `sky`, `weather`, `terrain` | sky, clouds and stars; rain, snow, fog and lightning; the ground and its layers |
 | `plant`, `village`, `workshop`, `yard`, `room`, `reservoir` | the places 1 to 6 |
 | `kit` | shared shapes, materials and helpers |
 
-The scene with three.js is a chunk of its own, about 166 KB gzipped. A test fails above 180 KB.
+The scene with three.js is a chunk of its own, about 163 KB gzipped at the level set in `nginx.conf`. A test measures it at that level and fails above 180 KB.
+
+Every frame is drawn while the camera moves. Behind the lock screen nothing is drawn, except once when the window changes its size.
 
 What is drawn from which data:
 
@@ -106,12 +108,14 @@ What is drawn from which data:
 - No hardware acceleration: the scene is a still picture, and the camera cuts from place to place.
 - Reduced motion: likewise a still picture, and no lightning.
 - No JavaScript: a normal page with all places, panes, notes and the changelog below each other. Only the email address and the live data are missing.
+- The main script cannot be loaded, for example during a rollout: the same normal page, with whatever live data the other scripts bring. If only another script is missing, the page still leads from place to place.
+- On paper: all places, panes, notes and the changelog below each other, without buttons.
 
 ### Languages
 
 German is served at `/`, English at `/en` and `/en/404`. Both are built from the same components. Every text lives in `src/data/`: content as a field with a `de` and an `en` value, interface strings in the dictionary `src/data/ui.ts`. The terminal reads the same files, so a text changes in one place for the windows and the commands. `tests/e2e/i18n.spec.ts` fails when a text or a key exists in only one language.
 
-The page never redirects by browser language. The theme is stored per origin and therefore applies to both languages. `nginx.conf` serves `/en` and `/en/404` without a redirect and answers unknown paths below `/en/` with the English 404 page.
+The page never redirects by browser language. The switch in the bar leads to the same place in the other language; without JavaScript it leads to the start. The theme is stored per origin and therefore applies to both languages. `nginx.conf` serves `/en` and `/en/404` without a redirect and answers unknown paths below `/en/` with the English 404 page.
 
 ### Tests
 
@@ -165,9 +169,9 @@ pnpm build
 pnpm preview-bundle --status status.json --out /path/to/new-folder
 ```
 
-`status.json` holds an answer of `/api/status`; `tests/fixtures/preview-status.json` is an invented one. The page in the bundle gets this answer whenever it asks for the status. An answer of `/api/github` can stand in the same file under the key `github`. Without it the release and commit data stay as built.
+`status.json` holds an answer of `/api/status`; `tests/fixtures/preview-status.json` is an invented one. The script stops when `dist/_astro` contains a folder, because it copies only files from there. The page in the bundle gets this answer whenever it asks for the status. An answer of `/api/github` can stand in the same file under the key `github`. Without it the release and commit data stay as built.
 
-German is `index.html`, English `en.html`. The bundle requests nothing outside its own folder, so album covers are missing, and `linkhop` in the terminal reports that the service cannot be reached. Links to the feed and the public key lead to `https://paul.wtf`.
+German is `index.html`, English `en.html`. The bundle requests nothing outside its own folder, so album covers are missing. In the terminal, `linkhop` with a link reports that the service cannot be reached. Without one it takes the track from the status file, if one is playing, and prints it with a web link. Links to the feed and the public key lead to `https://paul.wtf`.
 
 The bundle contains the status file, node names included. Mind that before you pass it on.
 

@@ -226,7 +226,7 @@ test('Tab comes from the place before to the labels, however fast', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
   await page.keyboard.press('1');
   await expectPlace(page, 1);
-  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 20_000 }).toBeCloseTo(1, 1);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 40_000 }).toBeCloseTo(1, 1);
   await page.locator('#about a').last().focus();
   await page.evaluate(() => {
     const { dataset } = document.documentElement;

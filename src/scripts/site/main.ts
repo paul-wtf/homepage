@@ -103,6 +103,7 @@ function arrive(place: number): void {
     win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
   }
   if (place === CONTACT) revealEmail();
+  panes.visit(id);
   history.replaceState({ place }, '');
 }
 

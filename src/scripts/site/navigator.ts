@@ -69,6 +69,8 @@ export function createNavigator(view: HTMLElement): Navigator {
   const isSnapping = () => getComputedStyle(places[0]).scrollSnapAlign !== 'none';
   const measure = () => positionAt(view.scrollTop, places.map((el) => el.offsetTop));
   const placeOf = (el: EventTarget | null) => places.findIndex((place) => place.contains(el as Node));
+  // With a margin, because a rounded scale just above 1 would lock the page.
+  const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
   const size = () => `${view.clientWidth} ${view.clientHeight}`;
 
   let kept = size();
@@ -175,7 +177,9 @@ export function createNavigator(view: HTMLElement): Navigator {
 
   function onWheel(e: WheelEvent): void {
     const from = e.target as Element;
-    if (!snapping || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || from.closest(OVERLAYS)) return;
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || from.closest(OVERLAYS)) return;
+    if (!snapping) return land();
+    if (isZoomed()) return;
     const unit = [1, LINE_PX, view.clientHeight][e.deltaMode];
     const move = gesture.feed({
       delta: e.deltaY * unit,
@@ -192,6 +196,7 @@ export function createNavigator(view: HTMLElement): Navigator {
     if (print.matches) return;
     kept = size();
     snapping = isSnapping();
+    makeRoomToPan();
     const spot = flight || snapping ? last : position;
     const place = Math.floor(spot);
     const top = places[place].offsetTop;
@@ -203,6 +208,11 @@ export function createNavigator(view: HTMLElement): Navigator {
 
   function resized(): void {
     if (size() !== kept) keep();
+  }
+
+  /** The browser pans an enlarged page only where nothing below takes the scroll. */
+  function makeRoomToPan(): void {
+    view.style.overflowY = snapping && isZoomed() ? 'hidden' : '';
   }
 
   view.addEventListener('scroll', schedule, { passive: true });
@@ -219,6 +229,8 @@ export function createNavigator(view: HTMLElement): Navigator {
   });
   print.addEventListener('change', keep);
   new ResizeObserver(resized).observe(view);
+  window.visualViewport?.addEventListener('resize', makeRoomToPan);
+  makeRoomToPan();
 
   return {
     go,

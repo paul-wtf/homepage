@@ -7,6 +7,8 @@ export interface Panes {
   show(place: PlaceId, pane: string): boolean;
   selectProject(name: string, opts?: { focus?: boolean }): boolean;
   nextProject(): void;
+  /** The place the visitor is at now. */
+  visit(place: PlaceId): void;
   readonly project: string;
   /** False until a visitor picks one. */
   readonly projectChosen: boolean;
@@ -147,6 +149,9 @@ export function createPanes(root: ParentNode): Panes {
       return true;
     },
     nextProject,
+    visit(place) {
+      if (place !== 'sidefacts') musicWanted = false;
+    },
     get project() {
       return projects.active.name;
     },

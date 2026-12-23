@@ -31,7 +31,7 @@ import Start from './places/Start.astro';
     margin: 0 var(--frame) var(--frame);
     container: view / inline-size;
   }
-  main:focus { outline: none; }
+  main:focus-visible { outline-offset: -4px; }
 
   @media screen {
     :global(html.js body) {
@@ -49,6 +49,7 @@ import Start from './places/Start.astro';
       overflow: hidden auto;
       container-type: size;
       scroll-snap-type: y mandatory;
+      scrollbar-gutter: stable;
       scrollbar-width: thin;
     }
   }

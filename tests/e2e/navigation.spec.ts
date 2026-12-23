@@ -29,7 +29,6 @@ const scrollTop = (page: Page) => page.locator('#view').evaluate((e) => e.scroll
 const rest = (page: Page, place: number) =>
   win(page, place).evaluate((e) => Math.round(e.scrollHeight - e.clientHeight - e.scrollTop));
 
-/** Jumps without motion, so that a test starts where it wants to. */
 async function startAt(page: Page, place: number, path = '/') {
   await page.goto(path);
   await page.keyboard.press('Home');
@@ -76,6 +75,38 @@ test.describe('one gesture, one place', () => {
       }
     });
     await expectPlace(page, 3);
+  });
+
+  test('a touchpad swipe stays one place when the page is busy while it fades', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => {
+      const w = window as unknown as { got: number };
+      w.got = 0;
+      addEventListener('wheel', () => w.got++, { capture: true, passive: true });
+      const block = () => {
+        const end = performance.now() + 90;
+        while (performance.now() < end);
+      };
+      addEventListener('wheel', () => [760, 950].forEach((ms) => setTimeout(block, ms)), { once: true });
+    });
+    const client = await page.context().newCDPSession(page);
+    // As from a touchpad, each event has its own time and the way since the last one, however late it is sent.
+    const FADE_MS = 1250;
+    const way = (ms: number) => 3900 * (1 - (1 - Math.min(1, ms / FADE_MS)) ** 3);
+    const sent: Promise<unknown>[] = [];
+    const began = performance.now();
+    for (let ms = 0; ms < FADE_MS; ) {
+      await new Promise((done) => setTimeout(done, 16));
+      const now = performance.now() - began;
+      const deltaY = way(now) - way(ms);
+      const timestamp = (performance.timeOrigin + began + now) / 1000;
+      sent.push(client.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 1200, y: 400, deltaX: 0, deltaY, timestamp }));
+      ms = now;
+    }
+    await Promise.all(sent);
+    const got = await page.evaluate(() => (window as unknown as { got: number }).got);
+    expect(got, 'the browser merged some events').toBeLessThan(sent.length);
+    await expectPlace(page, 1);
   });
 
   test('the wheel works above the bar and the frame, zooming and sideways turns stay with the browser', async ({ page }) => {
@@ -160,6 +191,30 @@ test.describe('one gesture, one place', () => {
     await page.keyboard.up('ArrowDown');
     await expectPlace(page, 1);
   });
+
+  for (const key of ['End', '6']) {
+    test(`holding ${key} takes no longer than pressing it`, async ({ page }) => {
+      await page.goto('/');
+      const took = await page.evaluate(
+        (name) =>
+          new Promise<number>((resolve) => {
+            const view = document.querySelector('#view')!;
+            const press = (repeat: boolean) => document.dispatchEvent(new KeyboardEvent('keydown', { key: name, repeat, cancelable: true }));
+            const began = performance.now();
+            press(false);
+            const held = setInterval(() => {
+              press(true);
+              if (view.scrollTop < view.scrollHeight - view.clientHeight - 1) return;
+              clearInterval(held);
+              resolve(performance.now() - began);
+            }, 33);
+          }),
+        key
+      );
+      expect(took).toBeLessThan(1200);
+      await expectPlace(page, LAST);
+    });
+  }
 
   test('keys rest while typing, with a modifier and under a text window', async ({ page }) => {
     await startAt(page, 2);
@@ -490,6 +545,26 @@ test.describe('without snapping', () => {
     await expectPlace(page, 3);
   });
 
+  test('the wheel ends a way that is under way', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const view = document.querySelector('#view')!;
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+          const look = () => {
+            if (view.scrollTop < 100) return void requestAnimationFrame(look);
+            view.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true, cancelable: true }));
+            resolve();
+          };
+          look();
+        })
+    );
+    expect(await restingPlace(page)).not.toBe(LAST);
+    const { top, end } = await page.locator('#view').evaluate((e) => ({ top: e.scrollTop, end: e.scrollHeight - e.clientHeight }));
+    expect(top).toBeLessThan(end - 100);
+  });
+
   test('a browser zoom that leaves too little height counts too', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await startAt(page, 3);
@@ -499,6 +574,61 @@ test.describe('without snapping', () => {
     await client.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 450, deviceScaleFactor: 2, mobile: false });
     await expect.poll(align).toBe('none');
     await expectPlace(page, 3);
+  });
+});
+
+test.describe('pinch zoom', () => {
+  const panned = (page: Page) => page.evaluate(() => visualViewport!.offsetTop);
+
+  /** Headless Chromium finds what is under the pointer only in the upper left quarter of a page at scale 2. */
+  async function zoomer(page: Page) {
+    const client = await page.context().newCDPSession(page);
+    await page.mouse.move(300, 200);
+    return async (scale: number) => {
+      await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: scale });
+      await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBe(scale);
+    };
+  }
+
+  test('the wheel pans the enlarged page and leaves the place alone, afterwards it moves on again', async ({ page }) => {
+    const zoom = await zoomer(page);
+    for (const place of [LAST, 2]) {
+      await startAt(page, place);
+      const top = await scrollTop(page);
+      await zoom(2);
+      await notch(page, 100);
+      await expect.poll(() => panned(page)).toBeGreaterThan(40);
+      const once = await panned(page);
+      await notch(page, 200);
+      await expect.poll(() => panned(page)).toBeGreaterThan(once);
+      await notch(page, -600);
+      await expect.poll(() => panned(page)).toBe(0);
+      await expectPlace(page, place);
+      expect(await scrollTop(page)).toBe(top);
+      await zoom(1);
+      await notch(page, -100);
+      await expectPlace(page, place - 1);
+    }
+  });
+
+  test('a window with more to show still scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const zoom = await zoomer(page);
+    await startAt(page, 3);
+    const before = await rest(page, 3);
+    await zoom(2);
+    await notch(page, 60);
+    await expect.poll(() => rest(page, 3)).toBeLessThan(before);
+    await expectPlace(page, 3);
+  });
+
+  test('without snapping the page still scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 500 });
+    const zoom = await zoomer(page);
+    await page.goto('/');
+    await zoom(2);
+    await notch(page, 100);
+    await expect.poll(() => scrollTop(page)).toBeGreaterThan(20);
   });
 });
 
@@ -625,7 +755,7 @@ test.describe('layout', () => {
     });
   }
 
-  test('every place is one screen high, the container is the main landmark and shows no focus ring', async ({ page }) => {
+  test('every place is one screen high, the container is the main landmark and shows a ring only for keyboard focus', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/');
     const heights = await page.$$eval('[data-place]', (els) => els.map((e) => e.getBoundingClientRect().height));
@@ -635,6 +765,12 @@ test.describe('layout', () => {
     await page.keyboard.press('ArrowDown');
     await expectPlace(page, 1);
     await expect(view).toHaveCSS('outline-style', 'none');
+    await view.evaluate((e) => {
+      e.tabIndex = -1;
+      e.focus();
+    });
+    await expect(view).toHaveCSS('outline-style', 'solid');
+    await view.evaluate((e) => e.removeAttribute('tabindex'));
     await page.locator('.langs a').focus();
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement?.matches('main a'))).toBe(true);

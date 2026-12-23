@@ -16,6 +16,13 @@ function swipe(start: number, { peak = 60, fade = 900 } = {}): WheelSample[] {
   return [...rise, ...rest].map((delta, i) => ({ delta, time: start + i * FRAME, canScroll: false }));
 }
 
+/** What arrives after the page was busy: `count` events as one, with the sum of their deltas and the last time. */
+function merged(samples: WheelSample[], at: number, count: number): WheelSample[] {
+  const late = samples.slice(at, at + count);
+  const delta = late.reduce((sum, s) => sum + s.delta, 0);
+  return [...samples.slice(0, at), { ...late.at(-1)!, delta }, ...samples.slice(at + count)];
+}
+
 function answers(samples: WheelSample[]): Answer[] {
   const gesture = createGesture();
   return samples.map((s) => gesture.feed(s));
@@ -51,6 +58,39 @@ test.describe('wheel gesture', () => {
       expect(steps(swipe(0, { peak: -peak }))).toEqual([-1]);
     });
   }
+
+  for (const peak of [30, 60, 150, 300]) {
+    test(`a swipe up to ${peak}px stays one step when the page drops frames`, () => {
+      for (const fade of [900, 1200, 1600]) {
+        const whole = swipe(0, { peak, fade });
+        for (const count of [2, 3, 6]) {
+          for (const at of whole.keys()) {
+            expect(steps(merged(whole, at, count)), `${fade} ms, ${count} merged at ${at}`).toEqual([1]);
+          }
+          for (let gap = 1; gap <= 12; gap++) {
+            let often = whole;
+            for (let at = 0; at < often.length; at += gap) often = merged(often, at, count);
+            expect(steps(often), `${fade} ms, ${count} merged after every ${gap - 1}`).toEqual([1]);
+          }
+        }
+      }
+    });
+  }
+
+  test('a swipe whose events come unevenly is one step', () => {
+    for (const peak of [60, 150, 300]) {
+      const uneven = (ms: number) =>
+        swipe(0, { peak, fade: 1600 }).map((s, i) => ({ ...s, time: s.time + ms * [0, 1, -0.7, 0.7, -1][i % 5] }));
+      expect(steps(uneven(5))).toEqual([1]);
+      const slightly = uneven(2);
+      for (const at of slightly.keys()) expect(steps(merged(slightly, at, 2)), `${peak}px, merged at ${at}`).toEqual([1]);
+    }
+  });
+
+  test('a second push is a second step when the page drops a frame', () => {
+    const both = [...swipe(0).filter((s) => s.time < 750), ...swipe(750)];
+    for (const at of both.keys()) expect(steps(merged(both, at, 2)), `merged at ${at}`).toEqual([1, 1]);
+  });
 
   test('a slow swipe without any jump in it is one step', () => {
     const slow = Array.from({ length: 60 }, (_, i) => ({

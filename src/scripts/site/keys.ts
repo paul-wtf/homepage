@@ -33,11 +33,11 @@ export function bindKeys(nav: Navigator, overlays: Overlays): void {
     if (!e.shiftKey && ENDS[e.key]) {
       const { direction, place } = ENDS[e.key];
       if (nav.hasMore(from, direction)) return false;
-      nav.go(place);
+      if (!e.repeat) nav.go(place);
       return true;
     }
     if (!/^[1-6]$/.test(e.key)) return false;
-    nav.go(Number(e.key));
+    if (!e.repeat) nav.go(Number(e.key));
     return true;
   }
 

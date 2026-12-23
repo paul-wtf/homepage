@@ -277,6 +277,24 @@ test.describe('tabs', () => {
   });
 });
 
+test('music that arrives late does not switch the pane once the visitor has moved on', async ({ page }) => {
+  let arrive = () => {};
+  const late = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/api/status', async (route) => {
+    await late;
+    await route.fulfill({ json: status({ week: week() }) });
+  });
+  await page.goto('/#music');
+  await expectAt(page, '#sidefacts');
+  await page.keyboard.press('1');
+  await expectAt(page, '#about');
+  await page.keyboard.press('4');
+  await expectAt(page, '#sidefacts');
+  arrive();
+  await expect(tab(page, 'musik')).toBeVisible();
+  await expect(tab(page, 'auto')).toHaveAttribute('aria-selected', 'true');
+});
+
 test.describe('homelab', () => {
   const live = (page: Page) => page.locator('#homelab :is([data-cluster], [data-server])');
 

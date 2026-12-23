@@ -54,6 +54,12 @@ for (const { path, til, changes, cat } of [
       await expect(page.locator('#contact .mail')).toBeHidden();
     });
 
+    test('the language switch leads to the other page', async ({ page }) => {
+      const other = path === '/' ? '/en' : '/';
+      await page.locator('#top-nav .langs a').click();
+      await expect(page).toHaveURL(new RegExp(`4322${other}$`));
+    });
+
     test('scrolls like any page, without a window that scrolls inside', async ({ page }) => {
       await page.mouse.move(700, 500);
       await page.mouse.wheel(0, 700);

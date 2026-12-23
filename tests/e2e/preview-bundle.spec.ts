@@ -118,13 +118,16 @@ test('shows the page with the status from the file, and never leaves its folder'
   expect(asked.filter((url) => url.endsWith('.woff2'))).not.toEqual([]);
 });
 
-test('switches the language inside the folder and back', async ({ page }) => {
+test('switches the language inside the folder and back, at the same place', async ({ page }) => {
   const found = strays(page);
   await open(page);
   const frame = bundle(page);
+  await frame.locator('#top-nav [data-section="setup"]').click();
+  await expect(frame.locator('#top-nav [aria-current]')).toHaveAttribute('data-section', 'setup');
   for (const lang of ['en', 'de']) {
     await frame.locator(`.langs [data-lang="${lang}"]`).click();
     await expect(frame.locator('html')).toHaveAttribute('lang', lang);
+    await expect(frame.locator('#top-nav [aria-current]')).toHaveAttribute('data-section', 'setup');
     await expect(frame.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
     await expect(frame.locator('[data-live="weather"]')).toContainText('-3°');
   }

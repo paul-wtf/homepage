@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { mockStatus, openTerminal, prepare, run, status } from './term';
+import { expectPlace, mockStatus, openTerminal, prepare, run, status } from './term';
 import { LANGS, localizedPath } from '../../src/data/i18n';
 import * as about from '../../src/data/about';
 import * as contact from '../../src/data/contact';
@@ -167,6 +167,34 @@ test.describe('language switch', () => {
     await langs.locator('a').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     expect(new URL(page.url()).pathname).toBe('/');
+  });
+
+  test('the switch keeps the place', async ({ page, context }) => {
+    await prepare(page);
+    await page.goto('/');
+    const link = page.locator('#top-nav .langs a');
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    await expect(link).toHaveAttribute('href', '/en#projects');
+
+    const opened = context.waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    const other = await opened;
+    await expect(other.locator('html')).toHaveAttribute('lang', 'en');
+    await expectPlace(other, 2);
+    await other.close();
+
+    await link.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expectPlace(page, 2);
+    await page.keyboard.press('ArrowDown');
+    await expectPlace(page, 3);
+    await expect(link).toHaveAttribute('href', '/#setup');
+    await link.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expectPlace(page, 3);
+    await page.keyboard.press('Home');
+    await expect(link).toHaveAttribute('href', '/en');
   });
 
   test('the bar still fits in both languages', async ({ page }) => {

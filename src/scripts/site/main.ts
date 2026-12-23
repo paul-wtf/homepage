@@ -105,6 +105,10 @@ function arrive(place: number): void {
     win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
   }
   if (place === CONTACT) revealEmail();
+  for (const link of document.querySelectorAll('#top-nav [data-lang]')) {
+    const [page] = link.getAttribute('href')!.split('#');
+    link.setAttribute('href', place ? `${page}#${id}` : page);
+  }
   panes.visit(id);
   history.replaceState({ place }, '');
 }

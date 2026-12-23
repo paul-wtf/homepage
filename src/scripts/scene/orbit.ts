@@ -8,6 +8,8 @@ export interface TextBox {
   bottom: number;
   /** The headline alone. `bottom` is where the next line starts. */
   name: { right: number; bottom: number };
+  /** How far the text moves up on the way to the next place. */
+  travel: number;
 }
 
 /** A disc on the start, in pixels of the canvas. */
@@ -24,6 +26,14 @@ export interface Orbit {
   moon: Body;
   /** The place of a disc in the scene. */
   world(body: Body): Vector3;
+}
+
+/** From a point to the text once that has moved up by `moved`. */
+export function distanceTo(text: TextBox, moved: number, x: number, y: number): number {
+  const { name, right, bottom } = text;
+  const to = (end: { right: number; bottom: number }, top: number) =>
+    Math.hypot(Math.max(0, x - end.right), Math.max(0, top - moved - y, y + moved - end.bottom));
+  return Math.min(to(name, 0), to({ right, bottom }, name.bottom));
 }
 
 /** The plane of sun and moon in the scene, and the radius of both on it. */

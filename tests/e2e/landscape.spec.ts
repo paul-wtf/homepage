@@ -528,7 +528,7 @@ test.describe('sun and moon', () => {
   });
 
   test('without room next to the text they are not there', () => {
-    const { sun, moon } = createOrbit(300, 500, true, { right: 295, bottom: 400, name: { right: 290, bottom: 200 } });
+    const { sun, moon } = createOrbit(300, 500, true, { right: 295, bottom: 400, name: { right: 290, bottom: 200 }, travel: 500 });
     expect(moon.opacity).toBe(0);
     for (let day = 0; day <= 1; day += 0.1) expect(sun(day).opacity).toBe(0);
   });
@@ -641,6 +641,61 @@ test.describe('text on the picture', () => {
       }
     });
   }
+
+  const START = ['h1', 'h1 em', '.tagline', '[data-weather-line]'];
+
+  for (const [width, height] of [[932, 430], [1280, 600]]) {
+    test(`is readable where the name stands on the mountains at ${width}x${height}`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height });
+      await prepare(page);
+      await page.clock.setFixedTime(SKIES.noon);
+      await open(page);
+      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
+      for (const selector of START) {
+        const text = page.locator(`#start ${selector}`);
+        if (await text.isVisible()) expect.soft(await contrast(page, text), selector).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  /** Checks the texts that are still fully visible in a window too low to snap. */
+  async function expectReadableAt(page: Page, part: number, sky: string) {
+    await page.locator('#view').evaluate((view, p) => (view.scrollTop = p * view.clientHeight), part);
+    await settledFrames(page);
+    for (const selector of START) {
+      const text = page.locator(`#start ${selector}`);
+      const hidden = await text.evaluate((e) => e.getBoundingClientRect().top < document.querySelector('#view')!.getBoundingClientRect().top);
+      if (hidden) continue;
+      expect.soft(await contrast(page, text), `${selector}, ${sky}, scrolled ${part}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`stays readable while a low window scrolls it away under ${reducedMotion}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await prepare(page);
+      await page.emulateMedia({ reducedMotion });
+      for (const sky of ['noon', 'full moon'] as const) {
+        await page.clock.setFixedTime(SKIES[sky]);
+        await open(page);
+        await page.evaluate(() => document.fonts.ready);
+        for (const part of [0.15, 0.3, 0.45]) await expectReadableAt(page, part, sky);
+      }
+    });
+  }
+
+  test('stays readable where it scrolls over the sun', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 460 });
+    await prepare(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.setFixedTime(TIMES.dawn);
+    await open(page);
+    await page.evaluate(() => document.fonts.ready);
+    for (const part of [0.2, 0.25, 0.3]) await expectReadableAt(page, part, 'dawn');
+  });
 
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`its colors ${reducedMotion === 'reduce' ? 'change at once' : 'fade in with the picture'} under ${reducedMotion}`, async ({ page }) => {

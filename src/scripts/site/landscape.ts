@@ -40,6 +40,7 @@ function measureText(): TextBox {
   const box = {
     ...ends(h1, em, tagline, sample),
     name: { right: ends(h1, em).right, bottom: tagline.getBoundingClientRect().top - top },
+    travel: start.offsetHeight,
   };
   sample.replaceWith(line);
   return box;

@@ -83,6 +83,8 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   let height = 0;
   let pace = FULL_PACE;
   let text: TextBox | null = null;
+  /** The position of the page. The camera comes after it, or jumps from place to place. */
+  let scrolled = 0;
   let raf = 0;
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
@@ -137,7 +139,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
 
   function draw(): void {
     sky.haze(rig.extra);
-    sky.scroll(rig.position);
+    sky.scroll(scrolled, rig.camera);
     renderer.render(scene, rig.camera);
     const now = labels();
     for (const cb of listeners) cb(now);
@@ -271,6 +273,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
 
   return {
     position(p) {
+      scrolled = p;
       rig.go(p);
       request();
     },

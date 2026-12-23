@@ -66,6 +66,63 @@ async function notch(page: Page, delta: number, after = 710) {
   await page.mouse.wheel(0, delta);
 }
 
+test.describe('a menu of the bar', () => {
+  const MENUS = {
+    'the theme menu': { opener: '#theme-toggle', box: '#theme-menu' },
+    'the weather': { opener: '[data-live="weather"]', box: '[data-live-popout]' },
+  };
+  const MOVES: Record<string, { move(page: Page): Promise<void>; to: number }> = {
+    'an arrow key': { move: (page) => page.keyboard.press('ArrowDown'), to: 3 },
+    'a number': { move: (page) => page.keyboard.press('5'), to: 5 },
+    End: { move: (page) => page.keyboard.press('End'), to: LAST },
+    'the wheel': { move: (page) => notch(page, 100), to: 3 },
+  };
+
+  for (const [name, { opener, box }] of Object.entries(MENUS)) {
+    for (const [how, { move, to }] of Object.entries(MOVES)) {
+      test(`${name} closes when ${how} leads to another place`, async ({ page }) => {
+        await mockStatus(page);
+        await startAt(page, 2);
+        await page.mouse.move(1200, 500);
+        // Not with the mouse, which has to stay over the page.
+        await page.locator(opener).press('Enter');
+        await expect(page.locator(box)).toBeVisible();
+        await move(page);
+        await expectPlace(page, to);
+        await expect(page.locator(box)).toBeHidden();
+        await expect(page.locator(opener)).toHaveAttribute('aria-expanded', 'false');
+      });
+    }
+
+    test(`${name} stays when nothing moves, and gives the focus back when it closes`, async ({ page }) => {
+      await mockStatus(page);
+      await startAt(page, 0);
+      await page.locator(opener).press('Enter');
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(200);
+      await expect(page.locator(box)).toBeVisible();
+      await page.locator(box).evaluate((e) => {
+        const item = e.querySelector<HTMLElement>('button') ?? e;
+        item.tabIndex = -1;
+        item.focus();
+      });
+      await page.keyboard.press('ArrowDown');
+      await expectPlace(page, 1);
+      await expect(page.locator(box)).toBeHidden();
+      await expect(page.locator(opener)).toBeFocused();
+    });
+  }
+
+  test('closes when a low window scrolls freely', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 420 });
+    await page.goto('/');
+    await page.locator('#theme-toggle').press('Enter');
+    await page.mouse.move(1200, 300);
+    await page.mouse.wheel(0, 120);
+    await expect(page.locator('#theme-menu')).toBeHidden();
+  });
+});
+
 test.describe('one gesture, one place', () => {
   test('the wheel leads through all places and back', async ({ page }) => {
     await page.goto('/');

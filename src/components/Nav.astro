@@ -357,6 +357,7 @@ const t = ui[lang].nav;
 <script>
   import { ui } from '../data/ui';
   import { lang } from '../scripts/lang';
+  import { MOVE_EVENT } from '../scripts/move';
   import { currentFlavor, isFlavor, setFlavor, THEME_EVENT } from '../scripts/theme';
 
   // Uhr wie in der Bar: HH:MM, minütlich aktualisiert.
@@ -422,6 +423,7 @@ const t = ui[lang].nav;
       },
       true
     );
+    window.addEventListener(MOVE_EVENT, () => closeMenu(themeMenu.contains(document.activeElement)));
     window.addEventListener(THEME_EVENT, syncThemeMenu);
     syncThemeMenu();
   }

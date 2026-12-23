@@ -522,6 +522,24 @@ test.describe('launcher and terminal know the panes', () => {
     await expect(project(page, 'studyrun')).toBeFocused();
   });
 
+  test('a project picked by keyboard shows the focus ring', async ({ page }) => {
+    await page.goto('/');
+    await showLauncher(page, 'studyrun');
+    await page.keyboard.press('Enter');
+    await expect(project(page, 'studyrun')).toBeFocused();
+    await expect(project(page, 'studyrun')).toHaveCSS('outline-style', 'solid');
+  });
+
+  test('a mouse click on a house or its project draws no focus ring', async ({ page }) => {
+    await page.goto('/#projects');
+    await house(page, 'studyrun').click();
+    await expect(project(page, 'studyrun')).toBeVisible();
+    await expect(project(page, 'studyrun')).toHaveCSS('outline-style', 'none');
+    await project(page, 'studyrun').locator('p').click();
+    await expect(project(page, 'studyrun')).toBeFocused();
+    await expect(project(page, 'studyrun')).toHaveCSS('outline-style', 'none');
+  });
+
   test('go takes pane names of both languages and selects projects', async ({ page }) => {
     await mockStatus(page, status({ week: week() }));
     for (const path of ['/', '/en']) {

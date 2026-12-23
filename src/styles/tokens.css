@@ -234,7 +234,8 @@ body {
   .theme-picker :is(.swatch, .dot) { forced-color-adjust: none; }
 }
 
-html:not(.js) :is(button, .js-only) { display: none !important; }
+html:not(.js) :is(button, .js-only),
+html.js .no-js { display: none !important; }
 
 /* Nur für Screenreader sichtbar */
 .sr-only {

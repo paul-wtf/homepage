@@ -352,6 +352,7 @@ test.describe('fallback', () => {
     await page.goto('/');
     await warned;
     await expectWorkingWallpaper(page);
+    await expect(html(page)).toHaveClass(/\bjs\b/);
   });
 
   test('an error while drawing a new size leads back to the wallpaper', async ({ page }) => {

@@ -18,6 +18,9 @@ const { launcher: kind, panes: paneNames, paths, places, windows } = ui[lang];
 const CONTACT = PLACES.indexOf('contact');
 
 const panes = createPanes(document);
+// Gone when another module could not be loaded, see Layout.astro. The page works without that one.
+document.documentElement.classList.add('js');
+
 const nav = createNavigator(document.querySelector<HTMLElement>('#view')!);
 const overlays = createOverlays(nav, entries);
 

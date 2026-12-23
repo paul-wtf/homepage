@@ -32,6 +32,15 @@ import { ui } from '../data/ui';
 
     <script is:inline>
       document.documentElement.classList.add('js');
+      // A module that is not there, as during a rollout. The error of a failed import() does not come by here.
+      addEventListener(
+        'error',
+        ({ target }) => {
+          if (target.tagName !== 'SCRIPT' || document.querySelector('.panes[data-ready]')) return;
+          document.documentElement.classList.remove('js');
+        },
+        true
+      );
       // Key and names as in src/scripts/theme.ts, set before the first paint.
       try {
         const flavor = localStorage.getItem('paulwtf:theme');

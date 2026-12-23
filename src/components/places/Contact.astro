@@ -33,15 +33,14 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
           <span class="sr-only">{t.copyHint}</span>
         </span>
       </button>
-      <noscript>
-        <div class="window tile">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.discord} /></svg>
-          <span class="text">
-            <span class="label">{discord.label}</span>
-            <span class="value">{discord.value}</span>
-          </span>
-        </div>
-      </noscript>
+      <!-- Not in a noscript, which stays empty when only the scripts of the page are missing. -->
+      <div class="window tile no-js">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.discord} /></svg>
+        <span class="text">
+          <span class="label">{discord.label}</span>
+          <span class="value">{discord.value}</span>
+        </span>
+      </div>
 
       <a class="window window--focusable tile" data-contact="youtube" href={youtube.href} target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d={contactIcons.youtube} /></svg>
@@ -94,7 +93,6 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
     gap: 10px;
     --window-edge: 0 0 0 1px var(--surface1);
   }
-  :global(html:not(.js)) noscript { display: contents; }
   .cards .window { border-radius: var(--r-window); }
   .tile {
     display: flex;

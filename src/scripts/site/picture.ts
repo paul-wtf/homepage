@@ -16,7 +16,6 @@ export function bindPicture(view: HTMLElement, find: (x: number, y: number) => (
     return find(clientX - left, clientY - top);
   }
 
-  // Not pointer events: those would send every touch through this thread, and a swipe never ends in a click.
   view.addEventListener('mousedown', (e) => {
     pressed = { x: e.clientX, y: e.clientY };
     moved = false;

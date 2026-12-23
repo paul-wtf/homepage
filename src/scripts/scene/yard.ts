@@ -11,7 +11,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, createPile, darkness, height, moveDots, noise, slab, tube, type Kit, type Part, type Triple } from './kit';
+import { box, createPile, darkness, height, mix, moveDots, noise, slab, tube, type Kit, type Part, type Triple } from './kit';
 
 const X = 71;
 const Z = -6;
@@ -22,7 +22,6 @@ const SPARKS = 26;
 const LYING = Math.PI / 2;
 const BEVEL = { bevelSize: 0.08, bevelThickness: 0.12, bevelSegments: 2 };
 
-/** Barn, car and campfire. */
 export function buildYard(k: Kit): Part {
   const group = new Group();
   const ground = height(X, Z);
@@ -101,21 +100,23 @@ export function buildYard(k: Kit): Part {
     return k.add(group, cone, k.glow(color), hearth[0] + x, hearth[1] + 0.2, hearth[2] + (i - 1.5) * 0.14);
   });
   const blaze = k.shine(group, '#fab387', 10, 0.45, hearth[0], hearth[1] + 1, hearth[2] + 0.6);
-  const light = new PointLight('#ff9d5c', 165, 22);
+  const light = new PointLight('#ff9d5c', 0, 22);
   light.position.set(hearth[0], hearth[1] + 2.3, hearth[2] + 0.8);
   group.add(light);
 
   let time = 1.7;
+  let strength = 1;
+  const shed = () => void (light.intensity = strength * (120 + noise(time * 7, 2) * 90));
   const seeds = Array.from({ length: SPARKS }, () => [k.random(), k.random() * 2 * Math.PI, k.random()]);
-  const spark = (i: number): Triple => {
+  const spark = (i: number, at: Vector3) => {
     const [start, angle, speed] = seeds[i];
     const life = (time * (0.16 + speed * 0.2) + start) % 1;
     const away = 0.3 + life;
-    return [
+    at.set(
       hearth[0] + Math.cos(angle + life * 3) * away,
       hearth[1] + 0.7 + life * 6,
-      hearth[2] + Math.sin(angle + life * 2) * away,
-    ];
+      hearth[2] + Math.sin(angle + life * 2) * away
+    );
   };
   const sparks = k.dots(SPARKS, spark, '#fab387', 0.7, 1);
   group.add(sparks);
@@ -127,6 +128,8 @@ export function buildYard(k: Kit): Part {
       for (const { material } of lamps) material.opacity = 0.15 + 0.55 * dark;
       beam.opacity = 0.16 * dark;
       blaze.material.opacity = 0.2 + 0.25 * dark;
+      strength = mix(0.08, 1, dark);
+      shed();
     },
     tick(dt, position) {
       time += dt;
@@ -135,7 +138,7 @@ export function buildYard(k: Kit): Part {
         flame.scale.y = 0.75 + noise(time * 5 + i * 7, i) * 0.65;
         flame.rotation.y = time * (i + 1) * 0.6;
       });
-      light.intensity = 120 + noise(time * 7, 2) * 90;
+      shed();
       moveDots(sparks, spark);
     },
     spots: {

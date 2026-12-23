@@ -1,58 +1,22 @@
 import type { PlaceId } from '../../data/places';
-import type { Label } from '../scene/index';
+import type { Box, Label } from '../scene/index';
 import type { Rack } from '../scene/mapping';
+import { GAP, HEIGHT, layoutLabels, lineTo, ROW } from './label-layout';
 
-interface Free {
-  left: number;
-  right: number;
-  top?: number;
-  bottom?: number;
-}
-
-/** As in the style sheet. */
-const HEIGHT = 26;
-const GAP = 6;
-export const ROW = HEIGHT + GAP;
 /** With less height above a window that takes the whole width, the labels would hide their houses. */
 const MIN_ROWS = 5;
-/** The distance to a place up to which its labels show. */
+/** The distance of the camera to a place up to which its labels show. */
 const NEAR = 0.3;
-
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-
-/** `x` is the middle and `y` the lower edge of a label. The first ones get the best spots. */
-export function layoutLabels(
-  labels: { id: string; x: number; y: number; w: number }[],
-  free: Free
-): { id: string; x: number; y: number; visible: boolean }[] {
-  const { left, right, top = -Infinity, bottom = Infinity } = free;
-  const placed: { x: number; y: number; w: number }[] = [];
-  return labels.map(({ id, x, y, w }) => {
-    const [from, to] = [left + w / 2, right - w / 2];
-    const home = { x: clamp(Math.round(x), from, to), y: clamp(Math.round(y), top + HEIGHT, bottom) };
-    const beside = (o: { w: number }) => (o.w + w) / 2 + GAP;
-    const xs = [home.x, ...placed.flatMap((o) => [o.x - beside(o), o.x + beside(o)])];
-    const ys = [home.y, ...placed.flatMap((o) => [o.y - ROW, o.y + ROW])];
-    let best: { x: number; y: number; cost: number } | null = null;
-    for (const x of xs) {
-      if (x < from || x > to) continue;
-      for (const y of ys) {
-        if (y < top + HEIGHT || y > bottom) continue;
-        const near = placed.filter((o) => Math.abs(o.x - x) < beside(o));
-        if (near.some((o) => Math.abs(o.y - y) < ROW)) continue;
-        // Up is best. Sideways, or below the label of a house in front, it seems to belong to another house.
-        const wrong = near.some((o) => o.y < y) ? 5 * ROW : 0;
-        const cost = Math.abs(x - home.x) * 2 + Math.max(home.y - y, (y - home.y) * 2) + wrong;
-        if (best && cost >= best.cost) continue;
-        best = { x, y, cost };
-      }
-    }
-    if (best) placed.push({ x: best.x, y: best.y, w });
-    return { id, x: best?.x ?? home.x, y: best?.y ?? home.y, visible: !!best };
-  });
-}
+/** A layout takes too long for every frame. It waits until the camera rests for REST milliseconds. */
+const REST = 100;
+/** On a longer way of more than FAR pixels there is one every PAUSE milliseconds. */
+const FAR = 40;
+const PAUSE = 250;
+const GLIDE = 12;
 
 export interface Labels {
+  /** The place of the page. Its labels can be reached at once, also while the camera is on its way. */
+  at(place: number): void;
   /** `position` is that of the camera. */
   follow(labels: Label[], position: number): void;
   select(project: string): void;
@@ -67,53 +31,98 @@ interface Options {
   title: string;
   locale: string;
   onPick(project: string): void;
+  /** The part of the picture for the houses, below their labels and beside the window. */
+  onRoom(room: Box | null): void;
+}
+
+interface Tag {
+  el: HTMLElement;
+  w: number;
+  line: HTMLElement | null;
+  /** From where the label wants to be to the spot it got, and how far it is on its way there. */
+  goal: Offset | null;
+  from: Offset;
+}
+
+interface Offset {
+  x: number;
+  y: number;
 }
 
 const root = () => document.documentElement;
 
 /** The names in front of the picture. While there is room for them they replace the project buttons in the window. */
-export function createLabels({ view, projects, title, locale, onPick }: Options): Labels {
+export function createLabels({ view, projects, title, locale, onPick, onRoom }: Options): Labels {
   const place = (id: PlaceId) => {
     const section = view.querySelector<HTMLElement>(`#${id}`)!;
-    return { section, position: Number(section.dataset.place), window: section.querySelector<HTMLElement>('[data-win]')! };
+    return {
+      section,
+      position: Number(section.dataset.place),
+      window: section.querySelector<HTMLElement>('[data-win]')!,
+      /** Where the window stands in the picture, null when it leaves too little room for labels. */
+      covered: null as Box | null,
+    };
   };
-  const areas = { project: { ...place('projects'), free: null as Free | null }, node: { ...place('homelab'), free: null as Free | null } };
+  const areas = { project: place('projects'), node: place('homelab') };
   type Kind = keyof typeof areas;
 
-  const tags = new Map<string, { el: HTMLElement; w: number }>();
-  let last: Parameters<Labels['follow']> = [[], 0];
+  const tags = new Map<string, Tag>();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let last: Label[] = [];
+  /** x and y of the labels at the last layout and in the last frame. */
+  const laid: number[] = [];
+  const drawn: number[] = [];
+  let laidAt = 0;
+  let drawnAt = 0;
+  let movedAt = 0;
+  let gliding = false;
+  let camera = 0;
+  let here = -1;
   let known = '';
 
   const layer = document.createElement('div');
-  layer.className = 'labels';
+  layer.className = 'scene-labels';
   layer.dataset.labelsLayer = '';
   const group = document.createElement('div');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', title);
   layer.append(group);
 
-  function add(id: string, el: HTMLElement, parent: HTMLElement): void {
-    el.classList.add('label');
+  function add(id: string, el: HTMLElement, parent: HTMLElement, line: HTMLElement | null = null): void {
+    el.classList.add('scene-label');
     el.dataset.label = id;
     parent.append(el);
-    tags.set(id, { el, w: 0 });
+    tags.set(id, { el, w: 0, line, goal: null, from: { x: 0, y: 0 } });
     sizes.observe(el);
   }
 
   function measure(): void {
     for (const area of Object.values(areas)) {
       const outer = area.section.getBoundingClientRect();
-      const inner = area.window.getBoundingClientRect();
-      const wide = inner.width > outer.width / 2;
-      const left = wide ? GAP : inner.right - outer.left + GAP;
-      const bottom = (wide ? inner.top - outer.top : view.clientHeight) - GAP;
-      area.free = bottom < MIN_ROWS * ROW ? null : { left, right: view.clientWidth - GAP, top: GAP, bottom };
+      const { left, right, top, bottom } = area.window.getBoundingClientRect();
+      const box = { left: left - outer.left, right: right - outer.left, top: top - outer.top, bottom: bottom - outer.top };
+      const wide = right - left > outer.width / 2;
+      area.covered = wide && box.top < MIN_ROWS * ROW + GAP ? null : box;
     }
     for (const tag of tags.values()) tag.w = tag.el.offsetWidth;
-    const focused = areas.project.free ? null : focusedProject();
-    root().toggleAttribute('data-labels', !!areas.project.free);
-    api.follow(...last);
+    const focused = areas.project.covered ? null : focusedProject();
+    root().toggleAttribute('data-labels', !!areas.project.covered);
+    onRoom(roomForHouses());
+    update();
     if (focused) focusPlain(focused);
+  }
+
+  function roomForHouses(): Box | null {
+    const { covered } = areas.project;
+    if (!covered) return null;
+    const { clientWidth, clientHeight } = view;
+    const wide = covered.right - covered.left > clientWidth / 2;
+    const left = wide ? GAP : covered.right + GAP;
+    const right = clientWidth - GAP;
+    const bottom = (wide ? covered.top : clientHeight) - GAP;
+    const names = projects.reduce((sum, name) => sum + tags.get(`project:${name}`)!.w + GAP, 0);
+    const rows = Math.ceil(names / (right - left)) + 2;
+    return { left, right, top: Math.min(rows * ROW + GAP, bottom * 0.7), bottom };
   }
 
   const focusedProject = () => {
@@ -125,6 +134,81 @@ export function createLabels({ view, projects, title, locale, onPick }: Options)
       .querySelector<HTMLElement>(`[data-house="${CSS.escape(project)}"]`)
       ?.focus({ preventScroll: true });
 
+  const isNear = (position: number) => Math.abs(position - here) <= NEAR;
+
+  /** How far one of the labels is at most from where it was. */
+  function shift(from: number[]): number {
+    if (from.length !== last.length * 2) return Infinity;
+    let most = 0;
+    for (let i = 0; i < last.length; i++) {
+      most = Math.max(most, Math.abs(last[i].x - from[2 * i]), Math.abs(last[i].y - from[2 * i + 1]));
+    }
+    return most;
+  }
+
+  function keep(to: number[]): void {
+    to.length = last.length * 2;
+    for (let i = 0; i < last.length; i++) {
+      to[2 * i] = last[i].x;
+      to[2 * i + 1] = last[i].y;
+    }
+  }
+
+  function update(): void {
+    keep(laid);
+    laidAt = performance.now();
+    layer.classList.toggle('is-near', isNear(camera));
+    for (const kind of Object.keys(areas) as Kind[]) {
+      const { covered, position } = areas[kind];
+      const reachable = !!covered && here === position;
+      const near = reachable && isNear(camera);
+      const wishes = last.flatMap(({ id, x, y, ahead, box }) => {
+        const tag = tags.get(id);
+        return near && ahead && tag && id.startsWith(`${kind}:`) ? [{ id, x, y, w: tag.w, house: box ?? undefined }] : [];
+      });
+      const free = {
+        left: GAP,
+        right: view.clientWidth - GAP,
+        top: GAP,
+        bottom: view.clientHeight - GAP,
+        window: covered ?? undefined,
+      };
+      const spots = new Map(layoutLabels(wishes, free).map((spot, i) => [spot.id, { ...spot, wish: wishes[i] }]));
+      for (const [id, tag] of tags) {
+        if (!id.startsWith(`${kind}:`)) continue;
+        const spot = spots.get(id);
+        const before = tag.goal;
+        tag.goal = spot ? { x: spot.x - spot.wish.x, y: spot.y - spot.wish.y } : null;
+        if (tag.goal && (!before || still.matches)) tag.from = { ...tag.goal };
+        tag.el.classList.toggle('is-here', reachable);
+        tag.el.classList.toggle('is-shown', !!spot?.visible);
+        tag.line?.classList.toggle('is-shown', !!spot?.visible && !!spot.line);
+      }
+    }
+    draw(0);
+  }
+
+  /** Each label keeps its distance to what it names, and glides when that changes. */
+  function draw(dt: number): void {
+    gliding = false;
+    for (const { id, x, y, box } of last) {
+      const tag = tags.get(id);
+      if (!tag?.goal) continue;
+      const { el, w, line, goal, from } = tag;
+      const step = Math.hypot(goal.x - from.x, goal.y - from.y) < 0.5 ? 1 : 1 - Math.exp(-dt * GLIDE);
+      from.x += (goal.x - from.x) * step;
+      from.y += (goal.y - from.y) * step;
+      gliding ||= step < 1;
+      const [atX, atY] = [x + from.x, Math.round(y + from.y)];
+      el.style.transform = `translate(${Math.round(atX - w / 2)}px, ${atY - HEIGHT}px)`;
+      if (!line || !box) continue;
+      const { from: start, to: end } = lineTo({ x, y: box.top }, atX, atY, w);
+      const [dx, dy] = [end.x - start.x, end.y - start.y];
+      line.style.height = `${Math.hypot(dx, dy)}px`;
+      line.style.transform = `translate(${start.x}px, ${start.y}px) rotate(${Math.atan2(-dx, dy)}rad)`;
+    }
+  }
+
   const sizes = new ResizeObserver(measure);
   for (const el of [view, areas.project.window, areas.node.window]) sizes.observe(el);
 
@@ -133,53 +217,64 @@ export function createLabels({ view, projects, title, locale, onPick }: Options)
     button.type = 'button';
     button.textContent = project;
     button.addEventListener('click', () => onPick(project));
-    add(`project:${project}`, button, group);
+    const line = document.createElement('span');
+    line.className = 'scene-label-line';
+    line.dataset.line = `project:${project}`;
+    group.before(line);
+    add(`project:${project}`, button, group, line);
   }
   // After the window of the projects, so that Tab comes to them from there.
   areas.project.section.after(layer);
+  measure();
 
-  const api: Labels = {
+  return {
+    at(place) {
+      here = place;
+      update();
+    },
     follow(labels, position) {
-      last = [labels, position];
-      const shown = new Set<string>();
-      for (const kind of Object.keys(areas) as Kind[]) {
-        const { free, position: home } = areas[kind];
-        if (!free || Math.abs(position - home) > NEAR) continue;
-        const here = labels.flatMap(({ id, x, y, ahead }) => {
-          const tag = tags.get(id);
-          return ahead && tag && id.startsWith(`${kind}:`) ? [{ id, x, y, w: tag.w }] : [];
-        });
-        for (const { id, x, y, visible } of layoutLabels(here, free)) {
-          const { el, w } = tags.get(id)!;
-          el.style.transform = `translate(${Math.round(x - w / 2)}px, ${y - HEIGHT}px)`;
-          if (visible) shown.add(id);
-        }
-      }
-      for (const [id, { el }] of tags) el.classList.toggle('is-shown', shown.has(id));
+      const now = performance.now();
+      const dt = (now - drawnAt) / 1000;
+      drawnAt = now;
+      const arriving = isNear(position) !== isNear(camera);
+      last = labels;
+      camera = position;
+      const moved = shift(drawn) > 0.05;
+      if (moved) movedAt = now;
+      keep(drawn);
+      if (arriving) return update();
+      if (!isNear(position)) return;
+      const off = shift(laid);
+      const settled = still.matches || now - movedAt > REST;
+      if (off > 0.5 && (settled || (off > FAR && now - laidAt > PAUSE))) update();
+      if (moved || gliding) draw(dt);
     },
     select(project) {
       for (const button of group.children) button.setAttribute('aria-pressed', String(button.textContent === project));
     },
     nodes(racks) {
-      const now = JSON.stringify(racks);
+      const shown = racks.flatMap(({ name, share, ready }) =>
+        name ? [{ name, ready, used: share?.toLocaleString(locale, { style: 'percent' }) }] : []
+      );
+      const now = JSON.stringify(shown);
       if (now === known) return;
       known = now;
       for (const [id, { el }] of tags) {
         if (!id.startsWith('node:')) continue;
+        sizes.unobserve(el);
         el.remove();
         tags.delete(id);
       }
-      for (const { name, share, ready } of racks) {
-        if (!name) continue;
+      for (const { name, ready, used } of shown) {
         const el = document.createElement('span');
         el.textContent = name;
         // The window lists the nodes too.
         el.setAttribute('aria-hidden', 'true');
         el.classList.toggle('is-down', !ready);
-        if (share !== null) {
-          const used = document.createElement('em');
-          used.textContent = share.toLocaleString(locale, { style: 'percent' });
-          el.append(' ', used);
+        if (used) {
+          const share = document.createElement('em');
+          share.textContent = used;
+          el.append(' ', share);
         }
         add(`node:${name}`, el, layer);
       }
@@ -192,6 +287,4 @@ export function createLabels({ view, projects, title, locale, onPick }: Options)
       if (focused) focusPlain(focused);
     },
   };
-  measure();
-  return api;
 }

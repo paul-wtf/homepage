@@ -1,11 +1,10 @@
-import { Group } from 'three';
-import { mix, moveDots, type Kit, type Part, type Triple } from './kit';
+import { Group, type Vector3 } from 'three';
+import { mix, moveDots, type Kit, type Part } from './kit';
 import { GAS, gasTop } from './terrain';
 
 /** Half the width in which gas rises. Further out the layer gets too thin. */
 const REACH = 52;
 
-/** Gas that rises through the pores of the reservoir. */
 export function buildReservoir(k: Kit): Part {
   const group = new Group();
   const pores = Array.from({ length: k.small ? 260 : 520 }, () => {
@@ -19,9 +18,9 @@ export function buildReservoir(k: Kit): Part {
     };
   });
   let time = 0;
-  const rise = (i: number): Triple => {
+  const rise = (i: number, at: Vector3) => {
     const { x, top, start, speed, swing } = pores[i];
-    return [x + Math.sin(time * 0.6 + swing) * 0.35, mix(GAS.water + 0.6, top, (start + time * speed) % 1), 0.6];
+    at.set(x + Math.sin(time * 0.6 + swing) * 0.35, mix(GAS.water + 0.6, top, (start + time * speed) % 1), 0.6);
   };
   const gas = k.dots(pores.length, rise, '#94e2d5', 1.5, 0.85);
   k.tint(gas.material, 'teal');

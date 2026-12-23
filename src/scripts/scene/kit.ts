@@ -19,26 +19,33 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   Vector2,
+  Vector3,
   type ColorRepresentation,
   type ExtrudeGeometryOptions,
   type Group,
   type Material,
   type MeshBasicMaterialParameters,
   type MeshLambertMaterialParameters,
-  type Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Light } from './daylight';
 import type { Accents, Hit } from './index';
 import type { SceneValues } from './mapping';
 
+export interface Anchor {
+  id: string;
+  at: Vector3;
+  /** The corners of what the label names. */
+  corners?: Vector3[];
+}
+
 export interface Part {
   group: Group;
   apply?(v: SceneValues): void;
   /** With it the scene is drawn all the time, without it only after a change. */
   tick?(dt: number, position: number): void;
-  /** Those in front come first. */
-  labels?(): { id: string; at: Vector3 }[];
+  /** Those in front come first. They change with `apply` only. */
+  labels?: Anchor[];
   hits?: { object: Object3D; hit: Hit }[];
   /** What the camera can lean towards. */
   spots?: Partial<Record<Spot, Vector3>>;
@@ -148,9 +155,16 @@ export function createPile() {
 
 export type Pile = ReturnType<typeof createPile>;
 
-export function moveDots({ geometry }: Points, place: (i: number) => Triple): void {
+/** Sets `at` to the place of a dot. */
+type PlaceDot = (i: number, at: Vector3) => void;
+const dot = new Vector3();
+
+export function moveDots({ geometry }: Points, place: PlaceDot): void {
   const { position } = geometry.attributes;
-  for (let i = 0; i < position.count; i++) position.setXYZ(i, ...place(i));
+  for (let i = 0; i < position.count; i++) {
+    place(i, dot);
+    position.setXYZ(i, dot.x, dot.y, dot.z);
+  }
   position.needsUpdate = true;
 }
 
@@ -213,11 +227,10 @@ export function createKit(small: boolean) {
     halo: (color: ColorRepresentation, opacity: number, extra?: MeshBasicMaterialParameters) =>
       new MeshBasicMaterial({ ...light, color, opacity, ...extra }),
 
-    dots(count: number, place: (i: number) => Triple, color: ColorRepresentation, size: number, opacity: number) {
-      const at = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) at.set(place(i), i * 3);
-      const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(at, 3));
+    dots(count: number, place: PlaceDot, color: ColorRepresentation, size: number, opacity: number) {
+      const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
       const points = new Points(geometry, new PointsMaterial({ ...light, color, size, opacity }));
+      moveDots(points, place);
       points.frustumCulled = false;
       return points;
     },

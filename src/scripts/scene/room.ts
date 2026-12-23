@@ -1,5 +1,5 @@
 import { BoxGeometry, Color, Group, InstancedMesh, Mesh, Object3D, Vector3, type BufferGeometry } from 'three';
-import { box, createPile, hash, type Kit, type Part } from './kit';
+import { box, createPile, hash, type Anchor, type Kit, type Part } from './kit';
 import type { Rack } from './mapping';
 import { ROOM } from './terrain';
 
@@ -28,6 +28,8 @@ export function rackLayout(count: number): { x: number; scale: number }[] {
   const pitch = Math.min(PITCH, (WIDTH - 2 * MARGIN) / count);
   return Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * pitch, scale: pitch / PITCH }));
 }
+
+const usedSlots = (share: number | null) => share && Math.ceil(share * SLOTS);
 
 /** No daylight gets down here, so the light of the room is part of its colors. */
 function light(geometry: BufferGeometry): BufferGeometry {
@@ -59,7 +61,6 @@ function shell(): BufferGeometry {
   return light(pile.merge());
 }
 
-/** The server room, with a rack for each node. */
 export function buildRoom(k: Kit): Part {
   const group = new Group();
   const plain = { fog: false, vertexColors: true };
@@ -81,7 +82,7 @@ export function buildRoom(k: Kit): Part {
   const racks = new Object3D();
   group.add(racks);
   let built = '';
-  let labels: { id: string; at: Vector3 }[] = [];
+  let labels: Anchor[] = [];
   let leds: InstancedMesh | null = null;
   let load = 0;
   let waited = 0;
@@ -108,10 +109,11 @@ export function buildRoom(k: Kit): Part {
       const { name, share, ready } = nodes[i];
       for (const { base } of [bodies, slots, alarms]) base.makeScale(scale, scale, scale).setPosition(x, FLOOR, 0);
       const front = RACK.z + RACK.depth / 2;
+      const used = usedSlots(share);
       bodies.put(box(RACK.width, RACK.height, RACK.depth), '#2b2f47', [0, RACK.height / 2, RACK.z]);
       for (let slot = 0; slot < SLOTS; slot++) {
         const y = 0.75 + slot * 0.92;
-        const kind = share === null ? 'unknown' : slot / SLOTS < share ? 'used' : 'empty';
+        const kind = used === null ? 'unknown' : slot < used ? 'used' : 'empty';
         slots.put(box(4.6, 0.62, 0.2), SLOT[kind], [0, y, front + 0.05]);
         for (let led = 0; led < LEDS; led++) {
           const at: [number, number, number] = [1.3 + led * 0.4, y, front + 0.2];
@@ -156,7 +158,7 @@ export function buildRoom(k: Kit): Part {
     group,
     apply(values) {
       load = values.load;
-      const wanted = JSON.stringify(values.racks);
+      const wanted = JSON.stringify(values.racks.map(({ share, ...rack }) => ({ ...rack, used: usedSlots(share) })));
       if (wanted === built) return;
       built = wanted;
       build(values.racks);
@@ -167,6 +169,8 @@ export function buildRoom(k: Kit): Part {
       waited = 0;
       flicker();
     },
-    labels: () => labels,
+    get labels() {
+      return labels;
+    },
   };
 }

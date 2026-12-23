@@ -1,6 +1,6 @@
 import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Material, type Object3D, type WebGLInfo } from 'three';
 import { createRig, VILLAGE, YARD } from './camera';
-import { createKit, type Kit, type Part, type Spot } from './kit';
+import { createKit, type Anchor, type Kit, type Part, type Spot } from './kit';
 import type { SceneValues } from './mapping';
 import type { TextBox } from './orbit';
 import { FULL_PACE, nextPace, withoutTrial } from './pace';
@@ -21,6 +21,14 @@ export interface SceneInput {
   reduced: boolean;
 }
 
+/** In pixels from the upper left corner of the canvas. */
+export interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export interface Label {
   /** `project:<name>` or `node:<name>` */
   id: string;
@@ -29,9 +37,11 @@ export interface Label {
   y: number;
   /** False behind the camera, where the pixels mean nothing. */
   ahead: boolean;
+  /** Around what it names, if labels should keep off it. */
+  box: Box | null;
 }
 
-/** `position` is that of the camera. */
+/** `position` is that of the camera. The labels are the same objects in every frame, with new numbers in them. */
 type FrameListener = (labels: Label[], position: number) => void;
 
 export type Hit = { kind: 'project'; name: string } | { kind: 'terminal' } | null;
@@ -45,6 +55,8 @@ export interface SceneHandle {
   /** From pixels on the canvas. */
   pick(x: number, y: number): Hit;
   onFrame(cb: FrameListener): void;
+  /** The part of the picture in which all houses should stand at their place. */
+  room(box: Box | null): void;
   /** Where the text on the start stands. Sun and moon keep clear of it, and the sky behind it gets darker. */
   text(box: TextBox): void;
   dispose(): void;
@@ -57,6 +69,7 @@ declare global {
       readonly position: number;
       readonly ratio: number;
       readonly text: TextBox | null;
+      readonly labels: readonly Label[];
       info: WebGLInfo;
       /** In pixels on the canvas. */
       spot(id: Spot): { x: number; y: number } | null;
@@ -100,6 +113,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   const listeners: FrameListener[] = [];
   const ray = new Raycaster();
   const spot = new Vector3();
+  const point = { x: 0, y: 0, ahead: false };
   const rig = createRig(input.reduced);
   const parts: Part[] = [];
   const gaps: number[] = [];
@@ -153,9 +167,47 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   const { k, sky } = built;
   const alive = !input.reduced && parts.some((part) => part.tick);
 
-  function onScreen(at: Vector3) {
+  function onScreen<T extends Pick<Label, 'x' | 'y' | 'ahead'>>(at: Vector3, to: T): T {
     spot.copy(at).project(rig.camera);
-    return { x: (spot.x * 0.5 + 0.5) * width, y: (0.5 - spot.y * 0.5) * height, ahead: spot.z < 1 };
+    to.x = (spot.x * 0.5 + 0.5) * width;
+    to.y = (0.5 - spot.y * 0.5) * height;
+    to.ahead = spot.z < 1;
+    return to;
+  }
+
+  let anchors: Anchor[] = [];
+  let labels: Label[] = [];
+
+  function collectLabels(): void {
+    anchors = parts.flatMap((part) => part.labels ?? []);
+    labels = anchors.map(({ id, corners }) => ({
+      id,
+      x: 0,
+      y: 0,
+      ahead: false,
+      box: corners ? { left: 0, right: 0, top: 0, bottom: 0 } : null,
+    }));
+  }
+  collectLabels();
+  rig.hold(anchors.flatMap(({ corners }) => corners ?? []));
+
+  function follow(): void {
+    for (let i = 0; i < anchors.length; i++) {
+      const { at, corners } = anchors[i];
+      const label = labels[i];
+      onScreen(at, label);
+      if (!corners || !label.box) continue;
+      const { box } = label;
+      box.left = box.top = Infinity;
+      box.right = box.bottom = -Infinity;
+      for (const corner of corners) {
+        onScreen(corner, point);
+        box.left = Math.min(box.left, point.x);
+        box.right = Math.max(box.right, point.x);
+        box.top = Math.min(box.top, point.y);
+        box.bottom = Math.max(box.bottom, point.y);
+      }
+    }
   }
 
   const find = (id: Spot) => parts.find((part) => part.spots?.[id])?.spots?.[id] ?? null;
@@ -164,7 +216,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     sky.haze(rig.extra);
     sky.scroll(scrolled, rig.camera);
     renderer.render(scene, rig.camera);
-    const labels = parts.flatMap((part) => part.labels?.() ?? []).map(({ id, at }) => ({ id, ...onScreen(at) }));
+    follow();
     for (const cb of listeners) cb(labels, rig.position);
   }
 
@@ -291,10 +343,13 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       get text() {
         return text;
       },
+      get labels() {
+        return labels;
+      },
       info: renderer.info,
       spot(id) {
         const at = find(id);
-        return at && onScreen(at);
+        return at && onScreen(at, { x: 0, y: 0, ahead: false });
       },
     };
   }
@@ -312,6 +367,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     },
     apply(v) {
       for (const part of parts) part.apply?.(v);
+      collectLabels();
       renderer.shadowMap.needsUpdate = true;
       request();
     },
@@ -326,6 +382,10 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       return targets.find(({ object }) => object === first?.object)?.hit ?? null;
     },
     onFrame: (cb) => void listeners.push(cb),
+    room(box) {
+      rig.room(box);
+      request();
+    },
     text(box) {
       text = box;
       arrange();

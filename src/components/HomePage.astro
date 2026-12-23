@@ -107,21 +107,31 @@ import Start from './places/Start.astro';
     }
   }
 
-  html[data-labels] .houses:not(:focus-within) { display: none; }
+  @media screen {
+    html[data-labels] .houses:not(:focus-within) { display: none; }
+  }
 
   /* With both edges it keeps to the top of the view, before and after its place in the page. */
-  .labels {
+  .scene-labels {
     position: sticky;
     top: 0;
     bottom: 100%;
     z-index: 1;
     height: 0;
   }
-  .label {
+  .scene-label,
+  .scene-label-line {
     position: absolute;
     top: 0;
     left: 0;
     visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      visibility var(--dur-fast);
+  }
+  .scene-label {
     overflow: hidden;
     height: 26px;
     padding: 0 10px;
@@ -134,45 +144,69 @@ import Start from './places/Start.astro';
     line-height: 26px;
     text-overflow: ellipsis;
     white-space: nowrap;
-    opacity: 0;
-    transition:
-      opacity var(--dur-fast) var(--ease),
-      visibility var(--dur-fast);
   }
-  .label.is-shown {
-    visibility: visible;
+  .scene-label.is-here,
+  .scene-label-line.is-shown { visibility: visible; }
+  /* A transition would hold back the focus until the next frame. */
+  .scene-label.is-here { transition: opacity var(--dur-fast) var(--ease); }
+  .scene-label-line.is-shown { opacity: 1; }
+  /* The focus finds a label too that has no room among the others. */
+  .scene-label.is-shown,
+  .scene-labels.is-near .scene-label:focus-visible {
     opacity: 1;
+    pointer-events: auto;
   }
-  .label em {
+  .scene-label:focus-visible { z-index: 1; }
+  .scene-label em {
     color: var(--ink-accent);
     font-style: normal;
   }
-  .label.is-down,
-  .label.is-down em { color: var(--red); }
-  button.label { cursor: pointer; }
-  button.label:hover { background: var(--surface0); }
-  button.label[aria-pressed='true'] {
+  .scene-label.is-down,
+  .scene-label.is-down em { color: var(--red); }
+  button.scene-label { cursor: pointer; }
+  button.scene-label:hover { background: var(--surface0); }
+  button.scene-label[aria-pressed='true'] {
     background: var(--ink-accent);
     color: var(--crust);
     font-weight: 700;
   }
+  .scene-label-line {
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--base);
+    transform-origin: 0.5px 0;
+  }
+  .scene-label-line::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 0 1px var(--base);
+  }
   @media (max-width: 860px) {
-    .label {
+    .scene-label {
       padding: 0 7px;
       font-size: 0.72rem;
     }
-    .label em { display: none; }
+    .scene-label em { display: none; }
   }
   @media (max-width: 480px) {
-    .label { max-width: 7rem; }
+    .scene-label { max-width: 7rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .label { transition: none; }
+    .scene-label,
+    .scene-label.is-here,
+    .scene-label-line { transition: none; }
   }
 
   @media print {
     #top-nav,
-    .labels,
+    .scene-labels,
     .terminal,
     .wallpaper,
     .zen-frame { display: none; }

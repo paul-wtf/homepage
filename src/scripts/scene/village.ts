@@ -28,12 +28,15 @@ export const PLOTS: readonly [x: number, z: number, scale: number, turn: number]
   [-13, -27, 0.95, 0.2],
   [20, -10, 0.84, -0.4],
   [-25, -21, 0.84, 0.35],
-  [9.5, -26, 0.84, -0.1],
+  [8, -33, 0.8, -0.1],
   [27, -14, 0.8, -0.45],
-  [-4, -32, 0.86, 0.1],
+  [-32, -13, 0.8, 0.5],
 ];
 
+const UP = new Vector3(0, 1, 0);
 const WALLS = ['#8a86a8', '#7f8fae', '#9a8fa4', '#7c86a0'];
+const OUTLINE: [x: number, y: number][] = [[-2.7, 0], [2.7, 0], [2.7, 3.5], [3.2, 3.5], [0, 6.4], [-3.2, 3.5], [-2.7, 3.5]];
+const DEPTH = 5.6;
 const FRONT = 2.33;
 const SIDE = 2.73;
 
@@ -74,6 +77,11 @@ function glowOf({ place, scale, turn }: House): BufferGeometry {
   return glow.setAttribute('color', new BufferAttribute(new Float32Array(glow.attributes.position.count * 3), 3));
 }
 
+const cornersOf = ({ place, scale, turn }: House): Vector3[] =>
+  [-DEPTH / 2, DEPTH / 2].flatMap((z) =>
+    OUTLINE.map(([x, y]) => new Vector3(x, y, z).applyAxisAngle(UP, turn).multiplyScalar(scale).add(place))
+  );
+
 function cableTo({ place: { x, z } }: House, from: number): CatmullRomCurve3 {
   const top = ROOM.y1;
   return new CatmullRomCurve3(
@@ -98,13 +106,13 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
   const walls = createPile();
   const roofs = createPile();
   const windows = createPile();
-  const gable = slab([[-3.2, 0], [3.2, 0], [0, 2.9]], 5.6);
-  const outline = slab([[-2.7, 0], [2.7, 0], [2.7, 3.5], [3.2, 3.5], [0, 6.4], [-3.2, 3.5], [-2.7, 3.5]], 5.6);
+  const gable = slab([[-3.2, 0], [3.2, 0], [0, 2.9]], DEPTH);
+  const outline = slab(OUTLINE, DEPTH);
 
   const houses = projects.slice(0, PLOTS.length).map(({ name, live }, i): House => {
     const [x, z, scale, turn] = PLOTS[i];
     const place = new Vector3(x, height(x, z) - 0.25, z);
-    const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn);
+    const spin = new Quaternion().setFromAxisAngle(UP, turn);
     for (const { base } of [walls, roofs, windows]) base.compose(place, spin, new Vector3(scale, scale, scale));
 
     const wall = WALLS[i % WALLS.length];
@@ -145,11 +153,10 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
   const cables = wired.map((house, i) => cableTo(house, mix(OUTLETS.from, OUTLETS.to, wired.length > 1 ? i / (wired.length - 1) : 0.5)));
   let flow = 0;
   let load = 0;
-  const point = new Vector3();
-  const pulseAt = (i: number): Triple => {
+  const pulseAt = (i: number, at: Vector3) => {
     const cable = Math.floor(i / PULSES);
-    cables[cable].getPoint((flow + (i % PULSES) / PULSES + cable * 0.13) % 1, point);
-    return [point.x, point.y, point.z + 0.35];
+    cables[cable].getPoint((flow + (i % PULSES) / PULSES + cable * 0.13) % 1, at);
+    at.z += 0.35;
   };
   const pulses = k.dots(cables.length * PULSES, pulseAt, '#94e2d5', 2.6, 1);
   k.tint(pulses.material, 'teal');
@@ -161,7 +168,11 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
   }
 
   const labels = houses
-    .map(({ name, place, scale }) => ({ id: `project:${name}`, at: place.clone().setY(place.y + 7.6 * scale) }))
+    .map((house) => ({
+      id: `project:${house.name}`,
+      at: house.place.clone().setY(house.place.y + 7.6 * house.scale),
+      corners: cornersOf(house),
+    }))
     .sort((a, b) => b.at.z - a.at.z);
 
   return {
@@ -180,7 +191,7 @@ export function buildVillage(k: Kit, { projects }: SceneInput): Part {
       flow += dt * (0.05 + load * 0.16);
       moveDots(pulses, pulseAt);
     },
-    labels: () => labels,
+    labels,
     hits,
     spots: Object.fromEntries(houses.map(({ name, place }) => [`project:${name}`, place.clone().setY(place.y + 2.6)])),
   };

@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { clamp, mix } from './kit';
+import type { Box } from './index';
+import { clamp, mix, smooth } from './kit';
 
 interface Stop {
   eye: Vector3;
@@ -27,10 +28,13 @@ const STOPS = [
 ];
 export const VILLAGE = 2;
 export const YARD = 4;
-/** Where the camera leans towards a part of the place: how far it turns, and how much closer it comes. */
+/**
+ * Where the camera leans towards a part of the place: how far it turns, how much closer it comes, and `x` where it
+ * stands then. Farther to the side the houses in front would hide those behind.
+ */
 const LEANS = [
-  { place: VILLAGE, turn: 0.62, near: 0.27 },
-  { place: YARD, turn: 0.4, near: 0.12 },
+  { place: VILLAGE, turn: 0.62, near: 0.16, x: -6 },
+  { place: YARD, turn: 0.4, near: 0.12, x: null },
 ];
 
 type Lean = (typeof LEANS)[number] & {
@@ -45,6 +49,15 @@ const SPEED = 4.2;
 
 /** How many times farther away the camera stands so that everything fits on a tall screen. */
 const pullFor = (aspect: number, slim: boolean) => clamp(1.45 / aspect, 1, slim ? 1.75 : 1.3);
+
+/** Farther away the houses would be too small to click. */
+const MAX_PULL = 5;
+/** The shares of the room that the houses take up at most, before the camera leans and then. The rest is for its turn. */
+const AT_REST = 0.84;
+const LEANING = 0.93;
+
+/** Between both, or in their middle where the first is the larger one. */
+const within = (v: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(v, min, max));
 
 /** The camera at rest on the start. */
 export function firstView(width: number, height: number, slim: boolean): PerspectiveCamera {
@@ -62,6 +75,7 @@ export function createRig(reduced: boolean) {
   const narrow = matchMedia('(max-width: 860px)');
   const eye = new Vector3();
   const look = new Vector3();
+  const point = new Vector3();
   const leans = LEANS.map((lean): Lean => ({ ...lean, subject: STOPS[lean.place].look.clone(), wanted: null, done: 0 }));
   const pointer = { x: 0, y: 0 };
   const sway = { x: 0, y: 0 };
@@ -70,10 +84,16 @@ export function createRig(reduced: boolean) {
   let goal: number | null = null;
   let position = 0;
   let extra = 0;
+  /** What has to stay in the room at the village, and the camera's distance there that makes it fit. */
+  let held: Vector3[] = [];
+  let room: Box | null = null;
+  let villagePull = 1;
+  const extent: Box = { left: 0, right: 0, top: 0, bottom: 0 };
 
-  function aim(): void {
-    const from = Math.min(STOPS.length - 2, Math.floor(position));
-    const t = position - from;
+  /** At `at` on the way from place to place. `most` limits the lean at the village. */
+  function stand(at: number, pull: number, most: number, swayed: 0 | 1): void {
+    const from = Math.min(STOPS.length - 2, Math.floor(at));
+    const t = at - from;
     const a = STOPS[from];
     const b = STOPS[from + 1];
     eye.lerpVectors(a.eye, b.eye, t);
@@ -86,25 +106,98 @@ export function createRig(reduced: boolean) {
     }
     // The closer it comes, the higher it stands and the less it sways.
     let still = 0;
-    for (const { subject, turn, near, done } of leans) {
-      look.lerp(subject, done * turn);
-      eye.lerp(subject, done * near);
-      eye.y += done * near * 3;
-      still += done * near * 2.6;
+    for (const lean of leans) {
+      const done = lean.place === VILLAGE ? Math.min(lean.done, most) : lean.done;
+      look.lerp(lean.subject, done * lean.turn);
+      eye.lerp(lean.subject, done * lean.near);
+      eye.y += done * lean.near * 3;
+      still += done * lean.near * 2.6;
     }
 
-    const slim = narrow.matches;
-    const pull = pullFor(camera.aspect, slim);
     eye.sub(look);
     extra = eye.length() * (pull - 1);
     eye.multiplyScalar(pull).add(look);
-    eye.x += sway.x * 3 * (1 - still);
-    eye.y -= sway.y * 1.6 * (1 - still);
+    for (const lean of leans) {
+      if (lean.x !== null) eye.x = mix(eye.x, lean.x, Math.min(lean.done, most));
+    }
+    eye.x += swayed * sway.x * 3 * (1 - still);
+    eye.y -= swayed * sway.y * 1.6 * (1 - still);
     camera.position.copy(eye);
     camera.lookAt(look);
-    const free = mix(a.window, b.window, t);
-    camera.setViewOffset(width, height, slim ? 0 : -free * width * 0.2, slim ? free * height * 0.27 : 0, width, height);
     camera.updateMatrixWorld();
+  }
+
+  /** The part of the picture that the held points take up, without a view offset. */
+  function measure(): Box {
+    const focus = height / 2 / Math.tan((FOV * Math.PI) / 360);
+    extent.left = extent.top = Infinity;
+    extent.right = extent.bottom = -Infinity;
+    for (const at of held) {
+      point.copy(at).applyMatrix4(camera.matrixWorldInverse);
+      const x = width / 2 - (focus * point.x) / point.z;
+      const y = height / 2 + (focus * point.y) / point.z;
+      extent.left = Math.min(extent.left, x);
+      extent.right = Math.max(extent.right, x);
+      extent.top = Math.min(extent.top, y);
+      extent.bottom = Math.max(extent.bottom, y);
+    }
+    return extent;
+  }
+
+  function fits(share: number): boolean {
+    if (!room) return true;
+    const { left, right, top, bottom } = measure();
+    return right - left <= (room.right - room.left) * share && bottom - top <= (room.bottom - room.top) * share;
+  }
+
+  /** From 0 to 1, for an `ok` that holds up to some value. */
+  function largest(ok: (v: number) => boolean): number {
+    if (ok(1)) return 1;
+    let [low, high] = [0, 1];
+    for (let i = 0; i < 10; i++) {
+      const middle = (low + high) / 2;
+      if (ok(middle)) low = middle;
+      else high = middle;
+    }
+    return low;
+  }
+
+  function fitVillage(): void {
+    const least = pullFor(camera.aspect, narrow.matches);
+    villagePull = least;
+    if (!room || !held.length) return;
+    const near = largest((v) => {
+      stand(VILLAGE, mix(MAX_PULL, least, v), 0, 0);
+      return fits(AT_REST);
+    });
+    villagePull = mix(MAX_PULL, least, near);
+  }
+
+  function aim(): void {
+    const slim = narrow.matches;
+    const away = Math.abs(position - VILLAGE);
+    const pull = mix(pullFor(camera.aspect, slim), villagePull, smooth(1, 0, away));
+    const leaning = leans[0].done;
+    const share =
+      room && leaning
+        ? largest((v) => {
+            stand(position, pull, leaning * v, 0);
+            return fits(LEANING);
+          })
+        : 1;
+    stand(position, pull, leaning * share, 1);
+
+    const from = Math.min(STOPS.length - 2, Math.floor(position));
+    const free = mix(STOPS[from].window, STOPS[from + 1].window, position - from);
+    let x = slim ? 0 : -free * width * 0.2;
+    let y = slim ? free * height * 0.27 : 0;
+    const hold = room && held.length ? smooth(0.4, 0, away) : 0;
+    if (room && hold) {
+      const { left, right, top, bottom } = measure();
+      x = mix(x, within(x, right - room.right, left - room.left), hold);
+      y = mix(y, within(y, bottom - room.bottom, top - room.top), hold);
+    }
+    camera.setViewOffset(width, height, x, y, width, height);
   }
 
   return {
@@ -137,6 +230,16 @@ export function createRig(reduced: boolean) {
       width = w;
       height = h;
       camera.aspect = w / h;
+      fitVillage();
+    },
+    /** These points stay inside the room at the village. */
+    hold(points: Vector3[]): void {
+      held = points;
+      fitVillage();
+    },
+    room(box: Box | null): void {
+      room = box;
+      fitVillage();
     },
     update(dt: number): boolean {
       const speed = reduced ? 1 : 1 - Math.exp(-dt * SPEED);

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { layoutLabels, ROW } from '../../src/scripts/site/labels';
+import { layoutLabels, ROW } from '../../src/scripts/site/label-layout';
 
 type Input = Parameters<typeof layoutLabels>[0];
 type Free = Parameters<typeof layoutLabels>[1];
@@ -68,5 +68,46 @@ test.describe('layoutLabels', () => {
     expect(shown).toHaveLength(2);
     const [wide] = layoutLabels([label('wide', 50, 60, 140)], free);
     expect(wide.visible).toBe(false);
+  });
+
+  test.describe('with houses', () => {
+    const free = { left: 0, right: 1000, top: 0, bottom: 600 };
+    const named = (id: string, x: number, roof: number, w = 100, size = 60) => ({
+      ...label(id, x, roof - 6, w),
+      house: { left: x - size / 2, right: x + size / 2, top: roof, bottom: roof + size },
+    });
+    const spotOf = (labels: Input, id: string, at: Free = free) => layoutLabels(labels, at).find((spot) => spot.id === id)!;
+
+    test('needs no line right above the own house', () => {
+      const placed = layoutLabels([named('a', 200, 300), named('b', 500, 320)], free);
+      expect(placed.map(({ x, y, line }) => ({ x, y, line }))).toEqual([
+        { x: 200, y: 294, line: undefined },
+        { x: 500, y: 314, line: undefined },
+      ]);
+    });
+
+    test('draws a line to the own roof when labels had to move away', () => {
+      const placed = layoutLabels([named('a', 200, 300, 160), named('b', 240, 300, 160)], free);
+      for (const [i, { y, line }] of placed.entries()) {
+        expect(line!.from.y).toBe(y);
+        expect(line!.to).toEqual({ x: [200, 240][i], y: 302 });
+      }
+    });
+
+    test('keeps off the houses of the others', () => {
+      const small = named('behind', 230, 330, 100, 30);
+      const front = named('front', 200, 280, 60, 100);
+      const { x, y } = spotOf([front, small], 'behind');
+      const over = x - 50 < front.house.right && x + 50 > front.house.left && y - 26 < front.house.bottom && y > front.house.top;
+      expect(over).toBe(false);
+    });
+
+    test('goes around the window and not around its whole column', () => {
+      const window = { left: 0, right: 400, top: 0, bottom: 200 };
+      expect(spotOf([named('below', 200, 300)], 'below', { ...free, window })).toMatchObject({ x: 200, y: 294 });
+      const { x, y, line } = spotOf([named('close', 380, 210)], 'close', { ...free, window });
+      expect(x - 50 >= window.right || y - 26 >= window.bottom).toBe(true);
+      expect(line).toBeDefined();
+    });
   });
 });

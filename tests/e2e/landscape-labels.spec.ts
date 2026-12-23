@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { projects } from '../../src/data/projects';
 import { ui } from '../../src/data/ui';
 import type { Spot } from '../../src/scripts/scene/kit';
+import { expectBarNames, expectContactNames, expectSearchName } from './names';
 import { expectPlace, house, mockStatus, prepare, project } from './term';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -9,6 +10,7 @@ const NAMES = projects.map(({ name }) => name);
 
 const labels = (page: Page) => page.locator('[data-labels-layer] button');
 const label = (page: Page, name: string) => page.locator(`[data-label="project:${name}"]`);
+const shown = (page: Page) => page.locator('[data-labels-layer] button.is-shown');
 const plain = (page: Page) => page.locator('.houses');
 
 test.use({ viewport: DESKTOP });
@@ -27,7 +29,8 @@ async function openVillage(page: Page, path = '/?debug') {
 /** Where a house or the monitor is in the window, once the camera rests. */
 async function spot(page: Page, id: Spot) {
   const read = () =>
-    page.evaluate((name) => {
+    page.evaluate(async (name) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
       const { left, top } = document.querySelector('[data-scene-canvas]')!.getBoundingClientRect();
       const { x, y } = window.__scene!.spot(name)!;
       return { x: x + left, y: y + top };
@@ -42,6 +45,44 @@ async function spot(page: Page, id: Spot) {
     .toBeLessThan(0.5);
   return last;
 }
+
+interface Rect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+/** Negative where the two overlap. */
+const gap = (a: Rect, b: Rect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+
+const distance = (a: Rect, b: Rect) =>
+  Math.hypot(Math.max(0, b.left - a.right, a.left - b.right), Math.max(0, b.top - a.bottom, a.top - b.bottom));
+
+/** Everything in pixels of the browser window. */
+const village = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (e: Element) => {
+      const { left, right, top, bottom } = e.getBoundingClientRect();
+      return { left, right, top, bottom };
+    };
+    const canvas = rect(document.querySelector('[data-scene-canvas]')!);
+    const tags = window.__scene!.labels.flatMap(({ id, box }) => {
+      if (!box) return [];
+      const line = document.querySelector(`[data-line="${id}"].is-shown`);
+      return {
+        name: id.replace('project:', ''),
+        box: rect(document.querySelector(`[data-label="${id}"]`)!),
+        house: {
+          left: box.left + canvas.left,
+          right: box.right + canvas.left,
+          top: box.top + canvas.top,
+          bottom: box.bottom + canvas.top,
+        },
+        line: line && rect(line),
+      };
+    });
+    return { canvas, win: rect(document.querySelector('#projects [data-win]')!), tags };
+  });
 
 async function expectShown(page: Page, name: string) {
   await expect(project(page, name).locator('h3')).toBeVisible();
@@ -77,9 +118,14 @@ test('a house picks its project', async ({ page }) => {
 test('the camera leans towards the project, also when it was shown already', async ({ page }) => {
   await openVillage(page);
   const [first, second] = NAMES;
-  const far = await spot(page, `project:${second}`);
+  const width = async () => {
+    await spot(page, `project:${first}`);
+    const { house } = (await village(page)).tags.find(({ name }) => name === first)!;
+    return house.right - house.left;
+  };
+  const far = await width();
   await label(page, first).click();
-  await expect.poll(async () => (await spot(page, `project:${second}`)).x - far.x).toBeGreaterThan(20);
+  await expect.poll(width).toBeGreaterThan(far * 1.08);
   const near = await spot(page, `project:${second}`);
   await page.locator('[data-next-house]').click();
   await expectShown(page, second);
@@ -164,9 +210,48 @@ test('labels are buttons that Tab reaches after the window', async ({ page }) =>
   await expectPlace(page, 2);
 });
 
+test('the bar and the contacts keep their names', async ({ page }) => {
+  await openVillage(page);
+  await expectBarNames(page, 'de', 'wide');
+  await expectSearchName(page, 'de', 'wide');
+  await page.keyboard.press('6');
+  await expectPlace(page, 6);
+  await expectContactNames(page);
+});
+
+test('Tab comes from the place before to the labels, however fast', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?debug');
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await page.keyboard.press('1');
+  await expectPlace(page, 1);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 20_000 }).toBeCloseTo(1, 1);
+  await page.locator('#about a').last().focus();
+  await page.evaluate(() => {
+    const { dataset } = document.documentElement;
+    dataset.reached = '';
+    document.addEventListener('focusin', ({ target }) => {
+      const { label } = (target as HTMLElement).dataset;
+      if (label) dataset.reached += `${label.replace('project:', '')} `;
+    });
+  });
+  // Without waiting for each other, so that the camera is still on its way.
+  await Promise.all(Array.from({ length: 6 + NAMES.length }, () => page.keyboard.press('Tab')));
+  const reached = await page.locator('html').getAttribute('data-reached');
+  expect(reached?.trim().split(' ').sort()).toEqual([...NAMES].sort());
+});
+
+test('on paper the project buttons stay', async ({ page }) => {
+  await openVillage(page);
+  await expect(plain(page)).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(plain(page)).toBeVisible();
+  await expect(page.locator('[data-labels-layer]')).toBeHidden();
+});
+
 test('labels are there at the village only', async ({ page }) => {
   await openVillage(page);
-  await expect(labels(page).filter({ visible: true })).toHaveCount(NAMES.length);
+  await expect(shown(page)).toHaveCount(NAMES.length);
   for (const key of ['1', '3', '4', '5', '6', 'Home']) {
     await page.keyboard.press(key);
     await expect(labels(page).filter({ visible: true })).toHaveCount(0);
@@ -189,26 +274,44 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1000, 700], [390, 844
       if (chosen) await label(page, chosen).click();
       if (chosen) await expectShown(page, chosen);
       await spot(page, 'project:linkhop');
-      await expect(labels(page).filter({ visible: true })).toHaveCount(NAMES.length);
-      const [canvas, win, ...boxes] = await page.evaluate(() =>
-        ['[data-scene-canvas]', '#projects [data-win]', '[data-labels-layer] button'].flatMap((selector) =>
-          [...document.querySelectorAll(selector)].map((e) => {
-            const { left, right, top, bottom } = e.getBoundingClientRect();
-            return { left, right, top, bottom, name: e.textContent };
-          })
-        )
-      );
-      for (const [i, a] of boxes.entries()) {
-        const at = `${a.name}, ${chosen} chosen`;
-        expect(a.left, at).toBeGreaterThanOrEqual(canvas.left);
-        expect(a.right, at).toBeLessThanOrEqual(canvas.right);
-        expect(a.top, at).toBeGreaterThanOrEqual(canvas.top);
-        expect(a.bottom, at).toBeLessThanOrEqual(canvas.bottom);
-        expect(a.bottom - a.top, at).toBeGreaterThanOrEqual(24);
-        for (const b of [win, ...boxes.slice(i + 1)]) {
-          const apart = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
-          expect(apart, `${at}, ${b === win ? 'window' : b.name}`).toBeGreaterThanOrEqual(4);
+      await expect(shown(page)).toHaveCount(NAMES.length);
+      const { canvas, win, tags } = await village(page);
+      for (const [i, { name, box, house, line }] of tags.entries()) {
+        const at = `${name}, ${chosen} chosen`;
+        for (const part of [box, house]) {
+          expect(part.left, at).toBeGreaterThanOrEqual(canvas.left);
+          expect(part.right, at).toBeLessThanOrEqual(canvas.right);
+          expect(part.top, at).toBeGreaterThanOrEqual(canvas.top);
+          expect(part.bottom, at).toBeLessThanOrEqual(canvas.bottom);
+          expect(gap(part, win), at).toBeGreaterThanOrEqual(4);
         }
+        expect(box.bottom - box.top, at).toBeGreaterThanOrEqual(24);
+        for (const other of tags.slice(i + 1)) expect(gap(box, other.box), `${at}, ${other.name}`).toBeGreaterThanOrEqual(4);
+        const others = tags.filter((tag) => tag.name !== name);
+        for (const other of others) expect(gap(box, other.house), `${at}, on ${other.name}`).toBeGreaterThanOrEqual(-1);
+        if (line) {
+          expect(Math.abs(line.bottom - house.top), `line of ${at}`).toBeLessThanOrEqual(5);
+          expect(line.right, `line of ${at}`).toBeGreaterThan(house.left);
+          expect(line.left, `line of ${at}`).toBeLessThan(house.right);
+          expect(Math.abs(line.top - box.bottom), `line of ${at}`).toBeLessThanOrEqual(2);
+        } else {
+          for (const other of others) {
+            expect(distance(box, other.house), `${at}, near ${other.name}`).toBeGreaterThan(distance(box, house));
+          }
+        }
+      }
+    }
+  });
+
+  test(`the middle of a house picks its project at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openVillage(page);
+    for (const stride of [1, 2, 3]) {
+      for (let i = 1; i <= NAMES.length; i++) {
+        const name = NAMES[(i * stride) % NAMES.length];
+        const { x, y } = await spot(page, `project:${name}`);
+        await page.mouse.click(x, y);
+        await expectShown(page, name);
       }
     }
   });

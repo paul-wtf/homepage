@@ -130,10 +130,10 @@ export function buildSky(k: Kit): Sky {
   dome.frustumCulled = false;
   group.add(dome);
 
-  const stars = k.dots(900, () => {
+  const stars = k.dots(900, (_, at) => {
     const around = k.random() * Math.PI;
     const up = 0.08 + k.random() * 1.1;
-    return [Math.cos(around) * Math.cos(up) * 800, Math.sin(up) * 800, -Math.sin(around) * Math.cos(up) * 800];
+    at.set(Math.cos(around) * Math.cos(up) * 800, Math.sin(up) * 800, -Math.sin(around) * Math.cos(up) * 800);
   }, '#cdd6f4', 5.5, 1);
   group.add(stars);
 

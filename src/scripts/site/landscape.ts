@@ -85,6 +85,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
 
   bindPicture(view, actionAt);
   panes.onChange(turn);
+  nav.onChange((place) => labels?.at(place));
   nav.onScroll((p) => {
     position = p;
     scene?.position(p);
@@ -113,7 +114,9 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
         title: ui[lang].projects.choose,
         locale: ui[lang].locale,
         onPick: (project) => panes.selectProject(project),
+        onRoom: ready.room,
       });
+      labels.at(nav.current);
       scene.onFrame(labels.follow);
       turn();
       measure();

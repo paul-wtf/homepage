@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Group, TorusGeometry } from 'three';
+import { CapsuleGeometry, Group, TorusGeometry, type Vector3 } from 'three';
 import { box, createPile, darkness, height, mix, moveDots, tube, type Kit, type Part } from './kit';
 
 const X = -48;
@@ -53,8 +53,8 @@ export function buildPlant(k: Kit): Part {
   k.tint(bubbles.material, 'teal');
   group.add(bubbles);
 
-  function rise(i: number): [number, number, number] {
-    return [X, mix(PIPE_END, ground, (time * 0.035 + i / BUBBLES) % 1), 1.1];
+  function rise(i: number, at: Vector3): void {
+    at.set(X, mix(PIPE_END, ground, (time * 0.035 + i / BUBBLES) % 1), 1.1);
   }
 
   return {

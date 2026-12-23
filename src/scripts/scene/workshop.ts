@@ -7,7 +7,6 @@ const Z = -5.5;
 const TEAL = '#94e2d5';
 const TEXT = '#cdd6f4';
 
-/** The faces of the monitors. */
 function drawTools(g: CanvasRenderingContext2D, { logo, tools, palette }: SceneInput): void {
   g.font = '700 25px "JetBrains Mono Variable", monospace';
   g.fillStyle = TEAL;
@@ -45,7 +44,6 @@ function drawCode(g: CanvasRenderingContext2D): void {
   }
 }
 
-/** A hut with an open front, and the desk in it. */
 export function buildWorkshop(k: Kit, input: SceneInput): Part {
   const group = new Group();
   const floor = height(X, -5) + 0.1;

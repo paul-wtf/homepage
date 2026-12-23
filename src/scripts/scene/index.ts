@@ -2,6 +2,7 @@ import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Materi
 import { createRig } from './camera';
 import { createKit, type Kit, type Part } from './kit';
 import type { SceneValues } from './mapping';
+import type { TextBox } from './orbit';
 import { FULL_PACE, nextPace } from './pace';
 import { buildSky } from './sky';
 import { buildTerrain } from './terrain';
@@ -34,15 +35,15 @@ export interface SceneHandle {
   /** From pixels on the canvas. */
   pick(x: number, y: number): Hit;
   onFrame(cb: (labels: Label[]) => void): void;
-  /** 0 = top edge of the first screen, 1 = bottom edge. */
-  skyLuminance(y: number): number;
+  /** Where the text on the start stands. Sun and moon keep clear of it, and the sky behind it gets darker. */
+  text(box: TextBox): void;
   dispose(): void;
 }
 
 declare global {
   interface Window {
     /** Only with `?debug` in the address. */
-    __scene?: { readonly position: number; readonly ratio: number; info: WebGLInfo };
+    __scene?: { readonly position: number; readonly ratio: number; readonly text: TextBox | null; info: WebGLInfo };
   }
 }
 
@@ -81,6 +82,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   let width = 0;
   let height = 0;
   let pace = FULL_PACE;
+  let text: TextBox | null = null;
   let raf = 0;
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
@@ -135,6 +137,7 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
 
   function draw(): void {
     sky.haze(rig.extra);
+    sky.scroll(rig.position);
     renderer.render(scene, rig.camera);
     const now = labels();
     for (const cb of listeners) cb(now);
@@ -198,11 +201,18 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     sharpen();
     renderer.setSize(width, height, false);
     rig.resize(width, height);
+    arrange();
+  }
+
+  function arrange(): void {
+    if (text && width && height) sky.arrange(width, height, rig.slim, text);
   }
 
   /** A new size empties the canvas, so the picture has to come before the browser paints. */
   function refit(): void {
     attempt(() => {
+      gaps.length = 0;
+      pace = { ...pace, tried: null };
       resize();
       if (document.visibilityState !== 'visible') return;
       rig.update(0);
@@ -211,8 +221,6 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
   }
 
   const { signal } = events;
-      gaps.length = 0;
-      pace = { ...pace, tried: null };
 
   /** The size in CSS pixels can stay the same on another screen. */
   function watchRatio(): void {
@@ -254,6 +262,9 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       get ratio() {
         return renderer.getPixelRatio();
       },
+      get text() {
+        return text;
+      },
       info: renderer.info,
     };
   }
@@ -290,7 +301,11 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       return null;
     },
     onFrame: (cb) => void listeners.push(cb),
-    skyLuminance: sky.luminance,
+    text(box) {
+      text = box;
+      arrange();
+      request();
+    },
     dispose,
   };
 }

@@ -29,11 +29,17 @@ const VILLAGE = 2;
 const FOV = 40;
 const SPEED = 4.2;
 
-/** Height above the horizon of a point on the first screen, as a sine. 0 is the top edge, 1 the bottom. */
-export function elevation(y: number): number {
+/** How many times farther away the camera stands so that everything fits on a tall screen. */
+const pullFor = (aspect: number, slim: boolean) => clamp(1.45 / aspect, 1, slim ? 1.75 : 1.3);
+
+/** The camera at rest on the start. */
+export function firstView(width: number, height: number, slim: boolean): PerspectiveCamera {
   const { eye, look } = STOPS[0];
-  const tilt = Math.atan2(look.y - eye.y, eye.z - look.z);
-  return Math.sin(tilt + Math.atan((1 - 2 * y) * Math.tan((FOV * Math.PI) / 360)));
+  const camera = new PerspectiveCamera(FOV, width / height, 0.5, 1200);
+  camera.position.copy(eye).sub(look).multiplyScalar(pullFor(camera.aspect, slim)).add(look);
+  camera.lookAt(look);
+  camera.updateMatrixWorld();
+  return camera;
 }
 
 /** Without `reduced` motion the camera flies to its goal and sways a little with the pointer. */
@@ -71,7 +77,7 @@ export function createRig(reduced: boolean) {
     eye.y += lean * 0.8;
 
     const slim = narrow.matches;
-    const pull = clamp(1.45 / camera.aspect, 1, slim ? 1.75 : 1.3);
+    const pull = pullFor(camera.aspect, slim);
     eye.sub(look);
     extra = eye.length() * (pull - 1);
     eye.multiplyScalar(pull).add(look);
@@ -88,6 +94,9 @@ export function createRig(reduced: boolean) {
     camera,
     get position() {
       return position;
+    },
+    get slim() {
+      return narrow.matches;
     },
     /** How much farther away it stands so that everything fits on a tall screen. */
     get extra() {

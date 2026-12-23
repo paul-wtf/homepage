@@ -1,12 +1,49 @@
 import { projects } from '../../data/projects';
 import { nixLogo, tools } from '../../data/tools';
+import { ui } from '../../data/ui';
+import { lang } from '../lang';
 import type { SceneHandle } from '../scene/index';
 import { loadScene } from '../scene/loader';
 import { sceneValues } from '../scene/mapping';
+import type { TextBox } from '../scene/orbit';
 import type { Navigator } from './navigator';
 
 const root = document.documentElement;
 const houses = projects.map(({ name, liveUrl }) => ({ name, live: !!liveUrl }));
+
+const start = document.querySelector<HTMLElement>('#start')!;
+
+/** With the longest weather, so that sun and moon do not move when the weather comes or changes. */
+function measureText(): TextBox {
+  const line = start.querySelector<HTMLElement>('[data-weather-line]')!;
+  const { conditions, atHome } = ui[lang].live;
+  const longest = Object.values(conditions).reduce((a, b) => (b.length > a.length ? b : a));
+  const sample = line.cloneNode() as HTMLElement;
+  sample.hidden = false;
+  sample.textContent = `-10°, ${longest}, ${atHome}`;
+  line.replaceWith(sample);
+
+  const { left, top } = start.getBoundingClientRect();
+  const range = document.createRange();
+  // From the text itself, the elements around it can be wider.
+  const ends = (...elements: Element[]) => {
+    const rects = elements.flatMap((element) => {
+      range.selectNodeContents(element.firstChild!);
+      return [...range.getClientRects()];
+    });
+    return {
+      right: Math.max(...rects.map((r) => r.right)) - left,
+      bottom: Math.max(...rects.map((r) => r.bottom)) - top,
+    };
+  };
+  const [h1, em, tagline] = ['h1', 'h1 em', '.tagline'].map((selector) => start.querySelector(selector)!);
+  const box = {
+    ...ends(h1, em, tagline, sample),
+    name: { right: ends(h1, em).right, bottom: tagline.getBoundingClientRect().top - top },
+  };
+  sample.replaceWith(line);
+  return box;
+}
 
 /** Puts the scene behind the page and keeps it in step with the place and the time of day. */
 export function bindLandscape(nav: Navigator): void {
@@ -17,11 +54,7 @@ export function bindLandscape(nav: Navigator): void {
 
   function light(): void {
     if (!scene || document.visibilityState !== 'visible') return;
-    const values = sceneValues(null, houses, new Date(), null);
-    scene.apply(values);
-    root.style.setProperty('--sky-top', values.light.top);
-    const horizon = scene.skyLuminance(1);
-    root.style.setProperty('--shade', String(Math.min(1, Math.max(0, (horizon - 0.05) / 0.15))));
+    scene.apply(sceneValues(null, houses, new Date(), null));
   }
 
   nav.onScroll((p) => {
@@ -30,6 +63,9 @@ export function bindLandscape(nav: Navigator): void {
   });
   setInterval(light, 60_000);
   document.addEventListener('visibilitychange', light);
+  const measure = () => scene?.text(measureText());
+  new ResizeObserver(measure).observe(start);
+  void document.fonts.ready.then(measure);
 
   loadScene(
     {
@@ -43,6 +79,7 @@ export function bindLandscape(nav: Navigator): void {
       scene = ready;
       scene.accents({ teal: color('teal'), yellow: color('sun'), red: color('red'), green: color('green'), sky: color('sky') });
       scene.position(position);
+      measure();
       light();
     },
     () => (scene = null)

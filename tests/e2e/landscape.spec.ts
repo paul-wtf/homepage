@@ -1,7 +1,9 @@
 import { gzipSync } from 'node:zlib';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal } from './term';
+import { ui } from '../../src/data/ui';
+import { createOrbit } from '../../src/scripts/scene/orbit';
+import { expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal, status } from './term';
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -397,8 +399,6 @@ test.describe('resolution', () => {
     expect(await ratio(page)).toBe(1);
   });
 
-  test('follows the window to a denser screen', async ({ page }) => {
-    await prepare(page);
   test('a new size does not count as a step without effect', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
@@ -412,6 +412,8 @@ test.describe('resolution', () => {
     expect(await ratio(page)).toBe(0.75);
   });
 
+  test('follows the window to a denser screen', async ({ page }) => {
+    await prepare(page);
     await page.setViewportSize({ width: 320, height: 400 });
     await open(page);
     await settledFrames(page);
@@ -435,6 +437,99 @@ test.describe('resolution', () => {
     await paced(page);
     await run(page, [...Array(20).fill(16), 9000, 700, ...Array(100).fill(16)]);
     expect(await ratio(page)).toBe(1);
+  });
+});
+
+test.describe('sun and moon', () => {
+  /** The lines of the text on the start with each weather, in pixels of the canvas. */
+  const lines = (page: Page, weathers: string[]) =>
+    page.evaluate((texts) => {
+      const { left, top } = document.querySelector('[data-scene-canvas]')!.getBoundingClientRect();
+      const range = document.createRange();
+      const weather = document.querySelector<HTMLElement>('[data-weather-line]')!;
+      weather.hidden = false;
+      return texts.flatMap((text) => {
+        weather.textContent = text;
+        return [...document.querySelectorAll('#start :is(h1, em, p)')].flatMap((e) => {
+          range.selectNodeContents(e.firstChild!);
+          return [...range.getClientRects()].map((r) => ({ x0: r.left - left, x1: r.right - left, y0: r.top - top, y1: r.bottom - top }));
+        });
+      });
+    }, weathers);
+
+  const orbitOf = (page: Page) =>
+    page
+      .evaluate(() => {
+        const { clientWidth, clientHeight } = document.querySelector('[data-scene-canvas]')!;
+        return [clientWidth, clientHeight, matchMedia('(max-width: 860px)').matches, window.__scene!.text!] as const;
+      })
+      .then((input) => ({ width: input[0], height: input[1], ...createOrbit(...input) }));
+
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [1440, 900]]) {
+    for (const lang of ['de', 'en'] as const) {
+      test(`keep clear of the text all day at ${width}x${height}, ${lang}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await prepare(page);
+        await open(page, lang === 'de' ? '/?debug' : '/en?debug');
+        await page.evaluate(() => document.fonts.ready);
+        const orbit = await orbitOf(page);
+        const { conditions, atHome } = ui[lang].live;
+        const boxes = await lines(page, Object.values(conditions).map((text) => `-12°, ${text}, ${atHome}`));
+        const minutes = 480;
+        const day = Array.from({ length: minutes + 1 }, (_, i) => orbit.sun(i / minutes));
+
+        const shown = [...day, orbit.moon].filter((body) => body.opacity);
+        const gaps = shown.flatMap(({ x, y, r }) =>
+          boxes.map(({ x0, x1, y0, y1 }) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) - r)
+        );
+        expect(Math.min(...gaps)).toBeGreaterThan(0);
+        expect(Math.min(...shown.map(({ x, r }) => x - r))).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...shown.map(({ x, r }) => x + r))).toBeLessThanOrEqual(orbit.width);
+        for (const body of [day[minutes / 2], orbit.moon]) {
+          expect(body.opacity).toBe(1);
+          expect(body.y).toBeGreaterThan(body.r);
+          expect(body.y).toBeLessThan(orbit.height * 0.45);
+        }
+        for (const end of [day[0], day[minutes]]) expect(end.opacity).toBe(0);
+        const steps = day.slice(1).map(({ x, y }, i) => Math.hypot(x - day[i].x, y - day[i].y));
+        expect(Math.max(...steps)).toBeLessThan(4);
+      });
+    }
+  }
+
+  test('do not move when the weather comes', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await prepare(page);
+    const text = async () => {
+      await open(page);
+      return page.evaluate(() => window.__scene!.text);
+    };
+    const known = await text();
+    await mockStatus(page, { ...status(), weather: null });
+    expect(await text()).toEqual(known);
+    await mockStatus(page, { ...status(), weather: { temp_c: -12.3, code: 57, is_day: true, wind_kmh: 11 } });
+    expect(await text()).toEqual(known);
+  });
+
+  test('stay where they are in the sky when the camera leaves the start', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await prepare(page);
+    await open(page);
+    const text = () => page.evaluate(() => window.__scene!.text);
+    const before = await text();
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await page.setViewportSize({ width: 360, height: 641 });
+    await settledFrames(page);
+    const after = await text();
+    expect(after!.right).toBeCloseTo(before!.right, 0);
+    expect(after!.bottom).toBeCloseTo(before!.bottom, 0);
+  });
+
+  test('without room next to the text they are not there', () => {
+    const { sun, moon } = createOrbit(300, 500, true, { right: 295, bottom: 400, name: { right: 290, bottom: 200 } });
+    expect(moon.opacity).toBe(0);
+    for (let day = 0; day <= 1; day += 0.1) expect(sun(day).opacity).toBe(0);
   });
 });
 
@@ -518,6 +613,28 @@ test.describe('text on the picture', () => {
             await expect(text).not.toHaveCSS('color', plain);
             expect.soft(await contrast(page, text), `${selector} under the pointer, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
             await page.mouse.move(0, 0);
+          }
+        }
+      }
+    });
+  }
+
+  const SKIES = { 'full moon': '2026-12-23T23:00:00Z', 'new moon': '2026-12-09T00:30:00Z', noon: '2026-12-15T11:20:00Z' };
+
+  for (const [width, height] of [[320, 568], [360, 640]]) {
+    test(`is readable under sun and moon in both languages at ${width}x${height}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await prepare(page);
+      for (const path of ['/', '/en']) {
+        for (const [name, time] of Object.entries(SKIES)) {
+          await page.clock.setFixedTime(time);
+          await open(page, `${path}?debug`);
+          await page.evaluate(() => document.fonts.ready);
+          await settle(page);
+          for (const selector of ['h1', 'h1 em', '.tagline', '[data-weather-line]']) {
+            const text = page.locator(`#start ${selector}`);
+            expect.soft(await contrast(page, text), `${selector}, ${name}, ${path}`).toBeGreaterThanOrEqual(4.5);
           }
         }
       }

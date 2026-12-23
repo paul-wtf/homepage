@@ -6,21 +6,25 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  PlaneGeometry,
   ShaderMaterial,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
+  Vector2,
   type CanvasTexture,
 } from 'three';
 import { moonPath } from '../wallpaper/moon';
-import { elevation } from './camera';
+import type { Light } from './daylight';
 import { clamp, mix, smooth, type Kit, type Part } from './kit';
+import { createOrbit, RADIUS, type Orbit, type TextBox } from './orbit';
 
 /** Sine of the height above the horizon from which on the sky has its upper color. */
 const FADE = 0.15;
 const FOG = { near: 110, far: 440 };
-const DISTANCE = -520;
-const MOON = { x: 82, y: 126, size: 50 };
+/** How far the shade reaches beyond the text, as shares of the screen. */
+const FALL = { x: 0.35, y: 0.1 };
+const STRENGTH = 0.8;
 const CRATERS = [[-70, -60, 62], [40, -100, 38], [80, 10, 54], [-20, 70, 46], [-120, 60, 30], [60, 130, 34], [10, -10, 26]];
 
 // Without the translation the sky stays around the camera.
@@ -31,7 +35,10 @@ void main() {
   gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.);
 }`;
 
-// The noise hides the steps between the few dark tones of the night.
+// Hides the steps between the few tones of a dark or a wide gradient.
+// Layers on top of each other need different seeds, or their noise adds up to new steps.
+const dither = (seed: string) => `(fract(sin(dot(gl_FragCoord.xy, vec2(${seed}))) * 43758.5453) - .5) / 255.`;
+
 const fragmentShader = /* glsl */ `
 uniform vec3 top;
 uniform vec3 low;
@@ -39,15 +46,36 @@ varying vec3 direction;
 void main() {
   gl_FragColor = vec4(mix(low, top, smoothstep(0., ${FADE}, normalize(direction).y)), 1.);
   #include <colorspace_fragment>
-  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
+  gl_FragColor.rgb += ${dither('12.9898, 78.233')};
+}`;
+
+const shadeVertexShader = /* glsl */ `
+varying vec2 at;
+void main() {
+  at = vec2(position.x, -position.y) * .5 + .5;
+  gl_Position = vec4(position.xy, 0., 1.);
+}`;
+
+const shadeFragmentShader = /* glsl */ `
+uniform vec3 color;
+uniform vec2 end;
+uniform float strength;
+varying vec2 at;
+void main() {
+  float beyond = length(max(at - end, 0.) / vec2(${FALL.x}, ${FALL.y}));
+  float alpha = strength * (1. - smoothstep(0., 1., beyond));
+  gl_FragColor = vec4(color, 1.);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * alpha + ${dither('39.3461, 11.135')}, alpha);
 }`;
 
 export interface Sky extends Part {
   fog: Fog;
   /** Moves the fog back by the distance the camera does, or the mountains would vanish in it. */
   haze(back: number): void;
-  /** 0 = top edge of the first screen, 1 = bottom edge. */
-  luminance(y: number): number;
+  arrange(width: number, height: number, slim: boolean, text: TextBox): void;
+  /** The shade goes away with the text. */
+  scroll(position: number): void;
 }
 
 function moonFace(k: Kit, phase: number): CanvasTexture {
@@ -95,22 +123,40 @@ export function buildSky(k: Kit): Sky {
     const up = 0.08 + k.random() * 1.1;
     return [Math.cos(around) * Math.cos(up) * 800, Math.sin(up) * 800, -Math.sin(around) * Math.cos(up) * 800];
   }, '#cdd6f4', 5.5, 1);
-  // Before the moon, which would let them shine through its dark side.
-  stars.renderOrder = -1;
   group.add(stars);
 
   const moon = new Group();
-  moon.position.set(MOON.x, MOON.y, DISTANCE);
   const moonGlow = k.shine(moon, '#94e2d5', 190, 0.2, 0, 0, 0);
   const face = new Sprite(new SpriteMaterial({ fog: false, transparent: true, depthWrite: false }));
-  face.scale.setScalar(MOON.size);
+  face.scale.setScalar(2 * RADIUS - 2);
   moon.add(face);
   group.add(moon);
 
   const sun = new Group();
-  k.shine(sun, '#f9e2af', 280, 0.5, 0, 0, 0);
+  const sunGlow = k.shine(sun, '#f9e2af', 280, 0.5, 0, 0, 0);
   const sunDisc = k.shine(sun, '#fff4d8', 74, 1, 0, 0, 1);
   group.add(sun);
+
+  const shade = { color: { value: new Color() }, end: { value: new Vector2() }, strength: { value: 0 } };
+  const veil = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      transparent: true,
+      premultipliedAlpha: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: shade,
+      vertexShader: shadeVertexShader,
+      fragmentShader: shadeFragmentShader,
+    })
+  );
+  veil.frustumCulled = false;
+  group.add(veil);
+
+  // The shade covers the glow and leaves the discs, and the dark side of the moon hides the stars.
+  [[stars], [moonGlow, sunGlow], [veil]].forEach((objects, i, { length }) => {
+    for (const object of objects) object.renderOrder = i - length;
+  });
 
   const key = new DirectionalLight();
   key.castShadow = true;
@@ -122,6 +168,21 @@ export function buildSky(k: Kit): Sky {
   group.add(key, key.target, hemi);
 
   let phase: number | null = null;
+  let orbit: Orbit | null = null;
+  let bottom = 0;
+  let dark = 0;
+  let now: Light | null = null;
+
+  function place(): void {
+    if (!orbit || !now) return;
+    const day = now.sun;
+    const body = day === null ? orbit.moon : orbit.sun(day);
+    sun.visible = day !== null && body.opacity > 0;
+    moon.visible = day === null && body.opacity > 0;
+    (day === null ? moon : sun).position.copy(orbit.world(body));
+    sunGlow.material.opacity = 0.5 * body.opacity;
+    sunDisc.material.opacity = body.opacity;
+  }
 
   return {
     group,
@@ -138,12 +199,16 @@ export function buildSky(k: Kit): Sky {
       stars.material.opacity = light.stars;
       stars.visible = light.stars > 0.02;
 
+      // The accent color of the name needs a little more than the sky at noon gives.
+      shade.color.value.copy(top).multiplyScalar(0.75);
+      const horizon = 0.2126 * low.r + 0.7152 * low.g + 0.0722 * low.b;
+      dark = STRENGTH * smooth(0.03, 0.15, horizon);
+
+      now = light;
+      place();
       const day = light.sun;
-      sun.visible = day !== null;
-      moon.visible = day === null;
       if (day !== null) {
         const up = Math.sin(day * Math.PI);
-        sun.position.set(mix(-75, 255, day), 34 + up * 88, DISTANCE);
         sunDisc.material.color.set(day < 0.2 || day > 0.8 ? '#ffc49a' : '#fff4d8');
         key.position.set(mix(-150, 170, day), 60 + up * 90, 60);
         return;
@@ -163,9 +228,18 @@ export function buildSky(k: Kit): Sky {
       fog.near = FOG.near + back;
       fog.far = FOG.far + back;
     },
-    luminance(y) {
-      const t = smooth(0, FADE, elevation(y));
-      return 0.2126 * mix(low.r, top.r, t) + 0.7152 * mix(low.g, top.g, t) + 0.0722 * mix(low.b, top.b, t);
+    arrange(width, height, slim, text) {
+      orbit = createOrbit(width, height, slim, text);
+      // Cut off by the edge of the picture, the fall would leave a bright strip there.
+      const end = text.right / width;
+      shade.end.value.x = end + FALL.x > 1 ? 1 : end;
+      bottom = text.bottom / height;
+      place();
+    },
+    scroll(position) {
+      shade.end.value.y = bottom - position;
+      shade.strength.value = dark * clamp(1 - 2 * position);
+      veil.visible = shade.strength.value > 0;
     },
   };
 }

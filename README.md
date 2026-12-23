@@ -97,7 +97,7 @@ What is drawn from which data:
 
 `weather --preview <scene>` in the terminal shows any weather, `--moon <0-1>` a phase of the moon.
 
-`?debug` in the address puts `window.__scene` into the console: camera position, pixel ratio, the values drawn, the renderer's counters, and `spot(id)` for the place of a label or house on the screen. The tests use it too.
+`?debug` in the address puts `window.__scene` into the console: camera position, pixel ratio, the values drawn and the renderer's counters. `labels` holds the positions of the project and node labels on the screen. `spot(id)` returns the position of a house (`project:<name>`), of what a pane is about (`pane:car`, for example) or of the `terminal`. The tests use it too.
 
 ### Fallbacks
 

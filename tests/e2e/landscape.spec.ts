@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
-import { test, expect, type Page } from '@playwright/test';
 import { ui } from '../../src/data/ui';
 import { createOrbit } from '../../src/scripts/scene/orbit';
+import { test, expect, type Page } from './accelerated';
 import { contrast } from './contrast';
 import { openPaced } from './frames';
 import { expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal, status } from './term';

@@ -69,8 +69,8 @@ export function firstView(width: number, height: number, slim: boolean): Perspec
   return camera;
 }
 
-/** Without `reduced` motion the camera flies to its goal and sways a little with the pointer. */
-export function createRig(reduced: boolean) {
+/** Unless it `isStill` the camera flies to its goal and sways a little with the pointer. */
+export function createRig(isStill: () => boolean) {
   const camera = new PerspectiveCamera(FOV, 1, 0.5, 1200);
   const narrow = matchMedia('(max-width: 860px)');
   const eye = new Vector3();
@@ -212,17 +212,19 @@ export function createRig(reduced: boolean) {
     get extra() {
       return extra;
     },
-    go(place: number): void {
-      const next = clamp(reduced ? Math.round(place) : place, 0, STOPS.length - 1);
+    /** False when it leads to where the camera goes already. */
+    go(place: number): boolean {
+      const next = clamp(isStill() ? Math.round(place) : place, 0, STOPS.length - 1);
+      if (next === goal) return false;
       if (goal === null) position = next;
       goal = next;
+      return true;
     },
     lean(place: number, to: Vector3 | null): void {
       leans.find((lean) => lean.place === place)!.wanted = to;
     },
     /** Both from -0.5 to 0.5. */
     point(x: number, y: number): void {
-      if (reduced) return;
       pointer.x = x;
       pointer.y = y;
     },
@@ -242,7 +244,7 @@ export function createRig(reduced: boolean) {
       fitVillage();
     },
     update(dt: number): boolean {
-      const speed = reduced ? 1 : 1 - Math.exp(-dt * SPEED);
+      const speed = isStill() ? 1 : 1 - Math.exp(-dt * SPEED);
       const target = goal ?? 0;
       const share = ({ place, wanted }: Lean) => (wanted ? clamp(1 - Math.abs(position - place) * 2.5) : 0);
       const rest = Math.max(

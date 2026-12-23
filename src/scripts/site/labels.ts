@@ -30,6 +30,8 @@ interface Options {
   /** The name of the group for screen readers. */
   title: string;
   locale: string;
+  /** Labels do not glide either then. */
+  isStill(): boolean;
   onPick(project: string): void;
   /** The part of the picture for the houses, below their labels and beside the window. */
   onRoom(room: Box | null): void;
@@ -52,7 +54,7 @@ interface Offset {
 const root = () => document.documentElement;
 
 /** The names in front of the picture. While there is room for them they replace the project buttons in the window. */
-export function createLabels({ view, projects, title, locale, onPick, onRoom }: Options): Labels {
+export function createLabels({ view, projects, title, locale, isStill, onPick, onRoom }: Options): Labels {
   const place = (id: PlaceId) => {
     const section = view.querySelector<HTMLElement>(`#${id}`)!;
     return {
@@ -67,7 +69,6 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
   type Kind = keyof typeof areas;
 
   const tags = new Map<string, Tag>();
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
   let last: Label[] = [];
   /** x and y of the labels at the last layout and in the last frame. */
   const laid: number[] = [];
@@ -180,7 +181,7 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
         const spot = spots.get(id);
         const before = tag.goal;
         tag.goal = spot ? { x: spot.x - spot.wish.x, y: spot.y - spot.wish.y } : null;
-        if (tag.goal && (!before || still.matches)) tag.from = { ...tag.goal };
+        if (tag.goal && (!before || isStill())) tag.from = { ...tag.goal };
         // Shift+Tab comes to them from the place after.
         tag.el.classList.toggle('is-reachable', reachable || (!!covered && here === position + 1));
         tag.el.classList.toggle('is-shown', !!spot?.visible);
@@ -247,7 +248,7 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
       if (changed) return update();
       if (!isNear(position)) return;
       const off = shift(laid);
-      const settled = still.matches || now - movedAt > REST;
+      const settled = isStill() || now - movedAt > REST;
       if (off > 0.5 && (settled || (off > FAR && now - laidAt > PAUSE))) update();
       if (moved || gliding) draw(dt);
     },

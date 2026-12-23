@@ -127,7 +127,6 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
       projects: houses,
       tools,
       logo: nixLogo.join('\n'),
-      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     },
     () => performance.now() - moved < STILL,
     (ready) => {
@@ -139,6 +138,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
         projects: houses.map(({ name }) => name),
         title: ui[lang].projects.choose,
         locale: ui[lang].locale,
+        isStill: () => ready.still,
         onPick: (project) => panes.selectProject(project),
         onRoom: ready.room,
       });

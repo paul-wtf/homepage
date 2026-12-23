@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
 import { projects } from '../../src/data/projects';
 import { ui } from '../../src/data/ui';
 import type { Spot } from '../../src/scripts/scene/kit';
+import { test, expect, type Page } from './accelerated';
 import { expectBarNames, expectContactNames, expectSearchName } from './names';
 import { expectPlace, house, mockStatus, prepare, project } from './term';
 

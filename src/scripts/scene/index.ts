@@ -19,7 +19,8 @@ export interface SceneInput {
   projects: { name: string; live: boolean }[];
   tools: { label: string; value: string }[];
   logo: string;
-  reduced: boolean;
+  /** The picture stands still, as under reduced motion: a frame is drawn only after a change, and the camera cuts. */
+  still: boolean;
 }
 
 /** In pixels from the upper left corner of the canvas. */
@@ -54,7 +55,9 @@ export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string
 export interface SceneHandle {
   position(p: number): void;
   lean(target: { project: string } | { pane: string } | null): void;
-  /** Light and weather blend over, except before the first frame, after a rest and under reduced motion. */
+  /** Also follows the setting for reduced motion. */
+  readonly still: boolean;
+  /** Light and weather blend over, except before the first frame, after a rest and in a still picture. */
   apply(v: SceneValues): void;
   accents(colors: Accents): void;
   /** From pixels on the canvas. */
@@ -84,7 +87,6 @@ declare global {
   }
 }
 
-/** Waits until the browser has time for the next step of the work. */
 export type Pause = () => Promise<void>;
 
 /** The subjects of the places. The order decides which random numbers they get. */
@@ -126,7 +128,9 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   const ray = new Raycaster();
   const spot = new Vector3();
   const point = { x: 0, y: 0, ahead: false };
-  const rig = createRig(input.reduced);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const isStill = () => input.still || reduced.matches;
+  const rig = createRig(isStill);
   const parts: Part[] = [];
   const gaps: number[] = [];
   const air = createAir();
@@ -142,7 +146,6 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
   let disposed = false;
-  /** Nothing is drawn before the shaders are ready. */
   let warm = false;
   let resizes: ResizeObserver | null = null;
 
@@ -194,7 +197,6 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
     throw error;
   }
   const { k, sky } = built;
-  const alive = !input.reduced && parts.some((part) => part.tick);
 
   function onScreen<T extends Pick<Label, 'x' | 'y' | 'ahead'>>(at: Vector3, to: T): T {
     spot.copy(at).project(rig.camera);
@@ -324,9 +326,10 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
     const gap = last ? now - last : 0;
     last = now;
     const dt = Math.min(MAX_STEP, gap / 1000);
+    const alive = !isStill();
     attempt(() => {
-      if (gap) measure(gap);
-      change(gap && !input.reduced ? 1 - Math.exp(-dt * CHANGE) : 1);
+      if (gap && alive) measure(gap);
+      change(gap && alive ? 1 - Math.exp(-dt * CHANGE) : 1);
       const moving = rig.update(dt);
       if (alive) for (const part of parts) part.tick?.(dt, rig.position);
       draw();
@@ -371,7 +374,7 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
       pace = withoutTrial(pace);
       resize();
       if (!warm || document.visibilityState !== 'visible') return;
-      change(input.reduced ? 1 : 0);
+      change(isStill() ? 1 : 0);
       rig.update(0);
       draw();
     });
@@ -399,18 +402,27 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   resizes.observe(canvas);
 
   document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? request() : rest()), { signal });
-  if (!input.reduced) {
-    window.addEventListener(
-      'pointermove',
-      (e) => {
-        // A label would run away from the pointer.
-        if (e.pointerType !== 'mouse' || (e.target as Element).closest?.('button')) return;
-        rig.point(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
-        request();
-      },
-      { signal, passive: true }
-    );
-  }
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      // A label would run away from the pointer.
+      if (isStill() || e.pointerType !== 'mouse' || (e.target as Element).closest?.('button')) return;
+      rig.point(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+      request();
+    },
+    { signal, passive: true }
+  );
+  reduced.addEventListener(
+    'change',
+    () => {
+      rig.point(0, 0);
+      rig.go(scrolled);
+      // Long enough for a lightning to end, which would stay in the still picture.
+      if (isStill()) for (const part of parts) part.tick?.(2, rig.position);
+      request();
+    },
+    { signal }
+  );
 
   if (new URLSearchParams(location.search).has('debug')) {
     window.__scene = {
@@ -439,9 +451,10 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
 
   return {
     position(p) {
+      // The shade behind the text on the start goes along with it, all else waits for the camera.
+      const withText = Math.min(p, scrolled) < 1;
       scrolled = p;
-      rig.go(p);
-      request();
+      if (rig.go(p) || withText) request();
     },
     lean(target) {
       if (!target || 'project' in target) rig.lean(VILLAGE, target && find(`project:${target.project}`));
@@ -467,6 +480,9 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
       ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), rig.camera);
       const [first] = ray.intersectObjects(targets.map((target) => target.object));
       return targets.find(({ object }) => object === first?.object)?.hit ?? null;
+    },
+    get still() {
+      return isStill();
     },
     onFrame: (cb) => void listeners.push(cb),
     room(box) {

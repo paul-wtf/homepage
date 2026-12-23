@@ -1,8 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import type { Spot, Zone } from '../../src/scripts/scene/kit';
 import { BARN } from '../../src/scripts/scene/yard';
 import { PREVIEW_PRESETS } from '../../src/scripts/wallpaper/scene';
+import { test, expect, type Page } from './accelerated';
 import { contrast, luminance } from './contrast';
 import { openPaced } from './frames';
 import { cluster, expectPlace, launcher, mockStatus, node, prepare, run, showLauncher, showTerminal, status } from './term';
@@ -379,6 +379,117 @@ test.describe('time', () => {
     }));
     expect(steps[0] === steps[1], 'a frame that took nine seconds').toBe(true);
   });
+});
+
+/** Counts frames until there was none for a while. */
+async function drawn(page: Page): Promise<number> {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = await frames(page);
+      return last === before;
+    }, { intervals: [400], timeout: 20_000 })
+    .toBe(true);
+  return last;
+}
+
+test.describe('without a GPU', () => {
+  test.use({ accelerated: false });
+
+  /** Without the page in front of it. */
+  const scenery = async (page: Page) => {
+    const style = '#top-nav, main, .zen-frame, [data-labels-layer] { visibility: hidden !important; }';
+    return sharp(await page.screenshot({ style })).removeAlpha().raw().toBuffer();
+  };
+
+  test('the scene is a picture that stands still until something changes', async ({ page }) => {
+    await mockStatus(page, status(weather(0)));
+    await open(page);
+    await expect(page.locator('[data-scene-canvas]')).toHaveCSS('opacity', '1');
+    let before = await drawn(page);
+    let picture = await scenery(page);
+    await page.mouse.move(900, 300);
+    await page.mouse.move(1200, 500);
+    await page.waitForTimeout(700);
+    expect(await frames(page)).toBe(before);
+    expect(difference(picture, await scenery(page))).toBe(0);
+
+    const changes: [string, () => Promise<unknown>][] = [
+      ['another place', async () => {
+        await page.keyboard.press('2');
+        await expectPlace(page, 2);
+      }],
+      ['another project', () => page.locator('[data-next-house]').click()],
+      ['rain', () => update(page, status(weather(63)), 2)],
+      ['another flavor', async () => {
+        await page.locator('#theme-toggle').click();
+        await page.locator('#theme-menu').getByText('latte').click();
+      }],
+      ['the evening', () => setTime(page, NIGHT)],
+    ];
+    for (const [what, change] of changes) {
+      await change();
+      await expect.poll(() => frames(page), { message: what }).toBeGreaterThan(before);
+      const after = await drawn(page);
+      expect(after - before, `frames for ${what}`).toBeLessThanOrEqual(8);
+      const next = await scenery(page);
+      expect(difference(picture, next), what).toBeGreaterThan(20);
+      await page.waitForTimeout(500);
+      expect(await frames(page), `after ${what}`).toBe(after);
+      [before, picture] = [after, next];
+    }
+  });
+
+  test('the page still scrolls smoothly, and the camera cuts', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('1');
+    await expectPlace(page, 1);
+    const before = await drawn(page);
+    await page.evaluate(() => {
+      const [tops, positions] = [new Set<number>(), new Set<number>()];
+      Object.assign(window, { seen: () => ({ tops: tops.size, positions: [...positions] }) });
+      const look = () => {
+        tops.add(document.querySelector('#view')!.scrollTop);
+        positions.add(window.__scene!.position);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBe(3);
+    const seen = await page.evaluate(() => (window as unknown as { seen(): { tops: number; positions: number[] } }).seen());
+    expect(seen.tops).toBeGreaterThan(6);
+    expect(seen.positions).toEqual([1, 2, 3]);
+    expect((await drawn(page)) - before).toBeLessThanOrEqual(4);
+  });
+
+  test('labels stand at their houses', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    const label = page.locator('[data-label="project:linkhop"]');
+    await label.click();
+    await drawn(page);
+    await expect(label).toHaveCSS('opacity', '1');
+    const { x } = await spot(page, 'project:linkhop');
+    const box = (await label.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - 10 - x)).toBeLessThan(80);
+  });
+});
+
+test('follows the setting for reduced motion while it is open', async ({ page }) => {
+  await open(page);
+  const moves = async () => {
+    const before = await frames(page);
+    await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);
+  };
+  await moves();
+  await prepare(page);
+  await drawn(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await moves();
 });
 
 test('another flavor changes the accents and not the sky', async ({ page }) => {

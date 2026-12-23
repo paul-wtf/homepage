@@ -26,20 +26,29 @@ const fontForScreens = () =>
     new Promise((resolve) => setTimeout(resolve, FONT_TIMEOUT)),
   ]);
 
-function isWanted(): boolean {
+function savesData(): boolean {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-  if (connection?.saveData) return false;
-  const probe = document.createElement('canvas').getContext('webgl2');
-  probe?.getExtension('WEBGL_lose_context')?.loseContext();
-  return !!probe;
+  return !!connection?.saveData;
+}
+
+/** Chromium gives a context to its own software renderer even where that is a major performance caveat. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render/i;
+
+function rendererOf(options?: WebGLContextAttributes): string | null {
+  const probe = document.createElement('canvas').getContext('webgl2', options);
+  if (!probe) return null;
+  const names = probe.getExtension('WEBGL_debug_renderer_info');
+  const name = String(probe.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : probe.RENDERER));
+  probe.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
 }
 
 /**
  * Fetches and builds the scene behind the page, in steps, and none of them while the page `isMoving`. Where that is
- * not possible the wallpaper stays.
+ * not possible the wallpaper stays, and where the CPU has to draw the scene it is a still picture.
  */
 export async function loadScene(
-  input: SceneInput,
+  input: Omit<SceneInput, 'still'>,
   isMoving: () => boolean,
   onReady: (s: SceneHandle) => void,
   onLost: () => void
@@ -54,7 +63,10 @@ export async function loadScene(
 
   await loaded();
   await idle(IDLE_FALLBACK);
-  if (!isWanted()) return;
+  if (savesData()) return;
+  const fast = rendererOf({ failIfMajorPerformanceCaveat: true });
+  if (fast === null && rendererOf() === null) return;
+  const still = fast === null || SOFTWARE.test(fast);
   show('loading');
   let scene: SceneHandle | null = null;
   canvas.addEventListener(
@@ -69,7 +81,7 @@ export async function loadScene(
   try {
     // A canvas does not wait for the font of the text on it.
     const [{ createScene }] = await Promise.all([import('./index'), fontForScreens()]);
-    scene = await createScene(canvas, input, pause);
+    scene = await createScene(canvas, { ...input, still }, pause);
     scene.onFrame(() => {
       if (root.dataset.scene === 'loading') show('on');
     });

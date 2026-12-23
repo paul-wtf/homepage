@@ -1,6 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import type { Spot } from '../../src/scripts/scene/kit';
+import { test, expect, type Page } from './accelerated';
 import { expectPlace, mockStatus, prepare, tab } from './term';
 
 const DESKTOP = { width: 1440, height: 900 };

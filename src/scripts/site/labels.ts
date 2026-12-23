@@ -266,6 +266,7 @@ export function createLabels({ view, projects, title, locale, onPick, onRoom }: 
         tags.delete(id);
       }
       for (const { name, ready, used } of shown) {
+        if (tags.has(`node:${name}`)) continue;
         const el = document.createElement('span');
         el.textContent = name;
         // The window lists the nodes too.

@@ -3,6 +3,7 @@ import { ui } from '../../src/data/ui';
 import type { Spot } from '../../src/scripts/scene/kit';
 import { test, expect, type Page } from './accelerated';
 import { expectBarNames, expectContactNames, expectSearchName } from './names';
+import { walk } from './tab-walk';
 import { expectPlace, house, mockStatus, prepare, project } from './term';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -282,6 +283,19 @@ for (const [width, height, name] of [[1440, 900, 'snapping'], [1000, 500, 'free 
     expect(reached).toEqual([...NAMES].reverse());
     await page.keyboard.press('Shift+Tab');
     expect(await page.evaluate(() => !!document.activeElement!.closest('#projects [data-win]'))).toBe(true);
+  });
+}
+
+for (const [width, height] of [[390, 844], [1440, 900]]) {
+  test(`Tab goes through the page and its labels and leaves it at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    await page.goto('/?debug');
+    await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+    const stops = await walk(page);
+    const reached = stops.filter(({ what }) => what.startsWith('project:')).map(({ what }) => what.slice(8));
+    expect(reached).toEqual(NAMES);
+    expect(stops.map(({ what }) => what).filter((what) => NAMES.includes(what))).toEqual([]);
   });
 }
 

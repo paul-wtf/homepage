@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { PLACES } from '../../src/data/places';
 import { ui } from '../../src/data/ui';
+import { walk } from './tab-walk';
 import { cluster, expectPlace, launcher, mockStatus, prepare, showLauncher, showTerminal, status, textWindow, week } from './term';
 
 const escaped = (text: string) => text.replace(/[()]/g, '\\$&');
@@ -22,7 +23,7 @@ async function visit(page: Page, place: number) {
 test.describe('with a finger', () => {
   test.use({ hasTouch: true });
 
-  /** How far up and down from its middle a finger still hits each control, and what gets the rest. */
+  /** How much of each control a finger hits above and below its middle. */
   const heights = (page: Page, controls: string) =>
     page.locator(controls).evaluateAll((els) =>
       els
@@ -32,11 +33,16 @@ test.describe('with a finger', () => {
           const middle = y + height / 2;
           const hits = (to: number) => el.contains(document.elementFromPoint(x + width / 2, to));
           let [up, down] = [0, 0];
-          while (hits(middle - up - 0.5)) up += 0.5;
-          while (hits(middle + down + 0.5)) down += 0.5;
-          return { name: el.textContent!.trim() || el.id, high: up + down };
+          while (hits(middle - up - 0.1)) up += 0.1;
+          while (hits(middle + down + 0.1)) down += 0.1;
+          // A point hits whatever is within a pixel below it, so hits alone would let 43px pass.
+          const area = getComputedStyle(el, '::after');
+          const box = Math.max(height, area.position === 'absolute' ? parseFloat(area.height) : 0);
+          return { name: el.textContent!.trim() || el.id, high: Math.min(up + down, box) };
         })
     );
+  /** 44px, less one step of the measurement up and down and the 1/64px to which browsers round a layout. */
+  const HIGH = 43.7;
 
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [844, 390]]) {
     test(`the controls of bar and windows are 44px high at ${width}x${height}`, async ({ page }) => {
@@ -44,23 +50,23 @@ test.describe('with a finger', () => {
       await open(page);
       const bar = await heights(page, '#top-nav :is(a, button)');
       expect(bar.length).toBeGreaterThanOrEqual(10);
-      for (const { name, high } of bar) expect.soft(high, name).toBeGreaterThanOrEqual(43);
+      for (const { name, high } of bar) expect.soft(high, name).toBeGreaterThanOrEqual(HIGH);
 
       for (const place of [2, 3, 4]) {
         await visit(page, place);
         const tabs = await heights(page, `#${PLACES[place]} :is(.tabs button, .houses button, .next)`);
         expect(tabs.length).toBeGreaterThanOrEqual(2);
-        for (const { name, high } of tabs) expect.soft(high, name).toBeGreaterThanOrEqual(43);
+        for (const { name, high } of tabs) expect.soft(high, name).toBeGreaterThanOrEqual(HIGH);
       }
 
       await page.locator('#theme-toggle').tap();
       for (const { name, high } of await heights(page, '#theme-menu button')) {
-        expect.soft(high, name).toBeGreaterThanOrEqual(43);
+        expect.soft(high, name).toBeGreaterThanOrEqual(HIGH);
       }
       await page.keyboard.press('Escape');
       await showTerminal(page);
       const [close] = await heights(page, '[data-terminal-close]');
-      expect(close.high).toBeGreaterThanOrEqual(43);
+      expect(close.high).toBeGreaterThanOrEqual(HIGH);
     });
   }
 
@@ -105,14 +111,23 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [
   }
 }
 
-test.describe('with text of twice the size', () => {
-  for (const [width, height] of [[320, 568], [390, 844], [1024, 768], [1440, 900]]) {
-    test(`everything can be read and reached at ${width}x${height}`, async ({ page }) => {
+test.describe('with larger text', () => {
+  for (const [percent, width, height, snapping] of [
+    [200, 320, 568, false],
+    [200, 390, 844, false],
+    [200, 1024, 768, false],
+    [200, 1440, 900, false],
+    [125, 390, 844, true],
+    [150, 1440, 900, true],
+  ] as const) {
+    test(`everything can be read and reached at ${percent} % and ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100, fixed: Math.round((13 * percent) / 100) } });
       await open(page);
-      expect(await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize))).toBe(31);
+      expect(await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize))).toBe((15.5 * percent) / 100);
+      const snaps = await page.locator('#view').evaluate((view) => getComputedStyle(view.querySelector('[data-place]')!).scrollSnapAlign !== 'none');
+      expect(snaps).toBe(snapping);
 
       const bar = (await page.locator('#top-nav').boundingBox())!;
       for (const control of await page.locator('#top-nav :is(a, button)').locator('visible=true').all()) {
@@ -193,33 +208,7 @@ for (const [width, height] of [[390, 844], [1440, 900], [1000, 500]]) {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     await open(page);
-    const stops: { at: string; what: string }[] = [];
-    for (let i = 0; i < 90; i++) {
-      await page.keyboard.press('Tab');
-      const stop = await page.evaluate(async () => {
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        const el = document.activeElement as HTMLElement;
-        if (el === document.body) return null;
-        const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
-        const css = getComputedStyle(el);
-        const ring = css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 2;
-        return {
-          at: el.closest('[data-place]')?.id ?? (el.closest('#top-nav') ? 'bar' : el.id),
-          what: el.id || el.dataset.house || el.textContent!.trim().replace(/\s+/g, ' ').slice(0, 30) || el.tagName,
-          seen: ring || css.boxShadow.includes('0px 0px 0px 2px'),
-          inView: right > 0 && left < innerWidth && bottom > 44 * Number(!el.closest('#top-nav')) && top < innerHeight && width * height > 0,
-        };
-      });
-      if (!stop) break;
-      expect.soft(stop, `${stop.at}: ${stop.what}`).toMatchObject({ seen: true, inView: true });
-      stops.push(stop);
-    }
-    const order = stops.map(({ at }) => at).filter((at, i, all) => at !== all[i - 1]);
-    expect(order).toEqual(['bar', ...order.filter((at) => at !== 'bar')]);
-    expect(order.filter((at) => (PLACES as readonly string[]).includes(at))).toEqual(
-      PLACES.filter((place) => stops.some(({ at }) => at === place))
-    );
-    for (const place of ['about', 'projects', 'setup', 'sidefacts', 'contact']) expect(order).toContain(place);
+    await walk(page);
   });
 }
 

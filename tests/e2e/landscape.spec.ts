@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { NARROW } from '../../src/data/breakpoint';
 import { ui } from '../../src/data/ui';
 import { createOrbit } from '../../src/scripts/scene/orbit';
 import { test, expect, type Page } from './accelerated';
@@ -17,9 +18,9 @@ declare global {
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SIZE_LIMIT = 184_320;
-
 /** Without the setting nginx compresses at level 1. */
 const GZIP_LEVEL = Number(readFileSync('nginx.conf', 'utf8').match(/^\s*gzip_comp_level (\d);/m)?.[1] ?? 1);
+
 test.use({ viewport: { width: 960, height: 640 } });
 test.beforeEach(async ({ page }) => mockStatus(page));
 
@@ -351,8 +352,8 @@ test.describe('fallback', () => {
     const warned = page.waitForEvent('console', (m) => m.type() === 'warning' && m.text().includes('3D scene'));
     await page.goto('/');
     await warned;
-    await expectWorkingWallpaper(page);
     await expect(html(page)).toHaveClass(/\bjs\b/);
+    await expectWorkingWallpaper(page);
   });
 
   test('an error while drawing a new size leads back to the wallpaper', async ({ page }) => {
@@ -582,8 +583,6 @@ test.describe('resolution', () => {
   });
 });
 
-test.describe('sun and moon', () => {
-  /** The lines of the text on the start with each weather, in pixels of the canvas. */
 test('on a fast screen the picture at rest gets 60 frames a second, and all of them while the camera moves', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 300 });
   await openPaced(page);
@@ -606,6 +605,8 @@ test('on a fast screen the picture at rest gets 60 frames a second, and all of t
   expect(await count(1000 / 120, 60, true), 'at 120 Hz, moving').toBe(60);
 });
 
+test.describe('sun and moon', () => {
+  /** The lines of the text on the start with each weather, in pixels of the canvas. */
   const lines = (page: Page, weathers: string[]) =>
     page.evaluate((texts) => {
       const { left, top } = document.querySelector('[data-scene-canvas]')!.getBoundingClientRect();
@@ -623,10 +624,10 @@ test('on a fast screen the picture at rest gets 60 frames a second, and all of t
 
   const orbitOf = (page: Page) =>
     page
-      .evaluate(() => {
+      .evaluate((narrow) => {
         const { clientWidth, clientHeight } = document.querySelector('[data-scene-canvas]')!;
-        return [clientWidth, clientHeight, matchMedia('(max-width: 860px)').matches, window.__scene!.text!] as const;
-      })
+        return [clientWidth, clientHeight, matchMedia(narrow).matches, window.__scene!.text!] as const;
+      }, NARROW)
       .then((input) => ({ width: input[0], height: input[1], ...createOrbit(...input) }));
 
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [844, 390], [1440, 900]]) {

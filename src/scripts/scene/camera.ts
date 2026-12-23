@@ -1,4 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
+import { NARROW } from '../../data/breakpoint';
+import { PLACES, type PlaceId } from '../../data/places';
 import type { Box } from './index';
 import { clamp, mix, smooth } from './kit';
 
@@ -16,18 +18,19 @@ const stop = (eye: Triple, look: Triple, window: 0 | 1): Stop => ({
   window,
 });
 
-/** One per place, in their order. */
-const STOPS = [
-  stop([6, 25, 98], [6, 33, -40], 0),
-  stop([-57, 9, 33], [-49, 4.2, -4], 1),
-  stop([-10, 14, 51], [-7, 5, -12], 1),
-  stop([36, 8, 26], [39.6, 4.7, -5], 1),
-  stop([76, 5.5, 25], [67, 3.4, -7], 1),
-  stop([4, -26, 51], [0, -26, 0], 1),
-  stop([-16, -73, 66], [-16, -74, 0], 0),
-];
-export const VILLAGE = 2;
-export const YARD = 4;
+const VIEWS: Record<PlaceId, Stop> = {
+  start: stop([6, 25, 98], [6, 33, -40], 0),
+  about: stop([-57, 9, 33], [-49, 4.2, -4], 1),
+  projects: stop([-10, 14, 51], [-7, 5, -12], 1),
+  setup: stop([36, 8, 26], [39.6, 4.7, -5], 1),
+  sidefacts: stop([76, 5.5, 25], [67, 3.4, -7], 1),
+  homelab: stop([4, -26, 51], [0, -26, 0], 1),
+  contact: stop([-16, -73, 66], [-16, -74, 0], 0),
+};
+const STOPS = PLACES.map((id) => VIEWS[id]);
+const PLANT = PLACES.indexOf('about');
+export const VILLAGE = PLACES.indexOf('projects');
+export const YARD = PLACES.indexOf('sidefacts');
 /**
  * Where the camera leans towards a part of the place: how far it turns, how much closer it comes, and `x` where it
  * stands then. Farther to the side the houses in front would hide those behind.
@@ -72,7 +75,7 @@ export function firstView(width: number, height: number, slim: boolean): Perspec
 /** Unless it `isStill` the camera flies to its goal and sways a little with the pointer. */
 export function createRig(isStill: () => boolean) {
   const camera = new PerspectiveCamera(FOV, 1, 0.5, 1200);
-  const narrow = matchMedia('(max-width: 860px)');
+  const narrow = matchMedia(NARROW);
   const eye = new Vector3();
   const look = new Vector3();
   const point = new Vector3();
@@ -98,8 +101,8 @@ export function createRig(isStill: () => boolean) {
     const b = STOPS[from + 1];
     eye.lerpVectors(a.eye, b.eye, t);
     look.lerpVectors(a.look, b.look, t);
-    const aboveGround = from >= 1 && from <= 3;
-    if (aboveGround) {
+    const acrossTheLand = from >= PLANT && from < YARD;
+    if (acrossTheLand) {
       const lift = Math.sin(t * Math.PI) * 5;
       eye.y += lift;
       eye.z += lift * 1.5;

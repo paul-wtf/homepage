@@ -1,6 +1,10 @@
 import { Group, type Vector3 } from 'three';
+import { PLACES } from '../../data/places';
 import { mix, moveDots, type Kit, type Part } from './kit';
 import { GAS, gasTop } from './terrain';
+
+/** The last place from which the reservoir is not in the picture. */
+const ABOVE = PLACES.indexOf('homelab') - 1;
 
 /** Half the width in which gas rises. Further out the layer gets too thin. */
 const REACH = 52;
@@ -30,7 +34,7 @@ export function buildReservoir(k: Kit): Part {
     group,
     tick(dt, position) {
       time += dt;
-      if (position > 4) moveDots(gas, rise);
+      if (position > ABOVE) moveDots(gas, rise);
     },
   };
 }

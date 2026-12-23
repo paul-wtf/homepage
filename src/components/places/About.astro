@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import portrait from '../../assets/profilepicture.png';
 import { about } from '../../data/about';
+import { WIDE } from '../../data/breakpoint';
 import { toLang } from '../../data/i18n';
 import { loadTil } from '../../data/til-load';
 import { ui } from '../../data/ui';
@@ -18,7 +19,7 @@ const t = ui[lang];
         src={portrait}
         alt={t.about.portraitAlt}
         widths={[240, 480, 720]}
-        sizes="(min-width: 861px) 180px, 38vw"
+        sizes={`${WIDE} 180px, 38vw`}
         decoding="async"
       />
       {about[lang].paragraphs.map((p) => <p>{p}</p>)}

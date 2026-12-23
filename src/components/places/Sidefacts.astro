@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import { WIDE } from '../../data/breakpoint';
 import { toLang } from '../../data/i18n';
 import { PANES } from '../../data/places';
 import { bmwImage, catImages, paxImage } from '../../data/sidefact-images';
@@ -21,7 +22,7 @@ const fox = pax[lang];
           src={bmwImage}
           alt={bmw.model}
           widths={[480, 720, 960]}
-          sizes="(min-width: 861px) 476px, 100vw"
+          sizes={`${WIDE} 476px, 100vw`}
           decoding="async"
         />
         <h3>{bmw.model}</h3>
@@ -47,7 +48,7 @@ const fox = pax[lang];
             src={paxImage}
             alt="Fursona Pax (Arctic Fox)"
             widths={[300, 545]}
-            sizes="(min-width: 861px) 170px, 38vw"
+            sizes={`${WIDE} 170px, 38vw`}
             decoding="async"
           />
         </div>
@@ -61,7 +62,7 @@ const fox = pax[lang];
                 src={catImages[c.name]}
                 alt={t.sidefacts.catAlt(c.name)}
                 widths={[300, 480, 720]}
-                sizes="(min-width: 861px) 230px, 50vw"
+                sizes={`${WIDE} 230px, 50vw`}
                 decoding="async"
               />
               <h3>{c.name}</h3>
@@ -223,7 +224,6 @@ const fox = pax[lang];
   .week-grid .cell[data-level='2'] { background: color-mix(in srgb, var(--teal) 55%, var(--surface0)); }
   .week-grid .cell[data-level='3'] { background: color-mix(in srgb, var(--teal) 78%, var(--surface0)); }
   .week-grid .cell[data-level='4'] { background: var(--teal); }
-  .week-tracks li {
   @media print {
     .week-grid {
       --surface0: #e6e9ef;
@@ -231,6 +231,7 @@ const fox = pax[lang];
       print-color-adjust: exact;
     }
   }
+  .week-tracks li {
     display: flex;
     align-items: baseline;
     justify-content: space-between;

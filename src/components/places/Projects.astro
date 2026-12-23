@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import { WIDE } from '../../data/breakpoint';
 import { projectMeta } from '../../data/github';
 import { toLang } from '../../data/i18n';
 import { previews } from '../../data/previews';
@@ -31,7 +32,7 @@ const bare = (url: string) => url.replace(/^https?:\/\//, '');
               src={previews[name]}
               alt={t.previewAlt(name)}
               widths={[480, 640, 960, 1280]}
-              sizes="(min-width: 861px) 476px, 100vw"
+              sizes={`${WIDE} 476px, 100vw`}
               loading={i === 0 ? 'eager' : 'lazy'}
               decoding="async"
             />

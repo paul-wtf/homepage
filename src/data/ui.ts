@@ -1,4 +1,7 @@
 import type { Localized } from './i18n';
+import { PLACES } from './places';
+
+const LAST = PLACES.length - 1;
 
 const de = {
   locale: 'de-DE',
@@ -220,7 +223,7 @@ const de = {
     helpTab: 'Tab vervollständigt Befehle und Dateinamen.',
     helpClose: 'Esc schließt das Terminal, T öffnet es wieder. Ausgabe und Verlauf bleiben erhalten.',
     helpKeys:
-      'Außerhalb des Terminals führen ↓ und ↑ zum nächsten und vorigen Ort, 1 bis 6 direkt zu einem Ort. ? zeigt alle Tasten.',
+      `Außerhalb des Terminals führen ↓ und ↑ zum nächsten und vorigen Ort, 1 bis ${LAST} direkt zu einem Ort. ? zeigt alle Tasten.`,
     previewSet: (scene: string) => `Vorschau: ${scene}`,
     previewCleared: 'Wetter-Vorschau beendet',
     previewUnknown: (value: string, list: string) => `weather: unbekannte Szene „${value}“ (${list})`,
@@ -490,7 +493,7 @@ const en: Ui = {
     helpTab: 'Tab completes commands and file names.',
     helpClose: 'Esc closes the terminal and T opens it again. Output and history are kept.',
     helpKeys:
-      'Outside the terminal ↓ and ↑ lead to the next and previous place, 1 to 6 straight to one. ? shows all keys.',
+      `Outside the terminal ↓ and ↑ lead to the next and previous place, 1 to ${LAST} straight to one. ? shows all keys.`,
     previewSet: (scene) => `Preview: ${scene}`,
     previewCleared: 'Weather preview cleared',
     previewUnknown: (value, list) => `weather: unknown scene "${value}" (${list})`,

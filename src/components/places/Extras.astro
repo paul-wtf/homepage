@@ -2,6 +2,7 @@
 import { changelog, compareUrl, REPO } from '../../data/changelog';
 import { commitDate } from '../../data/github';
 import { toLang } from '../../data/i18n';
+import { PLACES } from '../../data/places';
 import { loadTil } from '../../data/til-load';
 import { ui } from '../../data/ui';
 
@@ -12,7 +13,7 @@ const keys = [
   { pair: ['↓', '↑'], action: t.keybinds.step },
   { pair: [names.pageDown, names.pageUp], action: t.keybinds.step },
   { pair: [names.space], action: t.keybinds.page },
-  { pair: ['1', '6'], between: t.keybinds.to, action: t.keybinds.place },
+  { pair: ['1', String(PLACES.length - 1)], between: t.keybinds.to, action: t.keybinds.place },
   { pair: [names.home, names.end], action: t.keybinds.ends },
   { pair: ['/'], action: t.keybinds.launcher },
   { pair: ['T'], action: t.keybinds.terminal },

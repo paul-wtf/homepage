@@ -1,7 +1,11 @@
 import { BoxGeometry, Color, Group, InstancedMesh, Mesh, Object3D, Vector3, type BufferGeometry } from 'three';
+import { PLACES } from '../../data/places';
 import { box, createPile, hash, type Anchor, type Kit, type Part } from './kit';
 import type { Rack } from './mapping';
 import { ROOM } from './terrain';
+
+/** The last place from which the room is not in the picture. */
+const ABOVE = PLACES.indexOf('homelab') - 1;
 
 const WIDTH = ROOM.x1 - ROOM.x0;
 const HEIGHT = ROOM.y1 - ROOM.y0;
@@ -165,7 +169,7 @@ export function buildRoom(k: Kit): Part {
     },
     tick(dt, position) {
       waited += dt;
-      if (waited < FLICKER_S || position < 4) return;
+      if (waited < FLICKER_S || position < ABOVE) return;
       waited = 0;
       flicker();
     },

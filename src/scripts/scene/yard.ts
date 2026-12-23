@@ -12,8 +12,11 @@ import {
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PLACES } from '../../data/places';
 import { box, createPile, darkness, height, mix, moveDots, noise, slab, tube, type Kit, type Part, type Triple, type Zone } from './kit';
 
+/** The first place from which the yard is not in the picture. */
+const BELOW = PLACES.indexOf('sidefacts') + 1;
 const X = 71;
 const Z = -6;
 const CAR = { at: [-1.5, 0.15, 0], turn: -0.38, scale: 1.28 } as const;
@@ -146,7 +149,7 @@ export function buildYard(k: Kit): Part {
     },
     tick(dt, position) {
       time += dt;
-      if (position > 5) return;
+      if (position > BELOW) return;
       flames.forEach((flame, i) => {
         flame.scale.y = 0.75 + noise(time * 5 + i * 7, i) * 0.65;
         flame.rotation.y = time * (i + 1) * 0.6;

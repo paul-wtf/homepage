@@ -42,7 +42,7 @@ export function bindKeys(nav: Navigator, overlays: Overlays): void {
       if (!nav.scrollWindow({ direction, by: 'end', from }) && !e.repeat) nav.go(place);
       return true;
     }
-    if (!/^[1-6]$/.test(e.key)) return false;
+    if (!/^[1-9]$/.test(e.key) || !PLACES[Number(e.key)]) return false;
     if (!e.repeat) nav.go(Number(e.key));
     return true;
   }

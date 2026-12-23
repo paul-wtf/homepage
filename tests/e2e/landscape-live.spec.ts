@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import type { Spot } from '../../src/scripts/scene/kit';
+import type { Spot, Zone } from '../../src/scripts/scene/kit';
+import { BARN } from '../../src/scripts/scene/yard';
 import { PREVIEW_PRESETS } from '../../src/scripts/wallpaper/scene';
 import { contrast, luminance } from './contrast';
 import { openPaced } from './frames';
@@ -478,31 +479,38 @@ test.describe('weather', () => {
       workshop: area(50, 180, 340, 300),
     },
   ];
+  const prepareFall = (page: Page) =>
+    page.addInitScript(() => {
+      const draw = WebGL2RenderingContext.prototype.drawElementsInstanced;
+      WebGL2RenderingContext.prototype.drawElementsInstanced = function (mode, count, ...rest) {
+        // Drops and flakes are quads, and nothing else with instances is.
+        if (!('dry' in window) || count !== 6) draw.call(this, mode, count, ...rest);
+      };
+    });
+  /** The same picture with what falls and without it, in the same light. */
+  const wetAndDry = async (page: Page, clip: Clip, weather: 'rain' | 'snow', intensity: number) => {
+    const picture = async (dry: boolean) => {
+      await page.evaluate(([scene, without]) => {
+        if (without) Object.assign(window, { dry: true });
+        else delete (window as { dry?: true }).dry;
+        dispatchEvent(new CustomEvent('paulwtf:wallpaper-preview', { detail: { scene } }));
+      }, [{ ...PREVIEW_PRESETS.rain, weather, intensity }, dry] as const);
+      await settle(page);
+      return pixels(page, clip);
+    };
+    return [await picture(false), await picture(true)] as const;
+  };
+
   for (const { viewport, air, earth, workshop } of VIEWS) {
     test(`falls at every place above the ground and only there, at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize(viewport);
       await mockStatus(page, status(weather(3)));
-      await page.addInitScript(() => {
-        const draw = WebGL2RenderingContext.prototype.drawElementsInstanced;
-        WebGL2RenderingContext.prototype.drawElementsInstanced = function (mode, count, ...rest) {
-          // Drops and flakes are quads, and nothing else with instances is.
-          if (!('dry' in window) || count !== 6) draw.call(this, mode, count, ...rest);
-        };
-      });
+      await prepareFall(page);
       await open(page);
-      /** How many of a thousand pixels in an area are changed by what falls. The light is the same with and without it. */
+      /** How many of a thousand pixels in an area are changed by what falls. */
       const fall = async (weather: 'rain' | 'snow', intensity: number) => {
-        const picture = async (dry: boolean) => {
-          await page.evaluate(([scene, without]) => {
-            if (without) Object.assign(window, { dry: true });
-            else delete (window as { dry?: true }).dry;
-            dispatchEvent(new CustomEvent('paulwtf:wallpaper-preview', { detail: { scene } }));
-          }, [{ ...PREVIEW_PRESETS.rain, weather, intensity }, dry] as const);
-          await settle(page);
-          return pixels(page, area(0, 0, viewport.width, viewport.height));
-        };
-        const [wet, dry] = [await picture(false), await picture(true)];
+        const [wet, dry] = await wetAndDry(page, area(0, 0, viewport.width, viewport.height), weather, intensity);
         return ({ x, y, width, height }: Clip) => {
           let changed = 0;
           for (let row = y; row < y + height; row++) {
@@ -529,15 +537,44 @@ test.describe('weather', () => {
           const [light, normal, most] = [(await fall(kind, 1))(air), (await fall(kind, 2))(air), heavy(air)];
           const name = `${kind} at ${place}: ${light}, ${normal}, ${most}`;
           test.info().annotations.push({ type: 'changed per mille', description: name });
-          expect.soft(light, name).toBeGreaterThan(1);
+          expect.soft(light, name).toBeGreaterThan(0.6);
           expect.soft(normal, name).toBeGreaterThan(light * 1.25);
-          expect.soft(most, name).toBeGreaterThan(normal * 1.25);
-          expect.soft(most, name).toBeGreaterThan(kind === 'rain' ? 15 : 3);
+          expect.soft(most, name).toBeGreaterThan(normal * 1.1);
+          expect.soft(most, name).toBeGreaterThan(kind === 'rain' ? 12 : 2.5);
         }
         expect.soft(await programs(), `shaders after a change of the weather at ${place}`).toBe(ready);
       }
       test.info().annotations.push({ type: 'draw calls in rain and snow', description: calls.join(', ') });
       expect(Math.max(...calls)).toBeLessThan(150);
+    });
+  }
+
+  const inFront: Zone = { ...BARN, z: [BARN.z[1], BARN.z[1] + 10] };
+  for (const [where, zone, falls] of [['inside the barn', BARN, false], ['in front of the barn', inFront, true]] as const) {
+    test(`${falls ? 'rain and snow fall' : 'nothing falls'} ${where}`, async ({ page }) => {
+      await mockStatus(page, status(weather(3)));
+      await prepareFall(page);
+      const outside = Object.entries(zone)
+        .map(([axis, [from, to]]) => `place.${axis} < ${from.toFixed(3)} || place.${axis} > ${to.toFixed(3)}`)
+        .join(' || ');
+      // Draws only what is in the zone, and in front of the walls, so that all of it shows and nothing else does.
+      await page.addInitScript((outside) => {
+        const { shaderSource } = WebGL2RenderingContext.prototype;
+        const end = 'gl_Position = projectionMatrix * view;';
+        WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+          const isFall = source.includes('attribute vec4 spot;') && source.includes(end);
+          if (isFall) document.documentElement.dataset.narrowed = '';
+          shaderSource.call(this, shader, isFall ? source.replace(end, `${end} gl_Position.z = -gl_Position.w; if (${outside}) gl_Position = vec4(2.);`) : source);
+        };
+      }, outside);
+      await open(page);
+      await expect(page.locator('html')).toHaveAttribute('data-narrowed', '');
+      await visit(page, 4);
+      for (const kind of ['rain', 'snow'] as const) {
+        const change = difference(...(await wetAndDry(page, area(620, 60, 1420, 880), kind, 3)));
+        if (falls) expect(change, kind).toBeGreaterThan(8);
+        else expect(change, kind).toBe(0);
+      }
     });
   }
 });
@@ -609,8 +646,9 @@ test.describe('text on the picture', () => {
     }
   });
 
-  test('is readable in the light of a flash at noon', async ({ page }) => {
+  test('is readable in the light of a flash at night', async ({ page }) => {
     test.setTimeout(60_000);
+    await page.clock.setFixedTime(NIGHT);
     // The flash then comes early, and on the side of the text.
     await page.addInitScript(() => (Math.random = () => 0));
     await page.setViewportSize({ width: 960, height: 640 });

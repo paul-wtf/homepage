@@ -50,10 +50,11 @@ const t = ui[lang];
 {cats.map((c) => {
   const id = c.name.toLowerCase();
   const path = `~/sidefacts/${t.panes.cats}/${id}`;
+  const photo = catImages[c.name];
   return (
     <template data-text={`cat:${id}`} data-label={c.name} data-path={path}>
       <span class="path">{path}</span>
-      <Image src={catImages[c.name]} alt={t.sidefacts.catAlt(c.name)} widths={[480, 960]} sizes="(min-width: 900px) 640px, 100vw" decoding="async" />
+      <Image src={photo} alt={t.sidefacts.catAlt(c.name)} widths={[480, 960]} sizes="(min-width: 900px) 640px, 100vw" decoding="async" style={`--ratio: ${photo.width / photo.height}`} />
     </template>
   );
 })}
@@ -102,12 +103,17 @@ const t = ui[lang];
   }
   .overlay > .overlay-window:has(> img) { width: fit-content; }
   .overlay-window > img {
+    --fit: calc((100dvh - 2 * var(--viewport-top) - 6.5rem) * var(--ratio));
     display: block;
     max-width: 100%;
-    width: auto;
+    /* The height limit is applied as a width, so the window has its size before the photo has loaded. */
+    width: min(100vw, var(--fit));
     height: auto;
-    max-height: calc(100dvh - 2 * var(--viewport-top) - 6.5rem);
     border-radius: var(--r-nest);
+  }
+  /* The widths follow the `sizes` of the photo. */
+  @media (min-width: 900px) {
+    .overlay-window > img { width: min(640px, var(--fit)); }
   }
 
   .overlay-window .path {

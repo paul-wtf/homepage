@@ -66,6 +66,34 @@ test.describe('cat <katze>', () => {
     }
   });
 
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+    [320, 568],
+  ]) {
+    test(`the photo window has its final size before the photo has loaded at ${width}x${height}`, async ({ page }) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(/\/_astro\/eddy\./, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.setViewportSize({ width, height });
+      await openTerminal(page);
+      await run(page, 'cat eddy');
+      const win = textWindow(page).locator('.overlay-window');
+      const img = win.locator('img');
+      const loaded = () => img.evaluate((i: HTMLImageElement) => i.naturalWidth > 0);
+      await expect(win).toBeVisible();
+      expect(await loaded()).toBe(false);
+      const early = (await win.boundingBox())!;
+      expect((await img.boundingBox())!.width).toBeGreaterThan(Math.min(width / 2, 600));
+      release();
+      await expect.poll(loaded).toBe(true);
+      expect(await win.boundingBox()).toEqual(early);
+    });
+  }
+
   test('path, upper case and a second call', async ({ page }) => {
     await openTerminal(page);
     await run(page, 'cat katzen/lily');

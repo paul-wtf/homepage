@@ -159,7 +159,6 @@ test.describe('overlay stack', () => {
     const photo = page.getByRole('dialog', { name: 'Eddy' });
     await expect(photo).toBeVisible();
     await expect(dock(page)).toBeVisible();
-    // Without a size until it is loaded.
     await expect(photo.locator('img')).toBeVisible();
     const onTop = await photo.locator('img').evaluate((img) => {
       const r = img.getBoundingClientRect();

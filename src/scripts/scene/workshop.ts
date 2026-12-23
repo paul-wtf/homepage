@@ -1,12 +1,12 @@
 import { CylinderGeometry, Group, Mesh, Object3D, PlaneGeometry, PointLight, TorusGeometry, Vector3 } from 'three';
 import type { Accents, SceneInput } from './index';
-import { box, createPile, darkness, hash, height, tube, type Kit, type Part } from './kit';
+import { box, createPile, darkness, hash, height, tube, type Kit, type Part, type Zone } from './kit';
 
 const X = 40;
 const Z = -5.5;
 const FLOOR = height(X, -5) + 0.1;
-/** Nothing falls under its roof, nor in front of it, where it would seem to be inside. */
-export const WORKSHOP = { x: [X - 9.6, X + 9.6], z: [Z - 6.2, Infinity], top: FLOOR + 8.7 };
+/** Under its roof nothing falls. */
+export const WORKSHOP: Zone = { x: [X - 8.8, X + 8.8], y: [FLOOR, FLOOR + 8.2], z: [Z - 5.3, Z + 5.3] };
 const TEXT = '#cdd6f4';
 
 function drawTools(g: CanvasRenderingContext2D, { teal, palette }: Accents, { logo, tools }: SceneInput): void {

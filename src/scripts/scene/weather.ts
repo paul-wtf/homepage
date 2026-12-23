@@ -12,7 +12,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { darkness, hash, height, mix, smooth, type Kit, type Part } from './kit';
+import { darkness, hash, mix, smooth, type Kit, type Part, type Zone } from './kit';
 import { SKY_GLSL, type SkyTones } from './sky';
 import { WORKSHOP } from './workshop';
 import { BARN } from './yard';
@@ -97,55 +97,102 @@ function clouds(): BufferGeometry {
   return mergeGeometries(puffs);
 }
 
-/** Where rain and snow begin, and the part of the land they fall on. */
-const TOP = 75;
-const FIELD = { half: 130, front: 14, depth: 150 };
 const DROPS = { full: 2600, small: 1100 };
+/**
+ * Each drop or flake fills the space with copies of itself, one per box, and only the copy in front of the camera is
+ * drawn. Small boxes put many of them close to the camera and large ones reach far, so that rain is as dense in a close
+ * view as in a wide one. This is how deep the boxes are.
+ */
+const DEPTH = { min: 20, max: 150 };
+/** Half the height of the view at a distance of 1, and how much larger than the view a box is. */
+const VIEW = { half: 0.364, margin: 0.1 };
 
-const inside = ({ x, z }: { x: readonly number[]; z: readonly number[] }, atX: number, atZ: number) =>
-  atX > x[0] && atX < x[1] && atZ > z[0] && atZ < z[1];
-
-/** The height at which something that falls ends: the ground, the roof of an open building, or in front of the land early enough not to cover the earth. */
-export function landing(x: number, z: number): number {
-  const open = [WORKSHOP, BARN].find((roof) => inside(roof, x, z));
-  return Math.max(open?.top ?? -Infinity, z > 0 ? height(x, 0) + 1.5 + 0.4 * z : height(x, z));
-}
+const float = (v: number) => v.toFixed(3);
+const within = (at: string, { x, y, z }: Zone) =>
+  `(step(${float(x[0])}, ${at}.x) * step(${at}.x, ${float(x[1])}) * step(${float(y[0])}, ${at}.y) * step(${at}.y, ${float(y[1])}) * step(${float(z[0])}, ${at}.z))`;
 
 /** A quad per drop or flake that looks at the camera. All of them come back to where they were after a `round`. */
 const fallVertexShader = /* glsl */ `
 uniform float round;
 uniform vec2 size;
+uniform vec2 most;
 uniform vec2 sway;
 attribute vec4 spot;
 attribute float laps;
 varying vec2 at;
 varying float strength;
+varying vec3 front;
+varying float edge;
+/** Where something in front of a plane is seen on it. */
+vec3 seen(vec3 at, float plane) {
+  return at.z < plane ? at : mix(cameraPosition, at, (cameraPosition.z - plane) / max(.5, cameraPosition.z - at.z));
+}
 void main() {
-  float fall = fract(spot.w + laps * round);
-  float y = mix(${TOP}., spot.z, fall);
-  float x = spot.x + sway.x * (y - spot.z) + sway.y * sin(6.28 * (2. * fall + 7. * spot.w));
-  vec4 view = viewMatrix * vec4(x, y, spot.y, 1.);
+  mat3 turn = mat3(viewMatrix);
+  vec2 lens = vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+  vec3 ahead = vec3(projectionMatrix[2].xy / lens, -1.) * turn;
+  vec3 span = spot.w * vec3(2. / lens + ${float(2 * VIEW.margin)}, 1.);
+  vec3 middle = cameraPosition + ahead * spot.w * .5;
+  vec3 share;
+  share.y = fract(spot.y - laps * round - middle.y / span.y);
+  float y = middle.y + (share.y - .5) * span.y;
+  float swing = sway.y * min(1., spot.w / 90.) * sin(6.2832 * (14. * round + 9. * spot.x));
+  share.xz = fract(spot.xz + vec2(sway.x * y + swing, 0.) / span.xz - middle.xz / span.xz);
+  vec3 place = vec3(middle.x + (share.x - .5) * span.x, y, middle.z + (share.z - .5) * span.z);
+
+  vec4 view = viewMatrix * vec4(place, 1.);
+  float away = -view.z;
   // Not thinner than a pixel of a picture 800 pixels high.
-  vec2 area = max(size, -view.z * .0009);
+  vec2 area = max(min(size * (.7 + .6 * spot.z), most * away), away * .0009);
   view.xy += vec2(position.x * area.x + sway.x * (position.y + .5) * area.y, (position.y + .5) * area.y);
   at = position.xy * 2.;
-  strength = smoothstep(0., .2, fall) * max(.45, size.x / area.x) * (1. - .7 * smoothstep(60., 260., -view.z));
+
+  // At the sides of its box one copy follows the other.
+  vec3 fade = smoothstep(0., .08, min(share, 1. - share));
+  strength = fade.x * fade.y * fade.z * smoothstep(6., 12., away) * clamp(size.x / area.x, .45, 1.);
+  strength *= (1. - .7 * smoothstep(60., 260., away)) * (1. - ${within('place', BARN)} * step(place.z, ${float(BARN.z[1])}));
+
+  vec3 corner = cameraPosition + view.xyz * turn;
+  front = seen(corner, ${float(WORKSHOP.z[1])});
+  // The land is never lower than -1, and only the room below it is open.
+  edge = place.z > 0. ? seen(corner, 0.).y : corner.y + 2.5;
   gl_Position = projectionMatrix * view;
 }`;
 
+// Nothing covers the earth below the edge of the land, or the open side of the workshop.
 const fallFragmentShader = (shape: string) => /* glsl */ `
 uniform vec3 tint;
 uniform float opacity;
 varying vec2 at;
 varying float strength;
+varying vec3 front;
+varying float edge;
 void main() {
-  gl_FragColor = vec4(tint, opacity * strength * ${shape});
+  float free = smoothstep(1., 1.4, edge) * (1. - ${within('front', WORKSHOP)});
+  gl_FragColor = vec4(tint, opacity * strength * free * ${shape});
   #include <colorspace_fragment>
 }`;
 
+/** `most` is the largest size at a distance of 1, `speed` in units per second. */
 const FALLS = {
-  rain: { size: [0.045, 2.1], sway: [0.1, 0], seconds: 40, laps: [20, 27], opacity: 0.42, shape: '(.65 - .35 * at.y)' },
-  snow: { size: [0.3, 0.3], sway: [0.05, 0.9], seconds: 120, laps: [5, 9], opacity: 0.95, shape: 'smoothstep(1., .7, length(at))' },
+  rain: {
+    size: [0.045, 2.1],
+    most: [0.0018, 0.075],
+    sway: [0.1, 0],
+    seconds: 40,
+    speed: [38, 50],
+    opacity: 0.42,
+    shape: '(.65 - .35 * at.y)',
+  },
+  snow: {
+    size: [0.3, 0.3],
+    most: [0.0052, 0.0052],
+    sway: [0.05, 0.9],
+    seconds: 120,
+    speed: [3.2, 5.6],
+    opacity: 0.95,
+    shape: '(1. - smoothstep(.5, 1., length(at)))',
+  },
 } as const;
 
 const FLASH = { first: 2, pause: 5, more: 9, rise: 0.12, fall: 1.1 };
@@ -153,7 +200,8 @@ const FLASH = { first: 2, pause: 5, more: 9, rise: 0.12, fall: 1.1 };
 /** Sheet lightning: one soft light at a time, and a rest of several seconds after it. */
 export function createLightning(random: () => number) {
   const first = () => FLASH.first + random() * FLASH.pause;
-  let wait = first();
+  let wait = 0;
+  let calm = true;
   let age = Infinity;
   let side = 0;
   return {
@@ -163,13 +211,15 @@ export function createLightning(random: () => number) {
     },
     /** The light after `dt` seconds, from 0 to 1. */
     next(dt: number, storm: boolean): number {
-      if (!storm) {
-        age = Infinity;
-        wait = first();
-        return 0;
-      }
       age += dt;
       wait -= dt;
+      if (!storm) {
+        age = Infinity;
+        calm = true;
+        return 0;
+      }
+      if (calm) wait = Math.max(wait, first());
+      calm = false;
       if (wait <= 0) {
         age = 0;
         wait = FLASH.pause + random() * FLASH.more;
@@ -198,23 +248,25 @@ export function buildWeather(k: Kit, tones: SkyTones): Part {
   group.add(cloudbank);
 
   const count = k.small ? DROPS.small : DROPS.full;
+  /** Where in its box each of them is, and how deep the box is. */
   const spots = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   for (let i = 0; i < count; i++) {
-    const x = (hash(i, 61) * 2 - 1) * FIELD.half;
-    const z = FIELD.front - hash(i, 62) ** 1.6 * FIELD.depth;
-    spots.setXYZW(i, x, z, landing(x, z), hash(i, 63));
+    spots.setXYZW(i, hash(i, 61), hash(i, 62), hash(i, 63), DEPTH.min * (DEPTH.max / DEPTH.min) ** hash(i, 65));
   }
   const quad = new PlaneGeometry(1, 1);
 
   const falls = (['rain', 'snow'] as const).map((kind) => {
-    const { size, sway, seconds, laps, opacity, shape } = FALLS[kind];
+    const { size, most, sway, seconds, speed, opacity, shape } = FALLS[kind];
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(quad.index);
     geometry.setAttribute('position', quad.attributes.position);
     geometry.setAttribute('spot', spots);
     // Whole numbers, or everything would jump at the end of a round.
-    const speeds = Float32Array.from({ length: count }, (_, i) => Math.round(mix(laps[0], laps[1], hash(i, 64))));
-    geometry.setAttribute('laps', new InstancedBufferAttribute(speeds, 1));
+    const laps = Float32Array.from({ length: count }, (_, i) => {
+      const box = spots.getW(i) * 2 * (VIEW.half + VIEW.margin);
+      return Math.max(1, Math.round((mix(speed[0], speed[1], hash(i, 64)) * seconds) / box));
+    });
+    geometry.setAttribute('laps', new InstancedBufferAttribute(laps, 1));
     const round = { value: 0 };
     const tint = { value: new Color() };
     const mesh = new Mesh(
@@ -222,7 +274,14 @@ export function buildWeather(k: Kit, tones: SkyTones): Part {
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { round, tint, size: { value: size }, sway: { value: sway }, opacity: { value: opacity } },
+        uniforms: {
+          round,
+          tint,
+          size: { value: size },
+          most: { value: most },
+          sway: { value: sway },
+          opacity: { value: opacity },
+        },
         vertexShader: fallVertexShader,
         fragmentShader: fallFragmentShader(shape),
       })

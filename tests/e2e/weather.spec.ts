@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { createAir } from '../../src/scripts/scene/air';
-import { height } from '../../src/scripts/scene/kit';
+import { hash } from '../../src/scripts/scene/kit';
 import { sceneValues, type SceneValues } from '../../src/scripts/scene/mapping';
-import { createLightning, landing } from '../../src/scripts/scene/weather';
+import { createLightning } from '../../src/scripts/scene/weather';
 import { PREVIEW_PRESETS } from '../../src/scripts/wallpaper/scene';
 
 const FRAME = 1 / 60;
@@ -16,11 +16,16 @@ test.describe('lightning', () => {
   /** When the light starts to rise, in seconds. */
   const flashes = (light: number[]) =>
     light.flatMap((v, i) => (v > (light[i - 1] ?? 0) && (light[i - 1] ?? 0) <= (light[i - 2] ?? 0) ? [i * FRAME] : []));
+  /** The same numbers in every run. */
+  const chance = (seed: number) => {
+    let n = 0;
+    return () => hash(n++, seed);
+  };
 
   for (const [name, random] of [
     ['the shortest pauses', () => 0],
     ['the longest pauses', () => 0.999],
-    ['pauses by chance', Math.random],
+    ['pauses by chance', chance(1)],
   ] as const) {
     test(`flashes at most once in four seconds, with ${name}`, () => {
       const light = watch(random, 600);
@@ -38,6 +43,28 @@ test.describe('lightning', () => {
     const steps = light.slice(1).map((v, i) => Math.abs(v - light[i]));
     expect(Math.max(...steps)).toBeLessThan(0.25);
   });
+
+  for (const [name, calm] of [
+    ['a storm that stops and comes back', [1, 30, 90, 240]],
+    ['a tab that is hidden for a moment, where the storm is gone for a single frame', [0]],
+  ] as const) {
+    test(`flashes at most once in four seconds, with ${name}`, () => {
+      for (const random of [() => 0, chance(2)]) {
+        const lightning = createLightning(random);
+        const light: number[] = [];
+        for (let i = 0; i < 400; i++) {
+          const storm = 30 + Math.floor(330 * hash(i, 3));
+          for (let frame = 0; frame < storm; frame++) light.push(lightning.next(FRAME, true));
+          const pause = calm[i % calm.length];
+          for (let frame = 0; frame < pause; frame++) light.push(lightning.next(FRAME, false));
+          if (!pause) lightning.next(0, false);
+        }
+        const starts = flashes(light);
+        expect(starts.length).toBeGreaterThan(20);
+        starts.slice(1).forEach((at, i) => expect(at - starts[i]).toBeGreaterThan(4));
+      }
+    });
+  }
 
   test('stays away without a storm, and does not come at once with one', () => {
     const lightning = createLightning(() => 0);
@@ -101,26 +128,5 @@ test.describe('the air', () => {
     air.aim(of('day'));
     air.step(1);
     expect(air.now.sun).toBeCloseTo(0.5, 1);
-  });
-});
-
-test.describe('what falls', () => {
-  test('ends on the ground', () => {
-    for (const [x, z] of [[0, -20], [-60, -40], [100, -5]]) expect(landing(x, z)).toBeCloseTo(height(x, z));
-  });
-
-  test('ends on the roofs of the open buildings', () => {
-    for (const x of [33, 40, 47]) for (const z of [-9, -5, -1.5]) expect(landing(x, z), `workshop ${x} ${z}`).toBeGreaterThan(7);
-    for (const x of [62, 68, 74]) expect(landing(x, -11), `barn ${x}`).toBeGreaterThan(5);
-  });
-
-  test('ends in front of the cut before it would cover the earth', () => {
-    // Height and distance of the camera at the places above the ground.
-    for (const [y, z] of [[25, 98], [9, 33], [14, 51], [8, 26], [5.5, 25]]) {
-      for (const front of [1, 5, 10, 14]) {
-        const seen = y + ((landing(0, front) - y) * z) / (z - front);
-        expect(seen, `${front} in front, from ${z}`).toBeGreaterThan(0);
-      }
-    }
   });
 });

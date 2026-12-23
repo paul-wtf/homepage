@@ -56,6 +56,8 @@ export interface Part {
 export type Spot = `project:${string}` | `pane:${string}` | 'terminal';
 export type Accent = Exclude<keyof Accents, 'palette'>;
 export type Triple = [x: number, y: number, z: number];
+/** A part of the space, from and to. */
+export type Zone = Record<'x' | 'y' | 'z', [from: number, to: number]>;
 
 export const SNOW = '#dfe7fb';
 

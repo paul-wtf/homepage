@@ -7,20 +7,22 @@ import {
   MeshPhongMaterial,
   PointLight,
   Quaternion,
+  ShaderChunk,
   Vector3,
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, createPile, darkness, height, mix, moveDots, noise, slab, tube, type Kit, type Part, type Triple } from './kit';
+import { box, createPile, darkness, height, mix, moveDots, noise, slab, tube, type Kit, type Part, type Triple, type Zone } from './kit';
 
 const X = 71;
 const Z = -6;
 const CAR = { at: [-1.5, 0.15, 0], turn: -0.38, scale: 1.28 } as const;
 const FIRE: Triple = [-9.2, 0.1, 1.6];
 const FLAMES = ['#fab387', '#f9e2af', '#fab387', '#f38ba8'];
+const FIRE_ON_CAR = 0.03;
 const SPARKS = 26;
 /** Under its roof nothing falls. */
-export const BARN = { x: [X - 11, X + 5], z: [Z - 13, Z - 3], top: height(X, Z) + 5.2 };
+export const BARN: Zone = { x: [X - 11, X + 5], y: [height(X, Z), height(X, Z) + 5.2], z: [Z - 13, Z - 3] };
 const LYING = Math.PI / 2;
 const BEVEL = { bevelSize: 0.08, bevelThickness: 0.12, bevelSegments: 2 };
 
@@ -74,7 +76,15 @@ export function buildYard(k: Kit): Part {
     return k.shine(group, '#d6ecff', 3.6, 0, x, y, back);
   });
   k.add(group, solid.merge(), k.matte('#fff', { vertexColors: true }));
-  k.add(group, paint.merge(), new MeshPhongMaterial({ color: '#10131f', specular: '#8fa6cc', shininess: 70, flatShading: true }));
+  const lacquer = new MeshPhongMaterial({ color: '#10131f', specular: '#8fa6cc', shininess: 70, flatShading: true });
+  // Its gloss would turn the black car golden in the light of the fire.
+  lacquer.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_begin>',
+      ShaderChunk.lights_fragment_begin.replace(/getPointLightInfo\(.*;/, `$& directLight.color *= ${FIRE_ON_CAR};`)
+    );
+  };
+  k.add(group, paint.merge(), lacquer);
   k.add(group, lights.merge(), k.glow('#fff', { vertexColors: true }));
 
   const fade = k.sheet(8, 128, (g) => {

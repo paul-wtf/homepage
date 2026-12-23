@@ -237,6 +237,20 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
     for (const cb of listeners) cb(labels, rig.position);
   }
 
+  /**
+   * Draws everything once on a single pixel, also what is still invisible. Otherwise the first rain would stop the
+   * picture for a moment: a graphics driver finishes a shader when something is drawn with it, not in `compile`.
+   */
+  function warmUp(): void {
+    const hidden: Object3D[] = [];
+    scene.traverse((object) => void (object.visible || hidden.push(object)));
+    for (const object of hidden) object.visible = true;
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.render(scene, rig.camera);
+    renderer.setViewport(0, 0, width, height);
+    for (const object of hidden) object.visible = false;
+  }
+
   function request(): void {
     if (raf || disposed || document.visibilityState !== 'visible') return;
     raf = requestAnimationFrame(frame);
@@ -388,9 +402,11 @@ export function createScene(canvas: HTMLCanvasElement, input: SceneInput): Scene
       request();
     },
     apply(v) {
+      const first = !values;
       values = v;
       air.aim(v);
       for (const part of parts) part.apply?.(v);
+      if (first) attempt(warmUp);
       collectLabels();
       renderer.shadowMap.needsUpdate = true;
       request();

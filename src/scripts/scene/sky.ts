@@ -31,8 +31,8 @@ const FOG = { near: 110, far: 440 };
 /** The same in thick fog. The lower color then reaches over the mountains, or they would stand out against the sky. */
 const THICK = { near: 45, far: 260, rise: 0.1, fade: 0.4 };
 const MOONLIGHT = new Vector3(120, 105, 60);
-/** How far the shade reaches beyond the text, as shares of the screen. Plain fog would show the end of a short one. */
-const FALL = { x: 0.35, y: 0.1, fog: 0.3 };
+/** How far the shade reaches beyond the text, as shares of the screen. Fog, clouds and snow would show the end of a short one. */
+const FALL = { x: 0.35, y: 0.1, pale: 0.34 };
 const STRENGTH = 0.8;
 /** A little below the luminance at which the accent color of the name and the other lines still have a contrast of 4.5. */
 const BRIGHTEST = { accent: 0.1, ink: 0.15 };
@@ -308,7 +308,7 @@ export function buildSky(k: Kit): Sky {
       shade.tone.value.copy(top).multiplyScalar(0.75);
       shade.limit.value.copy(top).multiplyScalar(1 / luminance(top));
       shade.strength.value = STRENGTH * smooth(0.03, 0.15, luminance(low));
-      shade.fall.value.y = mix(FALL.y, FALL.fog, air.fog);
+      shade.fall.value.y = mix(FALL.y, FALL.pale, Math.max(air.fog, clouds, air.ground));
 
       if (way !== placed) place();
       sunDisc.material.color.set(way < 0.2 || way > 0.8 ? '#ffc49a' : '#fff4d8');

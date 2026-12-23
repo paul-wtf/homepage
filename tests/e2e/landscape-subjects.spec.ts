@@ -71,6 +71,27 @@ test('the camera turns to the car and to the campfire', async ({ page }) => {
   await expect.poll(async () => Math.abs((await spot(page, 'pane:car')).x - car.x)).toBeLessThan(1);
 });
 
+test('the car stays black beside the campfire, which lights the barn and the logs', async ({ page }) => {
+  await prepare(page);
+  const color = async (x: number, y: number, width: number, height: number) => {
+    const shot = await page.screenshot({ clip: { x, y, width, height } });
+    const { channels } = await sharp(shot).removeAlpha().stats();
+    return channels.map(({ mean }) => mean);
+  };
+  for (const time of [NOON, NIGHT]) {
+    await page.clock.setFixedTime(time);
+    await openAt(page, 4);
+    const [red, , blue] = await color(935, 488, 110, 18);
+    expect.soft(red, time).toBeLessThan(30);
+    expect.soft(red - blue, time).toBeLessThan(10);
+  }
+  for (const lit of [await color(835, 410, 60, 60), await color(630, 525, 30, 15)]) {
+    const [red, , blue] = lit;
+    expect(red).toBeGreaterThan(90);
+    expect(red - blue).toBeGreaterThan(20);
+  }
+});
+
 /** The sky would change with the time of day, the server room does not. */
 for (const { viewport, place, clip } of [
   { viewport: DESKTOP, place: 5, clip: { x: 830, y: 420, width: 560, height: 300 } },

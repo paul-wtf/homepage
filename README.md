@@ -169,7 +169,7 @@ pnpm build
 pnpm preview-bundle --status status.json --out /path/to/new-folder
 ```
 
-`status.json` holds an answer of `/api/status`; `tests/fixtures/preview-status.json` is an invented one. The script stops when `dist/_astro` contains a folder, because it copies only files from there. The page in the bundle gets this answer whenever it asks for the status. An answer of `/api/github` can stand in the same file under the key `github`. Without it the release and commit data stay as built.
+`status.json` holds an answer of `/api/status`; `tests/fixtures/preview-status.json` is an invented one. The files of `dist/_astro` end up in `assets/`, because some hosts refuse names that start with an underscore. The script stops when `dist/_astro` contains a folder, as it copies only files from there. The page in the bundle gets this answer whenever it asks for the status. An answer of `/api/github` can stand in the same file under the key `github`. Without it the release and commit data stay as built.
 
 German is `index.html`, English `en.html`. The bundle requests nothing outside its own folder, so album covers are missing. In the terminal, `linkhop` with a link reports that the service cannot be reached. Without one it takes the track from the status file, if one is playing, and prints it with a web link. Links to the feed and the public key lead to `https://paul.wtf`.
 

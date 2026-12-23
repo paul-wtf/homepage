@@ -180,6 +180,14 @@ test('links to files that stay out of the bundle lead to the live site', async (
   }
 });
 
+test('uses no path that the host keeps for itself', async () => {
+  const paths = await readdir(join(dir, 'bundle'), { recursive: true });
+  expect(paths.filter((path) => /(^|\/)[_.]/.test(path))).toEqual([]);
+  for (const path of paths.filter((p) => /\.(html|css|js)$/.test(p))) {
+    expect(await readFile(join(dir, 'bundle', path), 'utf8'), path).not.toContain('_astro/');
+  }
+});
+
 test('holds only what a private page may have', async () => {
   const files = (await readdir(join(dir, 'bundle'), { recursive: true, withFileTypes: true })).filter((f) => f.isFile());
   expect(files.length).toBeLessThanOrEqual(256);

@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+/** In place of _astro: some hosts keep names with an underscore in front for themselves. */
+const ASSETS = 'assets';
 const SITE = 'https://paul.wtf';
 const PAGES = [
   { path: '/', source: 'index.html', file: 'index.html' },
@@ -45,7 +47,7 @@ function answering(answers) {
   window.fetch = async (url, init) => {
     if (Object.hasOwn(answers, url)) return Response.json(answers[url]);
     const { href } = new URL(url, document.baseURI);
-    if (href.startsWith(new URL('_astro/', document.baseURI).href)) return fetch(url, init);
+    if (href.startsWith(new URL('${ASSETS}/', document.baseURI).href)) return fetch(url, init);
     throw new TypeError('the preview does not ask ' + href);
   };
 }</script>`;
@@ -54,13 +56,13 @@ function answering(answers) {
 function fromPage(path) {
   const page = PAGES.find((p) => p.path === path);
   if (page) return page.file;
-  return path.startsWith('/_astro/') ? path.slice(1) : SITE + path;
+  return path.startsWith('/_astro/') ? path.replace('/_astro', ASSETS) : SITE + path;
 }
 
 function toPage(html, icon, script) {
   return html
     .replace('href="/favicon.svg"', `href="data:image/svg+xml,${encodeURIComponent(icon)}"`)
-    .replace(/(?<=\ssrcset=")[^"]+/g, (set) => set.replaceAll('/_astro/', '_astro/'))
+    .replace(/(?<=\ssrcset=")[^"]+/g, (set) => set.replaceAll('/_astro/', `${ASSETS}/`))
     .replace(/(?<=\s(?:href|src)=")\/[^"]*/g, fromPage)
     // The live site refuses to be shown in the frame of a preview.
     .replace(/<a (?=[^>]*href="https:)(?![^>]*target=)/g, '<a target="_blank" rel="noopener" ')
@@ -75,6 +77,7 @@ function toScript(js, name) {
   if (js.includes('__vite__mapDeps') && !helper.test(js)) fail(`${name}: the preload helper of Vite has changed`);
   return js
     .replace(helper, 'function($1){return$2../$2+$1}')
+    .replace(/(?<=[`'"])_astro\//g, `${ASSETS}/`)
     .replace(/([`'"])\/([\w./-]+)\1/g, (found, quote, path) => {
       if (path.startsWith('api/')) return quote + path + quote;
       return existsSync(join(dist, path)) ? `${quote}${SITE}/${path}${quote}` : found;
@@ -103,11 +106,11 @@ for (const entry of await readdir(join(dist, '_astro'), { withFileTypes: true })
   if (entry.isDirectory()) fail(`dist/_astro/${name} is a folder, and the bundle can only hold the files next to it`);
   const convert = name.endsWith('.css') ? toStyle : name.endsWith('.js') ? toScript : null;
   const content = await readFile(join(dist, '_astro', name));
-  files.set(join('_astro', name), convert ? convert(content.toString(), name) : content);
+  files.set(join(ASSETS, name), convert ? convert(content.toString(), name) : content);
 }
 
 try {
-  await mkdir(join(out, '_astro'), { recursive: true });
+  await mkdir(join(out, ASSETS), { recursive: true });
   for (const [name, content] of files) await writeFile(join(out, name), content);
 } catch (e) {
   fail(`cannot write to ${out} (${e.code})`);

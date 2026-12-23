@@ -492,6 +492,51 @@ test('follows the setting for reduced motion while it is open', async ({ page })
   await moves();
 });
 
+declare global {
+  interface Window {
+    sky: number;
+  }
+}
+
+test('no flash stays in the picture when reduced motion is turned on during it', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.setFixedTime(NIGHT);
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+    // The blue of the sky in the upper left corner after each frame. The canvas is empty once the browser has shown it.
+    const real = window.requestAnimationFrame;
+    const pixel = new Uint8Array(4);
+    let last = 0;
+    window.sky = 0;
+    window.requestAnimationFrame = (cb) =>
+      real((now) => {
+        cb(now);
+        const frame = window.__scene?.info.render.frame ?? 0;
+        if (frame === last) return;
+        last = frame;
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-scene-canvas]')!;
+        const gl = canvas.getContext('webgl2')!;
+        gl.readPixels(8, canvas.height - 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        window.sky = pixel[2];
+      });
+  });
+  await page.setViewportSize({ width: 480, height: 400 });
+  await mockStatus(page, status(weather(99)));
+  await open(page);
+  await expect.poll(() => values(page)).toMatchObject({ sky: { storm: true } });
+  const sky = () => page.evaluate(() => window.sky);
+  await prepare(page);
+  await drawn(page);
+  const dark = await sky();
+  for (let i = 0; i < 5; i++) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(sky, { message: 'a flash', intervals: [20], timeout: 15_000 }).toBeGreaterThan(dark + 4);
+    await prepare(page);
+    await drawn(page);
+    expect.soft(await sky(), `switch ${i}`).toBeLessThanOrEqual(dark + 1);
+  }
+});
+
 test('another flavor changes the accents and not the sky', async ({ page }) => {
   await prepare(page);
   await mockStatus(page, status(weather(0)));

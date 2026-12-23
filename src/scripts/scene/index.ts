@@ -128,8 +128,11 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   const ray = new Raycaster();
   const spot = new Vector3();
   const point = { x: 0, y: 0, ahead: false };
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const isStill = () => input.still || reduced.matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Set by the event alone: Chromium drops the event when `matches` is read between the change and it.
+  let reduced = motion.matches;
+  motion.addEventListener('change', ({ matches }) => void (reduced = matches), { signal: events.signal });
+  const isStill = () => input.still || reduced;
   const rig = createRig(isStill);
   const parts: Part[] = [];
   const gaps: number[] = [];
@@ -350,7 +353,7 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   }
 
   function sharpen(): void {
-    renderer.setPixelRatio(Math.max(MIN_RATIO, fullRatio() * pace.quality));
+    renderer.setPixelRatio(Math.max(MIN_RATIO, fullRatio() * (isStill() ? 1 : pace.quality)));
   }
 
   function resize(): void {
@@ -412,13 +415,15 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
     },
     { signal, passive: true }
   );
-  reduced.addEventListener(
+  motion.addEventListener(
     'change',
     () => {
+      if (input.still) return;
       rig.point(0, 0);
       rig.go(scrolled);
       // Long enough for a lightning to end, which would stay in the still picture.
-      if (isStill()) for (const part of parts) part.tick?.(2, rig.position);
+      if (reduced) for (const part of parts) part.tick?.(2, rig.position);
+      refit();
       request();
     },
     { signal }

@@ -260,6 +260,15 @@ test.describe('building', () => {
     await expect(page.locator('[data-project-pane="studyrun"] h3')).toBeVisible();
   });
 
+  test('notices a change of the setting for reduced motion', async ({ page }) => {
+    await openBusy(page);
+    await build(page, 3);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await idleUntil(page, 'on');
+    const before = await frames(page);
+    await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);
+  });
+
   test('ends when the context is lost in between', async ({ page }) => {
     await openBusy(page);
     await build(page, 5);
@@ -510,6 +519,21 @@ test.describe('resolution', () => {
     expect(await ratio(page)).toBeCloseTo(0.8);
     await run(page, Array(160).fill(33.3));
     expect(await ratio(page)).toBe(1);
+  });
+
+  test('is full in the still picture, and goes on from the last step with motion', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 320, height: 300 });
+    await openPaced(page);
+    const size = () => canvas(page).evaluate((c: HTMLCanvasElement) => c.width);
+    const full = await size();
+    await run(page, Array(230).fill(60), true);
+    expect(await ratio(page)).toBe(0.75);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => ratio(page)).toBe(1);
+    expect(await size()).toBe(full);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(() => ratio(page)).toBe(0.75);
   });
 
   test('a new size takes back a step whose effect is not known yet', async ({ page }) => {

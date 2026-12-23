@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       PROJECT_META_FILE: tests/fixtures/project-meta.json
       CHANGELOG_FILE: tests/fixtures/changelog.json

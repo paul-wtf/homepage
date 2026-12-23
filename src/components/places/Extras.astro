@@ -92,5 +92,11 @@ const til = loadTil(lang);
     padding: 22px clamp(12px, 4vw, 64px);
   }
   section { scroll-margin-top: calc(var(--viewport-top) + 1rem); }
-  :global(html.js) .extras { display: none; }
+  @media screen {
+    :global(html.js) .extras { display: none; }
+  }
+  @media print {
+    section { overflow: visible; }
+    li { break-inside: avoid; }
+  }
 </style>

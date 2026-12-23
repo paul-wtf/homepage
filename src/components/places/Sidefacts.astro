@@ -224,6 +224,13 @@ const fox = pax[lang];
   .week-grid .cell[data-level='3'] { background: color-mix(in srgb, var(--teal) 78%, var(--surface0)); }
   .week-grid .cell[data-level='4'] { background: var(--teal); }
   .week-tracks li {
+  @media print {
+    .week-grid {
+      --surface0: #e6e9ef;
+      --teal: #179299;
+      print-color-adjust: exact;
+    }
+  }
     display: flex;
     align-items: baseline;
     justify-content: space-between;

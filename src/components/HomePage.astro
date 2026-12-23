@@ -112,9 +112,7 @@ import Start from './places/Start.astro';
     }
   }
 
-  @media screen {
-    html[data-labels] .houses:not(:focus-within) { display: none; }
-  }
+  html[data-labels] .houses:not(:focus-within) { display: none; }
 
   /* With both edges it keeps to the top of the view, before and after its place in the page. */
   .scene-labels {
@@ -202,9 +200,9 @@ import Start from './places/Start.astro';
   }
   @media (max-width: 480px) {
     .scene-label { max-width: 7rem; }
-    [data-scene-canvas],
   }
   @media (prefers-reduced-motion: reduce) {
+    [data-scene-canvas],
     .scene-label,
     .scene-label.is-reachable,
     .scene-label-line { transition: none; }
@@ -212,7 +210,9 @@ import Start from './places/Start.astro';
 
   @media print {
     #top-nav,
+    #keys,
     .scene-labels,
+    dialog.overlay[open],
     .terminal,
     .wallpaper,
     .zen-frame { display: none; }

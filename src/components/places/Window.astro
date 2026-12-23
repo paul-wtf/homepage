@@ -177,6 +177,17 @@ const t = ui[lang];
   /* Its data can come although the script is missing that shows the pane. */
   html:not(.js) [data-pane='music']:has(.cell) { display: block; }
 
+  @media print {
+    .win :is(.tabs, .houses, .next) { display: none; }
+    .panes > * + * { margin-top: 2rem; }
+    .panes > [hidden='until-found'] {
+      display: block;
+      content-visibility: visible;
+    }
+    .panes :is(img, .cat, .week, .fetch) { break-inside: avoid; }
+    .panes h3 { break-after: avoid; }
+  }
+
   @media (max-width: 860px) {
     .win {
       width: 100%;

@@ -18,10 +18,10 @@ import { createPanes, isListed } from './panes';
 const { launcher: kind, panes: paneNames, paths, places, windows } = ui[lang];
 const CONTACT = PLACES.indexOf('contact');
 
-const panes = createPanes(document);
 // Gone when another module could not be loaded, see Layout.astro. The page works without that one.
 document.documentElement.classList.add('js');
 
+const panes = createPanes(document);
 const nav = createNavigator(document.querySelector<HTMLElement>('#view')!);
 const overlays = createOverlays(nav, entries);
 
@@ -105,14 +105,14 @@ function arrive(place: number): void {
     if (link.dataset.section === id) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
-  for (const win of document.querySelectorAll('[data-win]')) {
-    win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
-  }
-  if (place === CONTACT) revealEmail();
   for (const link of document.querySelectorAll('#top-nav [data-lang]')) {
     const [page] = link.getAttribute('href')!.split('#');
     link.setAttribute('href', place ? `${page}#${id}` : page);
   }
+  for (const win of document.querySelectorAll('[data-win]')) {
+    win.classList.toggle('is-focus', win.closest('[data-place]')?.id === id);
+  }
+  if (place === CONTACT) revealEmail();
   panes.visit(id);
   history.replaceState({ place }, '');
 }
@@ -170,5 +170,6 @@ nav.onChange(tell);
 bindKeys(nav, overlays);
 bindKeyboard();
 nav.onScroll(() => window.dispatchEvent(new Event(MOVE_EVENT)));
+window.addEventListener('beforeprint', revealEmail);
 document.querySelector('#search-open')?.addEventListener('click', overlays.openLauncher);
 bindLandscape(nav, panes, overlays);

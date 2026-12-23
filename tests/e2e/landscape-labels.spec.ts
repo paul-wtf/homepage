@@ -242,11 +242,11 @@ test('Tab comes from the place before to the labels, however fast', async ({ pag
   expect(reached?.trim().split(' ').sort()).toEqual([...NAMES].sort());
 });
 
-test('on paper the project buttons stay', async ({ page }) => {
+test('on paper there are neither labels nor project buttons', async ({ page }) => {
   await openVillage(page);
-  await expect(plain(page)).toBeHidden();
+  await expect(shown(page)).toHaveCount(NAMES.length);
   await page.emulateMedia({ media: 'print' });
-  await expect(plain(page)).toBeVisible();
+  await expect(plain(page)).toBeHidden();
   await expect(page.locator('[data-labels-layer]')).toBeHidden();
 });
 

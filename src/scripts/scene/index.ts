@@ -107,6 +107,8 @@ const SAMPLES = 50;
 const MAX_STEP = 0.05;
 /** How fast light and weather change: most of it within three seconds. */
 const CHANGE = 1;
+/** Without a scroll step for so long the page rests. */
+const REST_MS = 120;
 
 function free(root: Object3D): void {
   root.traverse((object) => {
@@ -145,6 +147,9 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   let text: TextBox | null = null;
   /** The position of the page. The camera comes after it, or jumps from place to place. */
   let scrolled = 0;
+  /** The position of the page in the last frame. */
+  let drawnAt = 0;
+  let resting = 0;
   let raf = 0;
   /** The time of the frame before, 0 after a rest. */
   let last = 0;
@@ -255,6 +260,7 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   function draw(): void {
     sky.haze(rig.extra);
     sky.scroll(scrolled, rig.camera);
+    drawnAt = scrolled;
     renderer.render(scene, rig.camera);
     follow();
     for (const cb of listeners) cb(labels, rig.position);
@@ -456,10 +462,11 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
 
   return {
     position(p) {
-      // The shade behind the text on the start goes along with it, all else waits for the camera.
-      const withText = Math.min(p, scrolled) < 1;
       scrolled = p;
-      if (rig.go(p) || withText) request();
+      clearTimeout(resting);
+      if (rig.go(p) || !isStill()) request();
+      // The shade behind the text on the start. A frame per scroll step would make the page stutter without a GPU.
+      else if (Math.min(p, drawnAt) < 1) resting = window.setTimeout(request, REST_MS);
     },
     lean(target) {
       if (!target || 'project' in target) rig.lean(VILLAGE, target && find(`project:${target.project}`));

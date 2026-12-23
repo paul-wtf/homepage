@@ -776,7 +776,9 @@ test.describe('text on the picture', () => {
         await page.clock.setFixedTime(SKIES[sky]);
         await open(page);
         await page.evaluate(() => document.fonts.ready);
-        for (const part of [0.15, 0.3, 0.45]) await expectReadableAt(page, part, sky);
+        // Back from the next place the camera cuts in the middle, and the text comes into view after that.
+        const back = reducedMotion === 'reduce' ? [1, 0.45, 0.2, 0] : [];
+        for (const part of [0.15, 0.3, 0.45, ...back]) await expectReadableAt(page, part, sky);
       }
     });
   }

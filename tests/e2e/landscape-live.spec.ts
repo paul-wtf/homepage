@@ -443,12 +443,16 @@ test.describe('without a GPU', () => {
 
   test('the page still scrolls smoothly, and the camera cuts', async ({ page }) => {
     await open(page);
-    await page.keyboard.press('1');
-    await expectPlace(page, 1);
-    const before = await drawn(page);
     await page.evaluate(() => {
       const [tops, positions] = [new Set<number>(), new Set<number>()];
-      Object.assign(window, { seen: () => ({ tops: tops.size, positions: [...positions] }) });
+      Object.assign(window, {
+        seen: () => {
+          const seen = { tops: tops.size, positions: [...positions] };
+          tops.clear();
+          positions.clear();
+          return seen;
+        },
+      });
       const look = () => {
         tops.add(document.querySelector('#view')!.scrollTop);
         positions.add(window.__scene!.position);
@@ -456,13 +460,24 @@ test.describe('without a GPU', () => {
       };
       look();
     });
-    await page.keyboard.press('3');
-    await expectPlace(page, 3);
-    await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBe(3);
-    const seen = await page.evaluate(() => (window as unknown as { seen(): { tops: number; positions: number[] } }).seen());
-    expect(seen.tops).toBeGreaterThan(6);
-    expect(seen.positions).toEqual([1, 2, 3]);
-    expect((await drawn(page)) - before).toBeLessThanOrEqual(4);
+    const seen = () => page.evaluate(() => (window as unknown as { seen(): { tops: number; positions: number[] } }).seen());
+    let before = await drawn(page);
+    for (const [key, place, positions] of [
+      ['1', 1, [0, 1]],
+      ['Home', 0, [1, 0]],
+      ['1', 1, [0, 1]],
+      ['3', 3, [1, 2, 3]],
+    ] as const) {
+      await seen();
+      await page.keyboard.press(key);
+      await expectPlace(page, place);
+      const after = await drawn(page);
+      const { tops, positions: all } = await seen();
+      expect(all).toEqual(positions);
+      expect(tops).toBeGreaterThan(6);
+      expect(after - before, `frames to place ${place}`).toBeLessThanOrEqual(3);
+      before = after;
+    }
   });
 
   test('labels stand at their houses', async ({ page }) => {

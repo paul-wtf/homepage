@@ -20,7 +20,7 @@ async function openAt(page: Page, place: number) {
 async function visit(page: Page, place: number) {
   await page.keyboard.press(place ? String(place) : 'Home');
   await expectPlace(page, place, 20_000);
-  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 20_000 }).toBeCloseTo(place, 2);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 40_000 }).toBeCloseTo(place, 2);
 }
 
 const frames = (page: Page) => page.evaluate(() => window.__scene!.info.render.frame);

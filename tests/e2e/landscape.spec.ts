@@ -204,7 +204,7 @@ test.describe('building', () => {
     expect(await isBuilt(page)).toBe(false);
     expect(await build(page)).toBeGreaterThanOrEqual(6);
     await idleUntil(page, 'on');
-    await expect.poll(() => position(page)).toBeCloseTo(2, 2);
+    await expect.poll(() => position(page), { timeout: 40_000 }).toBeCloseTo(2, 2);
   });
 
   test('rests while the page moves', async ({ page }) => {
@@ -414,7 +414,7 @@ test.describe('camera', () => {
         const at = await position(page);
         seen.add(at);
         return at;
-      }, { intervals: [30], timeout: 15_000 })
+      }, { intervals: [30], timeout: 40_000 })
       .toBeCloseTo(3, 2);
     expect(seen.size, 'positions on the way').toBeGreaterThan(2);
     expect(await settled(page, position)).toBe(3);

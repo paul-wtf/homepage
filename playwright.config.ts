@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const SCENE_SPECS = /landscape.*\.spec\.ts/;
+const SCENE_SPECS = /[\\/]landscape[^\\/]*\.spec\.ts$/;
 
 const browser = (...args: string[]) => ({
   launchOptions: { args, executablePath: process.env.BROWSER_BIN || undefined },

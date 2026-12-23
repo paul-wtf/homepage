@@ -499,8 +499,48 @@ test.describe('text on the picture', () => {
               await settle(page);
             }
             expect.soft(await contrast(page, text), `${selector}, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
+            if (!selector.startsWith('.mail')) continue;
+            const plain = await text.evaluate((e) => getComputedStyle(e).color);
+            await text.hover();
+            await expect(text).not.toHaveCSS('color', plain);
+            expect.soft(await contrast(page, text), `${selector} under the pointer, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
+            await page.mouse.move(0, 0);
           }
         }
+      }
+    });
+  }
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`its colors ${reducedMotion === 'reduce' ? 'change at once' : 'fade in with the picture'} under ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.addInitScript(() => {
+        localStorage.setItem('paulwtf:theme', 'latte');
+        const looks: Record<string, string[]> = {};
+        const look = () => {
+          const styles = ['#start h1', '#start h1 em', '#start .tagline', '#contact .mail'].map((s) =>
+            getComputedStyle(document.querySelector(s)!)
+          );
+          return [...styles.map((s) => s.color), styles[3].textShadow];
+        };
+        Object.assign(window, { look, looks });
+        new MutationObserver(() => {
+          const { scene } = document.documentElement.dataset;
+          if (scene) looks[scene] ??= look();
+        }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-scene'] });
+      });
+      await open(page);
+      await page.waitForTimeout(1500);
+      const { looks, last } = await page.evaluate(() => {
+        const { looks, look } = window as unknown as { looks: Record<string, string[]>; look(): string[] };
+        return { looks, last: look() };
+      });
+      const ink = 'rgb(238, 242, 255)';
+      expect(last.slice(0, 4)).toEqual([ink, 'rgb(148, 226, 213)', ink, ink]);
+      for (const [i, value] of last.entries()) {
+        expect(looks.loading[i]).not.toBe(value);
+        if (reducedMotion === 'reduce') expect(looks.on[i]).toBe(value);
+        else expect(looks.on[i]).not.toBe(value);
       }
     });
   }

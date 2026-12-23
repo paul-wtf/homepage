@@ -57,8 +57,23 @@ import Start from './places/Start.astro';
 </style>
 
 <style is:global>
+  /* Only a registered property can fade. */
+  @property --ink {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #cdd6f4;
+  }
+  @property --ink-accent {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #94e2d5;
+  }
+  :root { --fade: 900ms; }
+  @media (prefers-reduced-motion: reduce) {
+    :root { --fade: 0s; }
+  }
+
   [data-scene-canvas] {
-    --fade: 900ms;
     position: fixed;
     top: var(--viewport-top);
     left: var(--frame);
@@ -70,9 +85,6 @@ import Start from './places/Start.astro';
     opacity: 0;
     transition: opacity var(--fade) var(--ease);
   }
-  @media (prefers-reduced-motion: reduce) {
-    [data-scene-canvas] { --fade: 0s; }
-  }
 
   @media screen {
     html:is([data-scene='loading'], [data-scene='on']) [data-scene-canvas] { display: block; }
@@ -80,27 +92,48 @@ import Start from './places/Start.astro';
       [data-scene-canvas] { opacity: 1; }
       .wallpaper {
         visibility: hidden;
-        transition: visibility 0s 900ms;
+        transition: visibility 0s var(--fade);
       }
       .houses:not(:focus-within) { display: none; }
 
-      /* The picture has its own light, whatever the flavor is. The shadow is haze in the color of the sky. */
-      :is(#start, #contact) {
+      /* The picture has its own light, whatever the flavor is. */
+      :is(#start .hello, #contact .mail) {
         --ink: #eef2ff;
         --ink-accent: #94e2d5;
-        --haze: color-mix(in srgb, var(--sky-top), black 60%);
+        transition-property: --ink, --ink-accent, text-shadow;
+        transition-duration: var(--fade);
+        transition-timing-function: var(--ease);
       }
-      #start [data-ink='dark'] {
-        --ink: #0b0b14;
-        --haze: color-mix(in srgb, var(--sky-low), white 45%);
+      #contact .mail { text-shadow: 0 0 0.2em rgb(10 22 32 / 0.85), 0 0.02em 0.5em rgb(10 22 32 / 0.85); }
+      #start .hello {
+        --near: color-mix(in srgb, var(--haze) calc(100% * var(--shade)), transparent);
+        text-shadow: 0 0 0.2em var(--near), 0 0 0.5em var(--near);
       }
-      #start h1 { text-shadow: 0 0 0.1em var(--haze), 0 0 0.2em var(--haze); }
-      #start p {
-        --near: 0 0 0.3em var(--haze);
-        --far: 0 0 0.7em var(--haze);
-        text-shadow: var(--near), var(--near), var(--near), var(--near), var(--far), var(--far), 0 0 1.5em var(--haze);
-      }
-      #contact .mail { text-shadow: 0 0 0.2em rgb(10 22 32 / 0.8), 0 0.02em 0.5em rgb(10 22 32 / 0.8); }
+      #start .hello::before { opacity: calc(0.8 * var(--shade)); }
+    }
+
+    /* Carries the upper color of the sky down over the mountains and the sun behind the text, as haze would. */
+    #start .hello {
+      --haze: color-mix(in srgb, var(--sky-top), black 15%);
+      position: relative;
+      display: grid;
+      justify-items: start;
+      justify-self: stretch;
+      isolation: isolate;
+    }
+    #start .hello::before {
+      --tail: 15cqh;
+      content: '';
+      position: absolute;
+      inset: -70px 0 calc(-1 * var(--tail)) -64px;
+      z-index: -1;
+      background: linear-gradient(100deg, var(--haze) max(30rem, 20vw), transparent max(60rem, 60vw));
+      mask:
+        linear-gradient(transparent, black 30%, black calc(100% - var(--tail)), transparent) intersect,
+        linear-gradient(to left, transparent, black 3rem);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--fade) var(--ease);
     }
   }
 

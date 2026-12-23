@@ -434,8 +434,9 @@ test.describe('contact', () => {
 
   test('shows all contacts, the address the largest', async ({ page }) => {
     await page.goto('/#contact');
-    await expect(page.locator('#contact .label')).toHaveText(['GitHub', 'Discord', 'YouTube', 'GPG']);
-    await expect(page.locator('#contact .value')).toHaveText([
+    const shown = (part: string) => page.locator(`#contact .${part}`).filter({ visible: true });
+    await expect(shown('label')).toHaveText(['GitHub', 'Discord', 'YouTube', 'GPG']);
+    await expect(shown('value')).toHaveText([
       'paul-wtf',
       'paul.wtf',
       '@spotifynutzer',

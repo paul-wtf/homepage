@@ -1,9 +1,6 @@
 ---
 // Die Bar wie in Bar.qml (zen): volle Breite, opakes Mantle, 44px, keine
-// Borders, keine Separatoren. Sections sind nummerierte Workspaces —
-// der aktive bekommt Teal auf Crust (wsActiveBg/wsActiveFg), die Uhr
-// rechts ist Sky (clockColor). Auf schmalen Screens bleiben nur die
-// Workspace-Nummern übrig.
+// Borders, keine Separatoren.
 import LiveWidgets from './live/LiveWidgets.astro';
 import { LANGS, localizedPath, toLang } from '../data/i18n';
 import { PLACES } from '../data/places';
@@ -146,7 +143,6 @@ const t = ui[lang].nav;
   }
   ul a:hover .num { color: var(--subtext0); }
 
-  /* Aktiver Workspace: Teal auf Crust */
   ul a[aria-current='true'] {
     background: var(--teal);
     color: var(--crust);

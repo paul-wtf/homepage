@@ -1,5 +1,5 @@
-// Regenerates src/assets/tidalwave-preview.webp — the dashboard shot used by the
-// featured tidalwave card.
+// Regenerates src/assets/tidalwave-preview.webp — the dashboard shot in the
+// window of the project.
 //
 // tidalwave's public page (tidalwave.paul.wtf) is a "Connect with Last.fm" gate,
 // so a live capture would only show the login. Instead we run the tidalwave

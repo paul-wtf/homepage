@@ -6,7 +6,6 @@ export interface Project {
   stack: string[];
   repoUrl: string;
   liveUrl?: string;
-  featured?: boolean;
 }
 
 export const projects: Project[] = [
@@ -28,8 +27,7 @@ export const projects: Project[] = [
       'RKE2'
     ],
     repoUrl: 'https://github.com/paul-wtf/linkhop',
-    liveUrl: 'https://linkhop.paul.wtf',
-    featured: true
+    liveUrl: 'https://linkhop.paul.wtf'
   },
   {
     name: 'tidalwave',
@@ -48,8 +46,7 @@ export const projects: Project[] = [
       'RKE2'
     ],
     repoUrl: 'https://github.com/paul-wtf/tidalwave',
-    liveUrl: 'https://tidalwave.paul.wtf',
-    featured: true
+    liveUrl: 'https://tidalwave.paul.wtf'
   },
   {
     name: 'studyrun',

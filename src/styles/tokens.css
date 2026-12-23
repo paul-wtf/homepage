@@ -40,8 +40,6 @@
   --ink-accent: var(--teal);
 
   --canvas: var(--crust);
-  --accent: var(--teal);
-  --accent-contrast: var(--crust);
 
   /* Zen-Frame: Mantle-Rahmen um den Viewport, konkave Ecken.
      --viewport-top wird von der Bar auf deren Höhe überschrieben —

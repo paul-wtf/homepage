@@ -186,11 +186,7 @@ function applyChangelog(releases: ReleasePayload[]): void {
   }
 }
 
-let started = false;
-
-export function hydrateGitHub(): void {
-  if (started) return;
-  started = true;
+function hydrateGitHub(): void {
   const ctrl = new AbortController();
   const abort = setTimeout(() => ctrl.abort(), TIMEOUT);
   void fetch(ENDPOINT, { signal: ctrl.signal })

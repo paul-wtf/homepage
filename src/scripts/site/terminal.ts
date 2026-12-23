@@ -482,7 +482,7 @@ async function linkhop(url: string | undefined, status: Status | null): Promise<
   );
 }
 
-export function complete(line: string): { line: string; options: string[] } {
+function complete(line: string): { line: string; options: string[] } {
   const words = line.replace(/^\s+/, '').split(/\s+/);
   const last = words[words.length - 1].toLowerCase();
   const pool =
@@ -505,7 +505,7 @@ export function complete(line: string): { line: string; options: string[] } {
   return { line, options: hits };
 }
 
-export function run(line: string, ctx: TerminalContext): TermOutput | Promise<TermOutput> {
+function run(line: string, ctx: TerminalContext): TermOutput | Promise<TermOutput> {
   const [cmd, ...args] = line.trim().split(/\s+/);
   if (!cmd) return [];
   switch (cmd) {

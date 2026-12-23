@@ -21,7 +21,7 @@ export function uptime(s: number): string {
   return h > 0 ? live.hours(h) : live.minutes(Math.floor(s / 60));
 }
 
-export const celsius = (n: number): string => `${Math.round(n)} °C`;
+const celsius = (n: number): string => `${Math.round(n)} °C`;
 
 export const share = (used: number, total: number): number =>
   total > 0 ? Math.max(0, Math.min(100, Math.round((used / total) * 100))) : 0;

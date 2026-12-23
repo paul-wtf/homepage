@@ -159,8 +159,6 @@ export function createPile() {
   };
 }
 
-export type Pile = ReturnType<typeof createPile>;
-
 /** Sets `at` to the place of a dot. */
 type PlaceDot = (i: number, at: Vector3) => void;
 const dot = new Vector3();

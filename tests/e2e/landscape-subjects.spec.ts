@@ -19,7 +19,7 @@ async function openAt(page: Page, place: number) {
 
 async function visit(page: Page, place: number) {
   await page.keyboard.press(place ? String(place) : 'Home');
-  await expectPlace(page, place);
+  await expectPlace(page, place, 20_000);
   await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 20_000 }).toBeCloseTo(place, 2);
 }
 
@@ -113,6 +113,8 @@ for (const { viewport, place, clip } of [
 }
 
 test('something always moves, but not in a hidden tab and not by itself under reduced motion', async ({ page }) => {
+  // The camera takes about 35 frames to the place, and the CPU draws a large one in up to a second.
+  await page.setViewportSize({ width: 320, height: 300 });
   await openAt(page, 4);
   const before = await frames(page);
   await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);

@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [
     // Without a graphics card the scene is drawn by the CPU, and slows down every test it runs in.
     { name: 'page', testIgnore: SCENE_SPECS, use: browser('--disable-3d-apis') },
-    { name: 'scene', testMatch: SCENE_SPECS, use: browser('--enable-unsafe-swiftshader') },
+    { name: 'scene', testMatch: SCENE_SPECS, timeout: 90_000, use: browser('--enable-unsafe-swiftshader') },
   ],
   webServer: {
     command: process.env.CI

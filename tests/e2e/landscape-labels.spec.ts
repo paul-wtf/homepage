@@ -288,7 +288,6 @@ for (const [width, height, name] of [[1440, 900, 'snapping'], [1000, 500, 'free 
 
 for (const [width, height] of [[390, 844], [1440, 900]]) {
   test(`Tab goes through the page and its labels and leaves it at ${width}x${height}`, async ({ page }) => {
-    test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     await page.goto('/?debug');
     await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });

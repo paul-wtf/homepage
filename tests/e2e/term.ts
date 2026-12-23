@@ -136,8 +136,8 @@ export const restingPlace = (page: Page) =>
       })
   );
 
-export async function expectPlace(page: Page, place: number) {
-  await expect.poll(() => restingPlace(page), { message: `rests at place ${place}` }).toBe(place);
+export async function expectPlace(page: Page, place: number, timeout = 5_000) {
+  await expect.poll(() => restingPlace(page), { message: `rests at place ${place}`, timeout }).toBe(place);
   const links = page.locator('#top-nav [data-section]');
   await expect(page.locator('#top-nav [aria-current]')).toHaveCount(place ? 1 : 0);
   if (place) await expect(links.nth(place - 1)).toHaveAttribute('aria-current', 'true');

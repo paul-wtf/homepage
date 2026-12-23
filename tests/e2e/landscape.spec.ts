@@ -506,7 +506,6 @@ test.describe('resolution', () => {
     }, [gaps, perPixel] as const);
 
   test('goes down in steps while frames take too long, and not below 0.75', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await openPaced(page);
     expect(await ratio(page)).toBe(1);
@@ -517,7 +516,6 @@ test.describe('resolution', () => {
   });
 
   test('comes back when fewer pixels do not make the frames shorter', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await openPaced(page);
     await run(page, Array(60).fill(33.3));
@@ -527,7 +525,6 @@ test.describe('resolution', () => {
   });
 
   test('is full in the still picture, and goes on from the last step with motion', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await openPaced(page);
     const size = () => canvas(page).evaluate((c: HTMLCanvasElement) => c.width);
@@ -542,7 +539,6 @@ test.describe('resolution', () => {
   });
 
   test('a new size takes back a step whose effect is not known yet', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await openPaced(page);
     await run(page, Array(60).fill(40));
@@ -575,7 +571,6 @@ test.describe('resolution', () => {
   });
 
   test('one long frame does not change it', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 320, height: 300 });
     await openPaced(page);
     await run(page, [...Array(20).fill(16), 9000, 700, ...Array(100).fill(16)]);
@@ -745,7 +740,6 @@ test.describe('text on the picture', () => {
 
   for (const [width, height] of [[320, 568], [360, 640]]) {
     test(`is readable under sun and moon in both languages at ${width}x${height}`, async ({ page }) => {
-      test.setTimeout(90_000);
       await page.setViewportSize({ width, height });
       await prepare(page);
       for (const path of ['/', '/en']) {
@@ -767,7 +761,6 @@ test.describe('text on the picture', () => {
 
   for (const [width, height] of [[932, 430], [1280, 600]]) {
     test(`is readable where the name stands on the mountains at ${width}x${height}`, async ({ page }) => {
-      test.setTimeout(60_000);
       await page.setViewportSize({ width, height });
       await prepare(page);
       await page.clock.setFixedTime(SKIES.noon);

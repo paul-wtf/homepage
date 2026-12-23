@@ -169,7 +169,6 @@ test.describe('the preview of the terminal', () => {
   });
 
   test('blends over, except under reduced motion', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 480, height: 600 });
     await mockStatus(page, status(weather(0)));
     await openPaced(page);
@@ -552,7 +551,6 @@ declare global {
 }
 
 test('no flash stays in the picture when reduced motion is turned on during it', async ({ page }) => {
-  test.setTimeout(90_000);
   await page.clock.setFixedTime(NIGHT);
   await page.addInitScript(() => {
     Math.random = () => 0;
@@ -856,7 +854,6 @@ test.describe('text on the picture', () => {
   });
 
   test('is readable in the light of a flash at night', async ({ page }) => {
-    test.setTimeout(60_000);
     await page.clock.setFixedTime(NIGHT);
     // The flash then comes early, and on the side of the text.
     await page.addInitScript(() => (Math.random = () => 0));

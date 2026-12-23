@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,7 @@ let dir: string;
 let server: Server;
 let origin: string;
 let asked: string[] = [];
+let allowed: string | null = POLICY;
 
 test.beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'bundle-'));
@@ -51,7 +53,7 @@ test.beforeAll(async () => {
       const body = await readFile(join(dir, 'bundle', url.slice(FOLDER.length)));
       res.writeHead(200, {
         'Content-Type': TYPES[extname(url)] ?? 'application/octet-stream',
-        'Content-Security-Policy': POLICY,
+        ...(allowed && { 'Content-Security-Policy': allowed }),
         'Access-Control-Allow-Origin': '*',
       });
       res.end(body);
@@ -66,7 +68,10 @@ test.afterAll(async () => {
   server?.close();
   await rm(dir, { recursive: true, force: true });
 });
-test.beforeEach(() => void (asked = []));
+test.beforeEach(() => {
+  asked = [];
+  allowed = POLICY;
+});
 
 const bundle = (page: Page) => page.frameLocator('iframe');
 
@@ -126,15 +131,38 @@ test('switches the language inside the folder and back', async ({ page }) => {
   expect(found).toEqual([]);
 });
 
-test('linkhop says that it cannot be reached', async ({ page }) => {
+for (const policy of [POLICY, null]) {
+  test(`linkhop says that it cannot be reached, ${policy ? 'with' : 'without'} a policy of the host`, async ({ page }) => {
+    allowed = policy;
+    await page.route('https://**', (route) => route.abort());
+    const found = strays(page);
+    await open(page);
+    const frame = bundle(page);
+    await frame.locator('#top-nav .brand').click();
+    await page.keyboard.press('t');
+    await expect(frame.locator('.term input')).toBeFocused();
+    await page.keyboard.type('linkhop https://tidal.com/track/1');
+    await page.keyboard.press('Enter');
+    await expect(frame.locator('.term-row.is-err')).toHaveText('linkhop: nicht erreichbar');
+    expect(found).toEqual([]);
+  });
+}
+
+test('answers no address but its own, and still fetches its files', async ({ page }) => {
+  allowed = null;
+  await page.route('https://**', (route) => route.abort());
+  const found = strays(page);
   await open(page);
-  const frame = bundle(page);
-  await frame.locator('#top-nav .brand').click();
-  await page.keyboard.press('t');
-  await expect(frame.locator('.term input')).toBeFocused();
-  await page.keyboard.type('linkhop https://tidal.com/track/1');
-  await page.keyboard.press('Enter');
-  await expect(frame.locator('.term-row.is-err')).toHaveText('linkhop: nicht erreichbar');
+  const answers = await bundle(page).locator('html').evaluate(() => {
+    const file = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!.href;
+    return Promise.all(
+      [file, 'api/status', 'api/other', '/api/status', 'https://paul.wtf/'].map((url) =>
+        fetch(url).then((res) => res.status, (e: Error) => e.name)
+      )
+    );
+  });
+  expect(answers).toEqual([200, 200, 'TypeError', 'TypeError', 'TypeError']);
+  expect(found).toEqual([]);
 });
 
 test('links to files that stay out of the bundle lead to the live site', async () => {
@@ -158,4 +186,34 @@ test('holds only what a private page may have', async () => {
 test('refuses a full folder and a file without a status', async () => {
   await expect(make(join(dir, 'bundle'))).rejects.toThrow('is not empty');
   await expect(make(join(dir, 'other'), 'package.json')).rejects.toThrow('no answer of /api/status');
+});
+
+test('names the path it cannot use, without a stack trace', async () => {
+  const file = join(dir, 'broken.json');
+  await writeFile(file, '{');
+  const missing = join(dir, 'missing.json');
+  const other = join(dir, 'other');
+  for (const [path, out, status] of [
+    [file, other, file],
+    [missing, other, missing],
+    [file, file, FIXTURE],
+  ]) {
+    const { stderr } = await make(out, status).catch((e: { stderr: string }) => e);
+    expect(stderr).toContain(path);
+    expect(stderr.trim().split('\n')).toHaveLength(1);
+  }
+});
+
+test('leaves nothing behind when the preload helper has changed', async () => {
+  const site = join(dir, 'site');
+  await mkdir(join(site, 'dist/_astro'), { recursive: true });
+  await mkdir(join(site, 'dist/en'));
+  await mkdir(join(site, 'scripts'));
+  await copyFile('scripts/preview-bundle.mjs', join(site, 'scripts/preview-bundle.mjs'));
+  for (const name of ['index.html', 'en/index.html', 'favicon.svg']) await writeFile(join(site, 'dist', name), '');
+  await writeFile(join(site, 'dist/_astro/page.js'), 'const __vite__mapDeps = 0;');
+  const out = join(site, 'bundle');
+  const script = join(site, 'scripts/preview-bundle.mjs');
+  await expect(run('node', [script, '--status', FIXTURE, '--out', out])).rejects.toThrow('preload helper of Vite');
+  expect(existsSync(out)).toBe(false);
 });

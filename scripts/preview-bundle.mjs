@@ -5,7 +5,7 @@
 // status.json is an answer of /api/status. An answer of /api/github can stand
 // in it under the key "github"; without one the page keeps what the build knew.
 
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,13 @@ function fail(message) {
 }
 
 async function readStatus(file) {
-  // The covers lie on other hosts, which the preview must not ask.
-  const answer = JSON.parse(await readFile(file, 'utf8'), (key, value) => (key === 'image' ? null : value));
+  let answer;
+  try {
+    // The covers lie on other hosts, which the preview must not ask.
+    answer = JSON.parse(await readFile(file, 'utf8'), (key, value) => (key === 'image' ? null : value));
+  } catch (e) {
+    fail(e instanceof SyntaxError ? `${file} is no JSON` : `cannot read ${file} (${e.code})`);
+  }
   if (!answer?.generated_at) fail(`${file} is no answer of /api/status`);
   const { github = {}, ...status } = answer;
   return { 'api/status': status, 'api/github': github };
@@ -37,8 +42,12 @@ function answering(answers) {
   return `<script>{
   const answers = ${data};
   const { fetch } = window;
-  window.fetch = (url, init) =>
-    Object.hasOwn(answers, url) ? Promise.resolve(Response.json(answers[url])) : fetch(url, init);
+  window.fetch = async (url, init) => {
+    if (Object.hasOwn(answers, url)) return Response.json(answers[url]);
+    const { href } = new URL(url, document.baseURI);
+    if (href.startsWith(new URL('_astro/', document.baseURI).href)) return fetch(url, init);
+    throw new TypeError('the preview does not ask ' + href);
+  };
 }</script>`;
 }
 
@@ -78,21 +87,27 @@ if (!existsSync(join(dist, 'index.html'))) fail('dist/ is missing, build the sit
 
 const out = resolve(values.out);
 const script = answering(await readStatus(values.status));
-await mkdir(out, { recursive: true });
-if ((await readdir(out)).length) fail(`${out} is not empty`);
+try {
+  if ((await readdir(out)).length) fail(`${out} is not empty`);
+} catch (e) {
+  if (e.code !== 'ENOENT') fail(`cannot write to ${out} (${e.code})`);
+}
 
+const files = new Map();
 const icon = await readFile(join(dist, 'favicon.svg'), 'utf8');
 for (const { source, file } of PAGES) {
-  await writeFile(join(out, file), toPage(await readFile(join(dist, source), 'utf8'), icon, script));
+  files.set(file, toPage(await readFile(join(dist, source), 'utf8'), icon, script));
 }
-
-await cp(join(dist, '_astro'), join(out, '_astro'), { recursive: true });
-const assets = await readdir(join(out, '_astro'));
-for (const name of assets) {
+for (const name of await readdir(join(dist, '_astro'))) {
   const convert = name.endsWith('.css') ? toStyle : name.endsWith('.js') ? toScript : null;
-  if (!convert) continue;
-  const file = join(out, '_astro', name);
-  await writeFile(file, convert(await readFile(file, 'utf8'), name));
+  const content = await readFile(join(dist, '_astro', name));
+  files.set(join('_astro', name), convert ? convert(content.toString(), name) : content);
 }
 
-console.log(`Wrote ${PAGES.length + assets.length} files to ${out}`);
+try {
+  await mkdir(join(out, '_astro'), { recursive: true });
+  for (const [name, content] of files) await writeFile(join(out, name), content);
+} catch (e) {
+  fail(`cannot write to ${out} (${e.code})`);
+}
+console.log(`Wrote ${files.size} files to ${out}`);

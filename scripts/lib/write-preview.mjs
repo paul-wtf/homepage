@@ -33,8 +33,9 @@ async function differs(oldFile, next) {
 }
 
 export async function writePreview(png, out) {
-  const webp = await sharp(png).webp({ quality: 82 }).toBuffer();
-  if (!(await differs(out, webp))) return false;
-  await writeFile(out, webp);
+  const image = sharp(png);
+  const next = await (out.endsWith('.png') ? image.png({ compressionLevel: 9 }) : image.webp({ quality: 82 })).toBuffer();
+  if (!(await differs(out, next))) return false;
+  await writeFile(out, next);
   return true;
 }

@@ -35,6 +35,13 @@ test.describe('writePreview', () => {
     expect((await sharp(out).metadata()).format).toBe('webp');
   });
 
+  test('writes a PNG where the name says so', async () => {
+    const file = join(dir, 'og-image.png');
+    expect(await writePreview(await png(base), file)).toBe(true);
+    expect((await sharp(file).metadata()).format).toBe('png');
+    expect(await writePreview(await png(base), file)).toBe(false);
+  });
+
   test('keeps the file when the same picture comes again', async () => {
     await writePreview(await png(base), out);
     const before = await readFile(out);

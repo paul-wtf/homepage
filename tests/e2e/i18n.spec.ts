@@ -1,4 +1,6 @@
+import { stat } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { mockStatus, openTerminal, prepare, run, status } from './term';
 import { LANGS, localizedPath } from '../../src/data/i18n';
 import * as about from '../../src/data/about';
@@ -93,6 +95,14 @@ test.describe('language routing', () => {
     expect(image.headers()['content-type']).toBe('image/png');
     await expect(page).toHaveTitle('Paul Reitmayer');
     expect(await head(page, 'meta[name="description"]', 'content')).toContain('Personal homepage of Paul Reitmayer');
+  });
+
+  test('the social pictures have the size that chats expect', async () => {
+    for (const file of ['public/og-image.png', 'public/og-image-en.png']) {
+      const { format, width, height } = await sharp(file).metadata();
+      expect({ format, width, height }).toEqual({ format: 'png', width: 1200, height: 630 });
+      expect((await stat(file)).size).toBeLessThan(600_000);
+    }
   });
 
   test('both pages name each other as alternates', async ({ page }) => {

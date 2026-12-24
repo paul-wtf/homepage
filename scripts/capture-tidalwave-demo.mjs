@@ -144,6 +144,7 @@ try {
         username: 'paul',
         is_admin: true,
         timezone: 'Europe/Berlin',
+        tidal_user_id: '1',
         disconnected: false,
         last_synced_at: NOW.toISOString(),
         last_played_at: recent[0].played_at

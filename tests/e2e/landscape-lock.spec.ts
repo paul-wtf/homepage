@@ -16,7 +16,7 @@ const frames = (page: Page) => page.evaluate(() => window.__scene!.info.render.f
 async function open(page: Page, place: number, time: string) {
   await page.clock.setFixedTime(time);
   await page.goto(`/?debug#${PLACES[place]}`);
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
   await expectPlace(page, place);
 }
 
@@ -70,7 +70,7 @@ test('nothing is drawn behind the lock screen, and the picture goes on after it'
   await page.setViewportSize({ width: 960, height: 640 });
   await open(page, 1, NOON);
   const start = await frames(page);
-  await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(start + 5);
+  await expect.poll(() => frames(page)).toBeGreaterThan(start + 5);
   await lockScreen(page);
   const locked = await frames(page);
   await page.waitForTimeout(800);
@@ -84,7 +84,7 @@ test('nothing is drawn behind the lock screen, and the picture goes on after it'
   expect(await frames(page)).toBe(resized);
 
   await page.keyboard.press('x');
-  await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(resized + 5);
+  await expect.poll(() => frames(page)).toBeGreaterThan(resized + 5);
 });
 
 test('a scene that gets ready behind the lock screen shows after it', async ({ page }) => {
@@ -97,12 +97,12 @@ test('a scene that gets ready behind the lock screen shows after it', async ({ p
     await route.fulfill({ response });
   });
   await page.goto('/?debug');
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'loading', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'loading');
   await lockScreen(page);
   arrive();
-  await expect.poll(() => page.evaluate(() => '__scene' in window), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => '__scene' in window)).toBe(true);
   await page.waitForTimeout(1500);
   await expect(page.locator('html')).toHaveAttribute('data-scene', 'loading');
   await page.keyboard.press('x');
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
 });

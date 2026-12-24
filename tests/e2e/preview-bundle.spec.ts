@@ -89,7 +89,7 @@ function strays(page: Page): string[] {
 
 async function open(page: Page) {
   await page.goto(origin);
-  await expect(bundle(page).locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(bundle(page).locator('html')).toHaveAttribute('data-scene', 'on');
 }
 
 test('shows the page with the status from the file, and never leaves its folder', async ({ page }) => {
@@ -128,7 +128,7 @@ test('switches the language inside the folder and back, at the same place', asyn
     await frame.locator(`.langs [data-lang="${lang}"]`).click();
     await expect(frame.locator('html')).toHaveAttribute('lang', lang);
     await expect(frame.locator('#top-nav [aria-current]')).toHaveAttribute('data-section', 'setup');
-    await expect(frame.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+    await expect(frame.locator('html')).toHaveAttribute('data-scene', 'on');
     await expect(frame.locator('[data-live="weather"]')).toContainText('-3°');
   }
   expect(found).toEqual([]);

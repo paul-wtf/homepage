@@ -26,10 +26,10 @@ export async function openPaced(page: Page, path = '/?debug') {
     };
   });
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'loading', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'loading');
   // Not waitForFunction, which waits for the frames replaced above.
   await expect
-    .poll(() => page.evaluate(() => (window.frame(16), document.documentElement.dataset.scene)), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => (window.frame(16), document.documentElement.dataset.scene)))
     .toBe('on');
   await page.evaluate(() => window.frame(16));
 }

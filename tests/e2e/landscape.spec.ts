@@ -34,7 +34,7 @@ const frames = (page: Page) => page.evaluate(() => window.__scene!.info.render.f
 
 async function open(page: Page, path = '/?debug') {
   await page.goto(path);
-  await expect(html(page)).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(html(page)).toHaveAttribute('data-scene', 'on');
 }
 
 /** The value once it stayed the same for a while. */
@@ -45,7 +45,7 @@ async function settled(page: Page, read: (page: Page) => Promise<number>) {
       const before = last;
       last = await read(page);
       return last === before;
-    }, { intervals: [400], timeout: 20_000 })
+    }, { intervals: [400] })
     .toBe(true);
   return last;
 }
@@ -177,7 +177,7 @@ test.describe('building', () => {
   }
   const idleUntil = (page: Page, state: string) =>
     expect
-      .poll(() => page.evaluate(() => (window.idle(), document.documentElement.dataset.scene)), { intervals: [5], timeout: 20_000 })
+      .poll(() => page.evaluate(() => (window.idle(), document.documentElement.dataset.scene)), { intervals: [5] })
       .toBe(state);
   const isBuilt = (page: Page) => page.evaluate(() => !!window.__scene);
 
@@ -190,7 +190,7 @@ test.describe('building', () => {
           steps += await page.evaluate(() => window.idle());
           return steps >= most || (await isBuilt(page));
         },
-        { intervals: [5], timeout: 20_000 }
+        { intervals: [5] }
       )
       .toBe(true);
     return steps;
@@ -204,7 +204,7 @@ test.describe('building', () => {
     expect(await isBuilt(page)).toBe(false);
     expect(await build(page)).toBeGreaterThanOrEqual(6);
     await idleUntil(page, 'on');
-    await expect.poll(() => position(page), { timeout: 40_000 }).toBeCloseTo(2, 2);
+    await expect.poll(() => position(page)).toBeCloseTo(2, 2);
   });
 
   test('rests while the page moves', async ({ page }) => {
@@ -270,7 +270,7 @@ test.describe('building', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await idleUntil(page, 'on');
     const before = await frames(page);
-    await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);
+    await expect.poll(() => frames(page)).toBeGreaterThan(before + 5);
   });
 
   test('ends when the context is lost in between', async ({ page }) => {
@@ -414,7 +414,7 @@ test.describe('camera', () => {
         const at = await position(page);
         seen.add(at);
         return at;
-      }, { intervals: [30], timeout: 40_000 })
+      }, { intervals: [30] })
       .toBeCloseTo(3, 2);
     expect(seen.size, 'positions on the way').toBeGreaterThan(2);
     expect(await settled(page, position)).toBe(3);
@@ -431,7 +431,7 @@ test.describe('camera', () => {
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-scene'] });
     });
     await page.reload();
-    await expect(html(page)).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+    await expect(html(page)).toHaveAttribute('data-scene', 'on');
     expect(Number(await page.evaluate(() => sessionStorage.getItem('first')))).toBeCloseTo(4, 2);
     expect(await position(page)).toBeCloseTo(4, 2);
   });

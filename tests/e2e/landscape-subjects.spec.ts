@@ -13,14 +13,14 @@ test.beforeEach(async ({ page }) => mockStatus(page));
 
 async function openAt(page: Page, place: number) {
   await page.goto('/?debug');
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
   await visit(page, place);
 }
 
 async function visit(page: Page, place: number) {
   await page.keyboard.press(place ? String(place) : 'Home');
   await expectPlace(page, place, 20_000);
-  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 40_000 }).toBeCloseTo(place, 2);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBeCloseTo(place, 2);
 }
 
 const frames = (page: Page) => page.evaluate(() => window.__scene!.info.render.frame);
@@ -117,7 +117,7 @@ test('something always moves, but not in a hidden tab and not by itself under re
   await page.setViewportSize({ width: 320, height: 300 });
   await openAt(page, 4);
   const before = await frames(page);
-  await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);
+  await expect.poll(() => frames(page)).toBeGreaterThan(before + 5);
   const hide = (hidden: boolean) =>
     page.evaluate((h) => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
@@ -128,7 +128,7 @@ test('something always moves, but not in a hidden tab and not by itself under re
   await page.waitForTimeout(600);
   expect(await frames(page)).toBe(hidden);
   await hide(false);
-  await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(hidden + 5);
+  await expect.poll(() => frames(page)).toBeGreaterThan(hidden + 5);
 
   await prepare(page);
   await openAt(page, 4);

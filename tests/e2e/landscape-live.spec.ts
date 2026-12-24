@@ -31,13 +31,13 @@ const settle = (page: Page) =>
 
 async function open(page: Page, path = '/?debug') {
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
 }
 
 async function visit(page: Page, place: number) {
   await page.keyboard.press(place ? String(place) : 'Home');
   await expectPlace(page, place);
-  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 40_000 }).toBeCloseTo(place, 2);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBeCloseTo(place, 2);
   await settle(page);
 }
 
@@ -388,7 +388,7 @@ async function drawn(page: Page): Promise<number> {
       const before = last;
       last = await frames(page);
       return last === before;
-    }, { intervals: [400], timeout: 20_000 })
+    }, { intervals: [400] })
     .toBe(true);
   return last;
 }
@@ -535,7 +535,7 @@ test('follows the setting for reduced motion while it is open', async ({ page })
   await open(page);
   const moves = async () => {
     const before = await frames(page);
-    await expect.poll(() => frames(page), { timeout: 15_000 }).toBeGreaterThan(before + 5);
+    await expect.poll(() => frames(page)).toBeGreaterThan(before + 5);
   };
   await moves();
   await prepare(page);
@@ -586,7 +586,7 @@ test('no flash stays in the picture when reduced motion is turned on during it',
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect.poll(sky, { message: 'a flash', intervals: [20], timeout: 60_000 }).toBeGreaterThan(dark + 20);
     await prepare(page);
-    await expect.poll(sky, { message: `switch ${i}`, timeout: 15_000 }).toBeLessThan(dark + 10);
+    await expect.poll(sky, { message: `switch ${i}` }).toBeLessThan(dark + 10);
   }
 });
 

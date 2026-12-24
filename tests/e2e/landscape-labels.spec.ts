@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 
 async function openVillage(page: Page, path = '/?debug') {
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
   await page.keyboard.press('2');
   await expectPlace(page, 2);
 }
@@ -223,10 +223,10 @@ test('the bar and the contacts keep their names', async ({ page }) => {
 test('Tab comes from the place before to the labels, however fast', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?debug');
-  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
   await page.keyboard.press('1');
   await expectPlace(page, 1);
-  await expect.poll(() => page.evaluate(() => window.__scene!.position), { timeout: 40_000 }).toBeCloseTo(1, 1);
+  await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBeCloseTo(1, 1);
   await page.locator('#about a').last().focus();
   await page.evaluate(() => {
     const { dataset } = document.documentElement;
@@ -290,7 +290,7 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
   test(`Tab goes through the page and its labels and leaves it at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/?debug');
-    await expect(page.locator('html')).toHaveAttribute('data-scene', 'on', { timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-scene', 'on');
     const stops = await walk(page);
     const reached = stops.filter(({ what }) => what.startsWith('project:')).map(({ what }) => what.slice(8));
     expect(reached).toEqual(NAMES);

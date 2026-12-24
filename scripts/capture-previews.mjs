@@ -24,7 +24,8 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 2,
-    colorScheme: 'dark'
+    colorScheme: 'dark',
+    locale: 'de-DE'
   });
 
   for (const { name, url } of targets) {

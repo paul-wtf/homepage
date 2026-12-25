@@ -30,7 +30,7 @@ spec:
               app.kubernetes.io/name: homepage
       containers:
         - name: homepage
-          image: ghcr.io/paul-wtf/homepage:v0.5.0
+          image: ghcr.io/paul-wtf/homepage:v0.5.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

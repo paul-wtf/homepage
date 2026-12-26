@@ -19,7 +19,7 @@ async function openAt(page: Page, place: number) {
 
 async function visit(page: Page, place: number) {
   await page.keyboard.press(place ? String(place) : 'Home');
-  await expectPlace(page, place, 20_000);
+  await expectPlace(page, place);
   await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBeCloseTo(place, 2);
 }
 

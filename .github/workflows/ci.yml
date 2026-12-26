@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     env:
       PROJECT_META_FILE: tests/fixtures/project-meta.json
       CHANGELOG_FILE: tests/fixtures/changelog.json
@@ -28,8 +28,40 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm astro check
       - run: pnpm build
+
+  e2e:
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Sharding both projects together puts every slow scene test in the last shard.
+        include:
+          - { project: page, shard: 1/1 }
+          - { project: scene, shard: 1/3 }
+          - { project: scene, shard: 2/3 }
+          - { project: scene, shard: 3/3 }
+    env:
+      PROJECT_META_FILE: tests/fixtures/project-meta.json
+      CHANGELOG_FILE: tests/fixtures/changelog.json
+      TIL_FILE: tests/fixtures/til.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }} --fully-parallel --reporter=list
 
   api:
     runs-on: ubuntu-latest

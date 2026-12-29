@@ -25,21 +25,21 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
-    "@playwright/test": "~1.61.1",
+    "@playwright/test": "~1.66.0",
     "@types/three": "0.188.0",
-    "playwright": "~1.61.1"
+    "playwright": "~1.66.0"
   },
   "pnpm": {
     "overrides": {
       "fast-uri@<3.1.9": "3.1.9",
-      "js-yaml@>=4.0.0 <4.3.0": "4.3.0",
-      "svgo@>=4.0.0 <4.0.2": "4.0.2",
-      "esbuild@>=0.27.3 <0.28.1": "0.28.1",
-      "yaml@>=2.0.0 <2.8.3": "2.8.4",
+      "js-yaml@>=4.0.0 <4.3.0": "4.3.3",
+      "svgo@>=4.0.0 <4.0.2": "4.1.0",
+      "esbuild@>=0.27.3 <0.28.1": "0.28.2",
+      "yaml@>=2.0.0 <2.8.3": "2.9.1",
       "css-select@^6.0.0": "7.0.0",
       "css-what@<8.1.0": "8.1.0",
       "domutils@<4.1.0": "4.1.2"
     }
   },
-  "packageManager": "pnpm@9.12.0"
+  "packageManager": "pnpm@9.15.9"
 }

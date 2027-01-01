@@ -189,3 +189,30 @@ test.describe('sceneValues preview', () => {
     expect(sceneValues(null, [], NOON, { scene, moon: 0 }).moon).toBe(0);
   });
 });
+
+test.describe('sceneValues grade', () => {
+  const projects = [{ name: 'alpha', live: true }];
+  const preset = (name: keyof typeof PREVIEW_PRESETS, grade: 0 | 1) =>
+    sceneValues(null, [], NOON, { scene: PREVIEW_PRESETS[name] }, grade);
+
+  test('is 0 unless asked for', () => {
+    const v = values(null);
+    expect(v.grade).toBe(0);
+    expect(v).toEqual(sceneValues(null, [], NOON, null, 0));
+  });
+
+  test('1 changes the light and leaves sky, racks and houses alone', () => {
+    const s = weather({ code: 63 });
+    const color = sceneValues(s, projects, NOON, null, 0);
+    const grey = sceneValues(s, projects, NOON, null, 1);
+    expect(grey.grade).toBe(1);
+    expect(grey.light).toMatchObject({ top: '#3c3c3c' });
+    for (const part of ['sky', 'racks', 'houses'] as const) expect(grey[part], part).toEqual(color[part]);
+  });
+
+  test('also holds for the presets', () => {
+    expect(preset('night', 1).light).toMatchObject({ top: '#050505' });
+    expect(preset('golden', 1).light).toMatchObject({ low: '#6e4a36' });
+    expect(preset('golden', 0).light).toMatchObject({ low: '#ee9474' });
+  });
+});

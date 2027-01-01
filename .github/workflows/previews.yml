@@ -27,13 +27,13 @@ jobs:
           path: tidalwave
           persist-credentials: false
 
-      # Node 24 still ships corepack, which picks the pnpm version each of the
-      # two repos names in its package.json.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
 
-      - run: corepack enable
+      # Corepack picks the pnpm version each of the two repos names in its
+      # package.json. Node no longer ships it since version 25.
+      - run: npm install -g corepack@latest && corepack enable
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium

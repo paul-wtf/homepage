@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.29
 
 # ---------- Stage 1: build ----------
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
+RUN npm install -g corepack@latest && corepack enable
 
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile

@@ -20,7 +20,12 @@ async function open(page: Page, place: number, time: string) {
   await expectPlace(page, place);
 }
 
-for (const [flavor, name, time] of [['mocha', 'noon', NOON], ['latte', 'night', NIGHT]] as const) {
+for (const [flavor, name, time] of [
+  ['black-metal', 'noon', NOON],
+  ['black-metal', 'night', NIGHT],
+  ['mocha', 'noon', NOON],
+  ['latte', 'night', NIGHT],
+] as const) {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     test(`the lock screen is readable in ${flavor} at ${name} at ${width}x${height}`, async ({ page }) => {
       test.setTimeout(120_000);

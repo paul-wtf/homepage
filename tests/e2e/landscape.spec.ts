@@ -706,11 +706,11 @@ test.describe('text on the picture', () => {
 
   for (const viewport of [DESKTOP, PHONE, { width: 1280, height: 720 }]) {
     test(`is readable at every time of day at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(270_000);
       await page.setViewportSize(viewport);
       await prepare(page);
       for (const [name, time] of Object.entries(TIMES)) {
-        for (const flavor of ['mocha', 'latte']) {
+        for (const flavor of ['black-metal', 'mocha', 'latte']) {
           await page.clock.setFixedTime(time);
           await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
           await open(page, '/#contact');
@@ -727,10 +727,13 @@ test.describe('text on the picture', () => {
             if (!selector.startsWith('.mail')) continue;
             const plain = await text.evaluate((e) => getComputedStyle(e).color);
             await text.hover();
-            await expect(text).not.toHaveCSS('color', plain);
+            if (flavor === 'black-metal') await expect(page.locator('#contact .mail')).toHaveCSS('text-decoration-line', 'underline');
+            else await expect(text).not.toHaveCSS('color', plain);
             expect.soft(await contrast(page, text), `${selector} under the pointer, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
             await page.mouse.move(0, 0);
           }
+          // Only the hash would change otherwise, and the page would keep its theme.
+          await page.goto('about:blank');
         }
       }
     });
@@ -764,6 +767,22 @@ test.describe('text on the picture', () => {
       await page.setViewportSize({ width, height });
       await prepare(page);
       await page.clock.setFixedTime(SKIES.noon);
+      await open(page);
+      await page.evaluate(() => document.fonts.ready);
+      await settle(page);
+      for (const selector of START) {
+        const text = page.locator(`#start ${selector}`);
+        if (await text.isVisible()) expect.soft(await contrast(page, text), selector).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  for (const [width, height] of [[932, 430], [1280, 600]]) {
+    test(`is readable in front of snowy mountains at sunset at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await prepare(page);
+      await mockStatus(page, status({ weather: { temp_c: -3, code: 0, is_day: true, wind_kmh: 5, snow_cm: 30 } }));
+      await page.clock.setFixedTime(TIMES.sunset);
       await open(page);
       await page.evaluate(() => document.fonts.ready);
       await settle(page);

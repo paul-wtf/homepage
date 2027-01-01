@@ -1,6 +1,7 @@
 import { projects } from '../../src/data/projects';
 import { ui } from '../../src/data/ui';
 import type { Spot } from '../../src/scripts/scene/kit';
+import { FLAVORS } from '../../src/scripts/theme';
 import { test, expect, type Page } from './accelerated';
 import { expectBarNames, expectContactNames, expectSearchName } from './names';
 import { walk } from './tab-walk';
@@ -391,7 +392,7 @@ test('labels have a background of their own that keeps them readable', async ({ 
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   await openVillage(page);
-  for (const flavor of ['latte', 'frappe', 'macchiato', 'mocha']) {
+  for (const flavor of FLAVORS) {
     await page.evaluate((f) => (document.documentElement.dataset.theme = f), flavor);
     for (const name of NAMES.slice(0, 2)) {
       await label(page, name).hover();

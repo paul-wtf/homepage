@@ -59,7 +59,8 @@ export function buildYard(k: Kit): Part {
     .premultiply(corner);
   const paint = createPile();
   const lights = createPile();
-  for (const { base } of [solid, paint, lights]) base.copy(drive);
+  const rear = createPile();
+  for (const { base } of [solid, paint, lights, rear]) base.copy(drive);
   paint.put(slab([[-2.45, 0.38], [2.4, 0.38], [2.5, 0.72], [2.35, 0.98], [1.15, 1.1], [-2.1, 1.16], [-2.5, 1]], 1.75, BEVEL), '#fff');
   paint.put(slab([[0.42, 1.58], [0.28, 1.68], [-0.72, 1.72], [-1.05, 1.56]], 1.3, BEVEL), '#fff');
   solid.put(slab([[1.2, 1.08], [0.3, 1.62], [-0.75, 1.66], [-2.05, 1.14]], 1.35, BEVEL), '#10131f');
@@ -73,7 +74,7 @@ export function buildYard(k: Kit): Part {
   const beams: BufferGeometry[] = [];
   const lamps = [-0.62, 0.62].map((z) => {
     lights.put(box(0.08, 0.13, 0.42), '#eaf6ff', [2.55, 0.8, z]);
-    lights.put(box(0.08, 0.1, 0.5), '#f38ba8', [-2.6, 0.95, z]);
+    rear.put(box(0.08, 0.1, 0.5), '#fff', [-2.6, 0.95, z]);
     beams.push(new ConeGeometry(1.5, 9, 18, 1, true).rotateZ(LYING).translate(7.1, 0.75, z).applyMatrix4(drive));
     const { x, y, z: back } = new Vector3(2.7, 0.8, z).applyMatrix4(drive);
     return k.shine(group, '#d6ecff', 3.6, 0, x, y, back);
@@ -89,6 +90,7 @@ export function buildYard(k: Kit): Part {
   };
   k.add(group, paint.merge(), lacquer);
   k.add(group, lights.merge(), k.glow('#fff', { vertexColors: true }));
+  k.add(group, rear.merge(), k.ember(k.glow('#f38ba8')));
 
   const fade = k.sheet(8, 128, (g) => {
     const away = g.createLinearGradient(0, 0, 0, 128);
@@ -112,7 +114,8 @@ export function buildYard(k: Kit): Part {
   const flames = FLAMES.map((color, i) => {
     const cone = new ConeGeometry(0.42 - i * 0.05, 1.6 - i * 0.15, 6).translate(0, 0.8, 0);
     const x = (i % 2 ? 0.24 : -0.24) * (i > 1 ? 1 : 0.5);
-    return k.add(group, cone, k.glow(color), hearth[0] + x, hearth[1] + 0.2, hearth[2] + (i - 1.5) * 0.14);
+    const glow = k.glow(color);
+    return k.add(group, cone, i % 2 ? k.ember(glow) : glow, hearth[0] + x, hearth[1] + 0.2, hearth[2] + (i - 1.5) * 0.14);
   });
   const blaze = k.shine(group, '#fab387', 10, 0.45, hearth[0], hearth[1] + 1, hearth[2] + 0.6);
   const light = new PointLight('#ff9d5c', 0, 22);

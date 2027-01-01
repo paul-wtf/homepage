@@ -34,8 +34,14 @@ const MOONLIGHT = new Vector3(120, 105, 60);
 /** How far the shade reaches beyond the text, as shares of the screen. Fog, clouds and snow would show the end of a short one. */
 const FALL = { x: 0.35, y: 0.1, pale: 0.34 };
 const STRENGTH = 0.8;
-/** A little below the luminance at which the accent color of the name and the other lines still have a contrast of 4.5. */
-const BRIGHTEST = { accent: 0.1, ink: 0.15 };
+/** At grade 0 and at grade 1. */
+const GRADED = {
+  /** A little below the luminance at which the accent color of the name and the other lines still have a contrast of 4.5. */
+  brightest: [new Vector2(0.1, 0.15), new Vector2(0.075, 0.075)],
+  bolt: [new Vector3(0.045, 0.05, 0.08), new Vector3(0.05, 0.05, 0.05)],
+  /** The tint of light that comes through clouds. */
+  overcast: [new Vector3(0.86, 1, 1.32), new Vector3(1, 1, 1)],
+} as const;
 const CRATERS = [[-70, -60, 62], [40, -100, 38], [80, 10, 54], [-20, 70, 46], [-120, 60, 30], [60, 130, 34], [10, -10, 26]];
 
 // Without the translation the sky stays around the camera.
@@ -56,8 +62,9 @@ uniform vec3 top;
 uniform vec3 low;
 uniform vec2 rise;
 uniform vec4 flash;
+uniform vec3 bolt;
 vec3 flashAt(vec3 to) {
-  return flash.w * smoothstep(.55, 1., dot(to, normalize(flash.xyz))) * vec3(.045, .05, .08);
+  return flash.w * smoothstep(.55, 1., dot(to, normalize(flash.xyz))) * bolt;
 }
 vec3 skyAt(vec3 to) {
   return mix(low, top, smoothstep(rise.x, rise.y, to.y)) + flashAt(to);
@@ -86,6 +93,7 @@ uniform vec3 limit;
 uniform vec2 end;
 uniform vec2 fall;
 uniform vec2 gap;
+uniform vec2 brightest;
 uniform float strength;
 varying vec2 at;
 void main() {
@@ -96,6 +104,17 @@ void main() {
   gl_FragColor = ${result};
 }`;
 
+/** In the grey landscape a soft light would stand in rings on the sky, as all three channels step at the same place. */
+function soften({ material }: Sprite): void {
+  // In the alpha, since the color is cut off at 0 and 1 before it is added.
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <colorspace_fragment>',
+      `$&\ngl_FragColor.a += toneMappingExposure * ${dither('53.1274, 31.871')} / max(gl_FragColor.g, .1);`
+    );
+  };
+}
+
 export interface SkyTones {
   top: { value: Color };
   low: { value: Color };
@@ -103,6 +122,8 @@ export interface SkyTones {
   rise: { value: Vector2 };
   /** The direction of the lightning, and its light in `w`. */
   flash: { value: Vector4 };
+  /** The color of the lightning. */
+  bolt: { value: Vector3 };
 }
 
 export interface Sky extends Part {
@@ -150,6 +171,7 @@ export function buildSky(k: Kit): Sky {
     low: { value: low },
     rise: { value: new Vector2() },
     flash: { value: new Vector4(0, 0, -1, 0) },
+    bolt: { value: new Vector3() },
   };
 
   const dome = new Mesh(
@@ -183,6 +205,7 @@ export function buildSky(k: Kit): Sky {
   const sunGlow = k.shine(sun, '#f9e2af', 280, 0.5, 0, 0, 0);
   const sunDisc = k.shine(sun, '#fff4d8', 74, 1, 0, 0, 1);
   group.add(sun);
+  for (const glow of [moonGlow, sunGlow]) soften(glow);
 
   const shade = {
     tone: { value: new Color() },
@@ -190,6 +213,8 @@ export function buildSky(k: Kit): Sky {
     end: { value: new Vector2() },
     fall: { value: new Vector2(FALL.x, FALL.y) },
     gap: { value: new Vector2() },
+    /** For the name and for what is below it. */
+    brightest: { value: new Vector2() },
     strength: { value: 0 },
   };
   const screen = new PlaneGeometry(2, 2);
@@ -218,7 +243,7 @@ export function buildSky(k: Kit): Sky {
   // Takes only what is still too bright, wherever the text stands and whatever is behind it.
   const cap = cover(
     shadeFragmentShader(
-      `limit * mix(${BRIGHTEST.accent}, ${BRIGHTEST.ink}, below)`,
+      'limit * mix(brightest.x, brightest.y, below)',
       `vec4(mix(vec3(1.), gl_FragColor.rgb, behind) + ${dither('26.6512, 47.913')}, 1.)`
     ),
     { blending: CustomBlending, blendEquation: MinEquation }
@@ -249,6 +274,7 @@ export function buildSky(k: Kit): Sky {
   const spot = new Vector3();
   const daylight = new Vector3();
   const grey = new Color();
+  const overcast = new Vector3();
   /** Where the light came from when the shadows were drawn. */
   const cast = new Vector3();
 
@@ -264,7 +290,7 @@ export function buildSky(k: Kit): Sky {
   /** Clouds take the color out of the light and some of its strength. */
   function dull(color: Color, share: number, strength: number): void {
     const gray = luminance(color);
-    grey.setRGB(gray * 0.86, gray, gray * 1.32);
+    grey.setRGB(gray * overcast.x, gray * overcast.y, gray * overcast.z);
     color.lerp(grey, 0.72 * share).multiplyScalar(mix(1, strength, share));
   }
 
@@ -291,6 +317,9 @@ export function buildSky(k: Kit): Sky {
       now = air;
       const { clouds, sun: way } = air;
       const strength = 1 - 0.16 * air.rain - 0.2 * air.storm;
+      overcast.lerpVectors(...GRADED.overcast, air.grade);
+      tones.bolt.value.lerpVectors(...GRADED.bolt, air.grade);
+      shade.brightest.value.lerpVectors(...GRADED.brightest, air.grade);
       dull(top.copy(air.top), clouds, 0.9 * strength);
       // Fog is behind the text too, and less bright it needs less shade there.
       dull(low.copy(air.low), clouds, mix(0.78, 0.6, air.fog) * strength);
@@ -306,7 +335,7 @@ export function buildSky(k: Kit): Sky {
 
       // The accent color of the name needs a little more than the sky at noon gives.
       shade.tone.value.copy(top).multiplyScalar(0.75);
-      shade.limit.value.copy(top).multiplyScalar(1 / luminance(top));
+      shade.limit.value.copy(top).multiplyScalar(1 / Math.max(luminance(top), 1e-4));
       shade.strength.value = STRENGTH * smooth(0.03, 0.15, luminance(low));
       shade.fall.value.y = mix(FALL.y, FALL.pale, Math.max(air.fog, clouds, air.ground));
 

@@ -1,6 +1,7 @@
 import { Raycaster, Scene, Texture, Vector2, Vector3, WebGLRenderer, type Material, type Object3D, type WebGLInfo } from 'three';
 import { createAir } from './air';
 import { createRig, VILLAGE, YARD } from './camera';
+import { installGrade } from './grade';
 import { createKit, type Anchor, type Kit, type Part, type Spot } from './kit';
 import type { SceneValues } from './mapping';
 import type { TextBox } from './orbit';
@@ -48,6 +49,8 @@ type FrameListener = (labels: Label[], position: number) => void;
 
 export type Hit = { kind: 'project'; name: string } | { kind: 'terminal' } | null;
 export type Accents = Record<'teal' | 'yellow' | 'red' | 'green' | 'sky', string> & {
+  /** For flames and rear lights, null keeps their own colors. */
+  ember: string | null;
   /** The colors on the monitor in the workshop. */
   palette: string[];
 };
@@ -182,6 +185,7 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
   }
 
   async function build() {
+    installGrade(renderer);
     await pause();
     const k = (kit = createKit(Math.min(innerWidth, innerHeight) < 600));
     const sky = buildSky(k);
@@ -259,6 +263,7 @@ export async function createScene(canvas: HTMLCanvasElement, input: SceneInput, 
 
   function change(share: number): void {
     if (!air.step(share)) return;
+    renderer.toneMappingExposure = air.now.grade;
     for (const part of parts) part.air?.(air.now);
     if (sky.turned()) renderer.shadowMap.needsUpdate = true;
   }

@@ -746,18 +746,32 @@ test.describe('the flavor', () => {
     expect(alone / (GLOW.width * GLOW.height)).toBeGreaterThan(0.08);
   });
 
-  test('the campfire burns orange', async ({ page }) => {
-    await page.clock.setFixedTime(NIGHT);
+  test('the whole campfire burns orange in Black Metal, and has its pale flames back in Mocha', async ({ page }) => {
     await open(page);
     await visit(page, 4);
     const { x, y } = await spot(page, 'pane:pax');
-    const rgb = await pixels(page, { x: x - 60, y: y - 60, width: 120, height: 120 });
-    let orange = 0;
-    for (let i = 0; i < rgb.length; i += 3) {
-      const [r, g, b] = rgb.subarray(i, i + 3);
-      if (r > 180 && r > 1.4 * g && g > b) orange++;
-    }
-    expect(orange).toBeGreaterThanOrEqual(30);
+    const fire = async () => {
+      const rgb = await pixels(page, { x: Math.round(x) - 15, y: Math.round(y) - 20, width: 55, height: 90 });
+      const seen = { orange: 0, pale: 0, yellow: 0 };
+      for (let i = 0; i < rgb.length; i += 3) {
+        const [r, g, b] = rgb.subarray(i, i + 3);
+        if (r <= 180) continue;
+        seen[b < 0.6 * r ? 'orange' : 'pale']++;
+        if (g > 0.9 * r) seen.yellow++;
+      }
+      return seen;
+    };
+    const before = await fire();
+    expect(before.orange).toBeGreaterThan(1000);
+    expect(before.pale).toBeLessThan(100);
+    await set(page, 'mocha');
+    await settle(page);
+    const mocha = await fire();
+    expect(mocha.pale).toBeGreaterThan(500);
+    expect(mocha.yellow).toBeGreaterThan(180);
+    await set(page, 'black-metal');
+    await settle(page);
+    expect(await fire()).toEqual(before);
   });
 });
 

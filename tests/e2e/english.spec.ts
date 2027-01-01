@@ -215,7 +215,7 @@ test.describe('english overlays', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'frappe');
     await expect(term(page)).toContainText('Flavor: frappe');
     await run(page, 'theme neon');
-    await expect(term(page)).toContainText('theme: neon: unknown flavor (latte, frappe, macchiato, mocha)');
+    await expect(term(page)).toContainText('theme: neon: unknown flavor (black-metal, latte, frappe, macchiato, mocha)');
     await expect(page.locator('[data-terminal-close]')).toHaveAttribute('aria-label', 'Close the terminal');
   });
 });
@@ -236,7 +236,7 @@ test.describe('english terminal', () => {
       'cat <file>      print a file',
       'open <project>  open a project in a new tab',
       'man paul        the manual',
-      'theme <flavor>  switch the Catppuccin flavor',
+      'theme <flavor>  switch the color scheme',
       'exit            close the window',
       'Tab completes commands and file names.',
       'go <place>      jump to a place',

@@ -7,7 +7,7 @@ test.describe('404', () => {
     const box = page.locator('main .window');
     await expect(box.locator('.line').first()).toHaveText('paul@paul.wtf ~> /gibt/es-nicht');
     await expect(box.locator('.err')).toHaveText('fish: Unknown command: /gibt/es-nicht');
-    await expect(box.locator('.err')).toHaveCSS('color', 'rgb(243, 139, 168)');
+    await expect(box.locator('.err')).toHaveCSS('color', 'rgb(231, 138, 83)');
     await expect(box).toContainText('404');
     await expect(page.locator('h1')).toContainText('404');
     await expect(box.locator('a[href="/"]')).toHaveText('Zur Startseite →');

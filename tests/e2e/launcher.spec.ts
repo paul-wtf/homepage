@@ -58,12 +58,12 @@ test.describe('launcher', () => {
     expect(r.w).toBe(600);
     expect(r.x + r.w / 2).toBeCloseTo(700, 0);
     expect(r.y + r.h / 2).toBeCloseTo(450, 0);
-    await expect(box).toHaveCSS('background-color', 'rgb(24, 24, 37)');
+    await expect(box).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     await expect(box).toHaveCSS('border-radius', '20px');
     await expect(box).toHaveCSS('border-top-width', '0px');
     await expect(selected(page)).toHaveCount(1);
-    await expect(selected(page)).toHaveCSS('background-color', 'rgb(148, 226, 213)');
-    await expect(selected(page)).toHaveCSS('color', 'rgb(17, 17, 27)');
+    await expect(selected(page)).toHaveCSS('background-color', 'rgb(193, 193, 193)');
+    await expect(selected(page)).toHaveCSS('color', 'rgb(0, 0, 0)');
     await expect(launcher(page)).toHaveCSS('animation-name', 'none');
   });
 
@@ -81,6 +81,7 @@ test.describe('launcher', () => {
       'Eddy~/sidefacts/katzen/eddyfenster',
       'Tastenkürzel~/keybindsfenster',
       'GitHub~/kontakt/githubkontakt',
+      'theme black-metalBathorytheme',
       'theme latteCatppuccintheme',
       'sperrenaktion',
     ]) {

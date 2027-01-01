@@ -41,7 +41,7 @@ test.describe('cluster in the homelab window', () => {
     await expect(rows.nth(2).locator('.up')).toHaveText('up 2 Tage');
     await expect(rows.nth(0).locator('.amount')).toHaveText('154 GB / 528 GB');
     await expect(rows.nth(0).locator('.dot')).toHaveAttribute('data-ready', 'true');
-    await expect(rows.nth(0).locator('.dot')).toHaveCSS('background-color', 'rgb(166, 227, 161)');
+    await expect(rows.nth(0).locator('.dot')).toHaveCSS('background-color', 'rgb(111, 153, 153)');
     await expect(rows.nth(0).locator('.track')).toHaveAttribute('aria-label', 'Speicher von node-a: 154 GB von 528 GB belegt');
     const bars = await rows.locator('.bar').evaluateAll((els) => els.map((e) => (e as HTMLElement).style.width));
     expect(bars).toEqual(['29%', '56%', '73%']);

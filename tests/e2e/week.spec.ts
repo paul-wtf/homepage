@@ -38,7 +38,7 @@ test.describe('week in the music pane', () => {
     const cells = w.locator('[data-week-grid] .cell');
     await expect(cells).toHaveCount(168);
     await expect(cells.nth(2 * 24 + 21)).toHaveAttribute('data-level', '4');
-    await expect(cells.nth(2 * 24 + 21)).toHaveCSS('background-color', 'rgb(148, 226, 213)');
+    await expect(cells.nth(2 * 24 + 21)).toHaveCSS('background-color', 'rgb(193, 193, 193)');
     await expect(cells.nth(5 * 24 + 14)).toHaveAttribute('data-level', '2');
     await expect(cells.nth(0)).toHaveAttribute('data-level', '0');
     const track = w.locator('[data-week-tracks] a');

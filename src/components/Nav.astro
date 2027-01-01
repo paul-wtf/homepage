@@ -44,7 +44,7 @@ const t = ui[lang].nav;
           <button
             type="button"
             role="menuitemradio"
-            aria-checked={f === 'mocha' ? 'true' : 'false'}
+            aria-checked={f === FLAVORS[0] ? 'true' : 'false'}
             data-flavor={f}
           >
             <span class="dot" data-swatch={f} aria-hidden="true"></span>
@@ -271,6 +271,7 @@ const t = ui[lang].nav;
     border-radius: 50%;
     flex-shrink: 0;
   }
+  .theme-menu .dot[data-swatch='black-metal'] { background: #121212; box-shadow: inset 0 0 0 1.5px #e78a53; }
   .theme-menu .dot[data-swatch='latte'] { background: #eff1f5; box-shadow: inset 0 0 0 1.5px #179299; }
   .theme-menu .dot[data-swatch='frappe'] { background: #303446; box-shadow: inset 0 0 0 1.5px #81c8be; }
   .theme-menu .dot[data-swatch='macchiato'] { background: #24273a; box-shadow: inset 0 0 0 1.5px #8bd5ca; }

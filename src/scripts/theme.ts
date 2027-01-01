@@ -1,9 +1,11 @@
-export const FLAVORS = ['latte', 'frappe', 'macchiato', 'mocha'] as const;
+export const FLAVORS = ['black-metal', 'latte', 'frappe', 'macchiato', 'mocha'] as const;
 export type Flavor = (typeof FLAVORS)[number];
+/** 1 for the theme that takes the color out of the landscape. */
+export const gradeOf = (flavor: Flavor): 0 | 1 => (flavor === 'black-metal' ? 1 : 0);
 
 export const THEME_EVENT = 'paulwtf:theme';
 const KEY = 'paulwtf:theme';
-const DEFAULT: Flavor = 'mocha';
+const DEFAULT: Flavor = 'black-metal';
 
 export const isFlavor = (value: unknown): value is Flavor => FLAVORS.includes(value as Flavor);
 

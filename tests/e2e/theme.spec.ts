@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import * as theme from '../../src/scripts/theme';
 import { openTerminal, prepare, run, selected, showLauncher } from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
@@ -14,12 +15,39 @@ test.describe('theme', () => {
     await prepare(page);
   });
 
-  test('mocha is the default and theme alone prints it', async ({ page }) => {
+  test('black-metal is the default and theme alone prints it', async ({ page }) => {
     await openTerminal(page);
     await expect(html(page)).not.toHaveAttribute('data-theme');
-    expect(await token(page, '--base')).toBe('#1e1e2e');
+    expect(await token(page, '--base')).toBe('#121212');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#000000');
     await run(page, 'theme');
-    await expect(term(page).locator('.term-row').last()).toHaveText('mocha');
+    await expect(term(page).locator('.term-row').last()).toHaveText('black-metal');
+  });
+
+  test('only black-metal takes the color out of the landscape', () => {
+    expect(theme.FLAVORS.map(theme.gradeOf)).toEqual([1, 0, 0, 0, 0]);
+  });
+
+  test('a stored mocha stays mocha', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('paulwtf:theme', 'mocha'));
+    for (const path of ['/', '/nope']) {
+      await page.goto(path);
+      await expect(html(page)).toHaveAttribute('data-theme', 'mocha');
+      await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 17, 27)');
+      expect(await token(page, '--base')).toBe('#1e1e2e');
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#181825');
+    }
+  });
+
+  test('the dark Catppuccin flavors keep their shadow and hills', async ({ page }) => {
+    await openTerminal(page);
+    for (const flavor of ['frappe', 'macchiato', 'mocha']) {
+      await run(page, `theme ${flavor}`);
+      // Computed, because the build rewrites the colors inside a custom property.
+      await expect(page.locator('[data-terminal]'), flavor).toHaveCSS('box-shadow', /rgba\(0, 0, 0, 0\.55\) 0px 10px 30px -12px$/);
+    }
+    const hills = await Promise.all([1, 2, 3, 4].map((i) => token(page, `--hill-${i}`)));
+    expect(hills).toEqual(['#1c2030', '#181d29', '#131622', '#0d0d15']);
   });
 
   test('theme latte restyles the whole page and is stored', async ({ page }) => {
@@ -32,7 +60,7 @@ test.describe('theme', () => {
     await expect(term(page).locator('.term-row').last()).toHaveCSS('color', 'rgb(64, 160, 43)');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e6e9ef');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
-    await expect(page.locator('[data-wallpaper] .hill-1')).not.toHaveCSS('fill', 'rgb(28, 32, 48)');
+    await expect(page.locator('[data-wallpaper] .hill-1')).not.toHaveCSS('fill', 'rgb(26, 26, 26)');
     expect(await stored(page)).toBe('latte');
     await run(page, 'theme');
     await expect(term(page).locator('.term-row').last()).toHaveText('latte');
@@ -67,15 +95,15 @@ test.describe('theme', () => {
     await expect(page.locator('main .window')).toHaveCSS('background-color', 'rgb(36, 39, 58)');
   });
 
-  test('theme mocha goes back to the default', async ({ page }) => {
+  test('going back to black-metal removes the attribute', async ({ page }) => {
     await openTerminal(page);
     await run(page, 'theme latte');
     await expect(html(page)).toHaveAttribute('data-theme', 'latte');
-    await run(page, 'theme mocha');
+    await run(page, 'theme black-metal');
     await expect(html(page)).not.toHaveAttribute('data-theme');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 17, 27)');
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#181825');
-    expect(await stored(page)).toBe('mocha');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#000(000)?$/);
+    expect(await stored(page)).toBe('black-metal');
     await page.reload();
     await expect(html(page)).not.toHaveAttribute('data-theme');
   });
@@ -84,7 +112,7 @@ test.describe('theme', () => {
     await openTerminal(page);
     await run(page, 'theme neon');
     await expect(term(page).locator('.term-row.is-err').last()).toHaveText(
-      'theme: neon: unbekannter Flavor (latte, frappe, macchiato, mocha)'
+      'theme: neon: unbekannter Flavor (black-metal, latte, frappe, macchiato, mocha)'
     );
     await expect(html(page)).not.toHaveAttribute('data-theme');
     expect(await stored(page)).toBeNull();
@@ -95,7 +123,7 @@ test.describe('theme', () => {
     await openTerminal(page);
     await expect(html(page)).not.toHaveAttribute('data-theme');
     await run(page, 'theme');
-    await expect(term(page).locator('.term-row').last()).toHaveText('mocha');
+    await expect(term(page).locator('.term-row').last()).toHaveText('black-metal');
   });
 
   test('works when localStorage throws', async ({ page }) => {
@@ -118,6 +146,7 @@ test.describe('theme', () => {
     await openTerminal(page);
     await run(page, 'help');
     await expect(term(page)).toContainText('theme <flavor>');
+    await expect(term(page)).toContainText('Farbschema wechseln');
     await page.keyboard.type('theme la');
     await page.keyboard.press('Tab');
     await expect(page.locator('.term input')).toHaveValue('theme latte ');
@@ -132,13 +161,13 @@ test.describe('theme', () => {
     await expect(menu).toBeHidden();
     await toggle.click();
     await expect(menu).toBeVisible();
-    await expect(menu.locator('[data-flavor="mocha"]')).toHaveAttribute('aria-checked', 'true');
-    await menu.locator('[data-flavor="latte"]').click();
+    await expect(menu.locator('[data-flavor="black-metal"]')).toHaveAttribute('aria-checked', 'true');
+    await menu.locator('[data-flavor="mocha"]').click();
     await expect(menu).toBeHidden();
-    await expect(html(page)).toHaveAttribute('data-theme', 'latte');
-    expect(await stored(page)).toBe('latte');
+    await expect(html(page)).toHaveAttribute('data-theme', 'mocha');
+    expect(await stored(page)).toBe('mocha');
     await page.reload();
-    await expect(html(page)).toHaveAttribute('data-theme', 'latte');
+    await expect(html(page)).toHaveAttribute('data-theme', 'mocha');
   });
 
   test('launcher switches flavor directly without opening a terminal', async ({ page }) => {

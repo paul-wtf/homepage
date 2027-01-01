@@ -5,7 +5,7 @@ import LiveWidgets from './live/LiveWidgets.astro';
 import { LANGS, localizedPath, toLang } from '../data/i18n';
 import { PLACES } from '../data/places';
 import { ui } from '../data/ui';
-import { FLAVORS } from '../scripts/theme';
+import { DEFAULT, FLAVORS } from '../scripts/theme';
 
 const lang = toLang(Astro.currentLocale);
 const t = ui[lang].nav;
@@ -44,7 +44,7 @@ const t = ui[lang].nav;
           <button
             type="button"
             role="menuitemradio"
-            aria-checked={f === FLAVORS[0] ? 'true' : 'false'}
+            aria-checked={f === DEFAULT ? 'true' : 'false'}
             data-flavor={f}
           >
             <span class="dot" data-swatch={f} aria-hidden="true"></span>

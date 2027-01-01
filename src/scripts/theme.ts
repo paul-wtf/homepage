@@ -5,7 +5,7 @@ export const gradeOf = (flavor: Flavor): 0 | 1 => (flavor === 'black-metal' ? 1 
 
 export const THEME_EVENT = 'paulwtf:theme';
 const KEY = 'paulwtf:theme';
-const DEFAULT: Flavor = 'black-metal';
+export const DEFAULT: Flavor = 'black-metal';
 
 export const isFlavor = (value: unknown): value is Flavor => FLAVORS.includes(value as Flavor);
 

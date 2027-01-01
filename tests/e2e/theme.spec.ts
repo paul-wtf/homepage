@@ -39,6 +39,11 @@ test.describe('theme', () => {
     }
   });
 
+  test('black-metal has a ring where the others have a shadow', async ({ page }) => {
+    await openTerminal(page);
+    await expect(page.locator('[data-terminal]')).toHaveCSS('box-shadow', /rgb\(34, 34, 34\) 0px 0px 0px 1px$/);
+  });
+
   test('the dark Catppuccin flavors keep their shadow and hills', async ({ page }) => {
     await openTerminal(page);
     for (const flavor of ['frappe', 'macchiato', 'mocha']) {

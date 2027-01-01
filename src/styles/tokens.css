@@ -21,8 +21,7 @@
   --subtext1: #aaaaaa;
   --subtext0: #999999;
 
-  /* Farbdisziplin: Teal ist DER Akzent. Sky nur für die Uhr,
-     Rot nur für Kritisches, Grün nur für positiven Status. */
+  /* --teal is the one accent, --red marks what is critical and --green a good state. */
   --teal:  #c1c1c1;
   --sky:   #c1c1c1;
   --red:   #e78a53;

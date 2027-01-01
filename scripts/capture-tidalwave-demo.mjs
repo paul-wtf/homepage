@@ -1,7 +1,7 @@
 // Regenerates src/assets/tidalwave-preview.webp — the dashboard shot in the
 // window of the project.
 //
-// tidalwave's public page (tidalwave.paul.wtf) is a "Connect with Last.fm" gate,
+// tidalwave's public page (tidalwave.paul.wtf) is a sign-in page,
 // so a live capture would only show the login. Instead we run the tidalwave
 // frontend locally and mock its stats API (exactly how the app is exercised
 // "without a backend"), which renders a fully populated dashboard with the

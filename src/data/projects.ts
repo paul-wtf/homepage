@@ -18,8 +18,7 @@ export const projects: Project[] = [
     stack: [
       'SvelteKit',
       'TypeScript',
-      'FastAPI',
-      'Python',
+      'Go',
       'Postgres',
       'Redis',
       'Docker',
@@ -32,14 +31,13 @@ export const projects: Project[] = [
   {
     name: 'tidalwave',
     description: {
-      de: 'Self-hosted Hörstatistik für Tidal. Da Tidal keine History-API bietet, läuft tidalwave über Last.fm: pollt user.getRecentTracks und aggregiert Top-Artists/Tracks/Alben, Listening-Clock und Scrobble-Verlauf in Postgres. Die Insights-Seite zeigt Streaks, Rekorde, eine Heatmap, Entdeckungen und „An diesem Tag“. Multi-User von Tag eins, mit optionalen Read-only-Share-Links.',
-      en: 'Self-hosted listening statistics for Tidal. Tidal has no history API, so tidalwave goes through Last.fm: it polls user.getRecentTracks and aggregates top artists, tracks and albums, a listening clock and the scrobble history in Postgres. The insights page shows streaks, records, a heatmap, discoveries and "On this day". Multi-user from day one, with optional read-only share links.'
+      de: 'Self-hosted Hörstatistik für Tidal. Da Tidal keine History-API bietet, schicken Scrobbler jeden Song direkt an tidalwave, ältere Hördaten lassen sich importieren. Top-Artists/Tracks/Alben, Listening-Clock und Scrobble-Verlauf liegen in Postgres. Die Insights-Seite zeigt Streaks, Rekorde, eine Heatmap, Entdeckungen und „An diesem Tag“. Multi-User von Tag eins, mit optionalen Read-only-Share-Links.',
+      en: 'Self-hosted listening statistics for Tidal. Tidal has no history API, so scrobblers send each play straight to tidalwave, and older history can be imported. It aggregates top artists, tracks and albums, a listening clock and the scrobble history in Postgres. The insights page shows streaks, records, a heatmap, discoveries and "On this day". Multi-user from day one, with optional read-only share links.'
     },
     stack: [
       'SvelteKit',
       'TypeScript',
-      'FastAPI',
-      'Python',
+      'Go',
       'Postgres',
       'Helm',
       'FluxCD',

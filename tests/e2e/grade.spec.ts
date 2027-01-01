@@ -1,8 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { CustomToneMapping, Mesh, MeshBasicMaterial, NoToneMapping, ShaderChunk, type ToneMapping } from 'three';
+import {
+  CustomToneMapping, Mesh, MeshBasicMaterial, NoToneMapping, ShaderChunk, ShaderMaterial, type ToneMapping, type Vector2,
+} from 'three';
 import { installGrade } from '../../src/scripts/scene/grade';
+import { createAir } from '../../src/scripts/scene/air';
 import { createKit } from '../../src/scripts/scene/kit';
+import { buildSky } from '../../src/scripts/scene/sky';
 import { buildYard } from '../../src/scripts/scene/yard';
+import { luminance } from './contrast';
 
 const original = ShaderChunk.tonemapping_pars_fragment;
 const fresh = (): { toneMapping: ToneMapping; toneMappingExposure: number } => ({
@@ -29,7 +34,7 @@ test('refuses a three.js that words the function differently', () => {
   expect(() => installGrade(fresh())).toThrow(/CustomToneMapping/);
 });
 
-test.describe('the yard', () => {
+test.describe('parts of the scene', () => {
   /** Enough of a canvas for the kit, which draws its textures on one. */
   const canvas = () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) });
 
@@ -37,7 +42,7 @@ test.describe('the yard', () => {
   test.afterAll(() => void Reflect.deleteProperty(globalThis, 'document'));
 
   // In the picture the rear lights are only a few pixels wide.
-  test('gives the rear lights and the pale flames another color, and their own back', () => {
+  test('the yard gives the rear lights and the pale flames another color, and their own back', () => {
     const kit = createKit(false);
     const { group } = buildYard(kit);
     const colors = () => {
@@ -60,5 +65,24 @@ test.describe('the yard', () => {
     ]);
     paint(null);
     expect(colors()).toEqual(own);
+  });
+
+  test('the sky behind the text is dark enough for the grey ink before the landscape is grey', () => {
+    const sky = buildSky(createKit(false));
+    const limits = (grade: number) => {
+      sky.air!({ ...createAir().now, grade });
+      const found: Vector2[] = [];
+      sky.group.traverse((object) => {
+        if (object instanceof Mesh && object.material instanceof ShaderMaterial && object.material.uniforms.brightest) {
+          found.push(object.material.uniforms.brightest.value);
+        }
+      });
+      return found[0].toArray();
+    };
+    const ink = luminance([0xc1, 0xc1, 0xc1]);
+    // Where the ink has faded in, after 0.9 s, and where it still is right after the switch away from Black Metal.
+    for (const grade of [0.59, 0.9]) {
+      for (const limit of limits(grade)) expect((ink + 0.05) / (limit + 0.05), `at ${grade}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

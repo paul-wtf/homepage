@@ -319,7 +319,8 @@ export function buildSky(k: Kit): Sky {
       const strength = 1 - 0.16 * air.rain - 0.2 * air.storm;
       overcast.lerpVectors(...GRADED.overcast, air.grade);
       tones.bolt.value.lerpVectors(...GRADED.bolt, air.grade);
-      shade.brightest.value.lerpVectors(...GRADED.brightest, air.grade);
+      // The ink fades faster than the landscape, and the darker limit suits both inks.
+      shade.brightest.value.lerpVectors(...GRADED.brightest, Math.min(1, 4 * air.grade));
       dull(top.copy(air.top), clouds, 0.9 * strength);
       // Fog is behind the text too, and less bright it needs less shade there.
       dull(low.copy(air.low), clouds, mix(0.78, 0.6, air.fog) * strength);

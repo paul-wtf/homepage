@@ -61,7 +61,7 @@ function fromPage(path) {
 
 function toPage(html, icon, script) {
   return html
-    .replace('href="/favicon.svg"', `href="data:image/svg+xml,${encodeURIComponent(icon)}"`)
+    .replace('href="/favicon.svg?v=2"', `href="data:image/svg+xml,${encodeURIComponent(icon)}"`)
     .replace(/(?<=\ssrcset=")[^"]+/g, (set) => set.replaceAll('/_astro/', `${ASSETS}/`))
     .replace(/(?<=\s(?:href|src)=")\/[^"]*/g, fromPage)
     // The live site refuses to be shown in the frame of a preview.

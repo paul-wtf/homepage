@@ -8,7 +8,7 @@ import type { SceneHandle } from '../scene/index';
 import { loadScene } from '../scene/loader';
 import { sceneValues } from '../scene/mapping';
 import type { TextBox } from '../scene/orbit';
-import { THEME_EVENT } from '../theme';
+import { currentFlavor, gradeOf, THEME_EVENT } from '../theme';
 import { WALLPAPER_PREVIEW_EVENT, type WallpaperPreview } from '../wallpaper/scene';
 import { createLabels, type Labels } from './labels';
 import type { Navigator } from './navigator';
@@ -71,7 +71,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
 
   function show(): void {
     if (!scene || document.visibilityState !== 'visible') return;
-    const values = sceneValues(latest(), houses, new Date(), preview);
+    const values = sceneValues(latest(), houses, new Date(), preview, gradeOf(currentFlavor()));
     scene.apply(values);
     labels?.nodes(values.racks);
   }
@@ -83,6 +83,7 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
       red: color('red'),
       green: color('green'),
       sky: color('sky'),
+      ember: gradeOf(currentFlavor()) ? color('red') : null,
       palette: ['surface1', 'red', 'green', 'sun', 'sky', 'teal', 'subtext1', 'text'].map(color),
     });
   }
@@ -120,7 +121,10 @@ export function bindLandscape(nav: Navigator, panes: Panes, overlays: Overlays):
     preview = (e as CustomEvent<WallpaperPreview | null>).detail;
     show();
   });
-  window.addEventListener(THEME_EVENT, paint);
+  window.addEventListener(THEME_EVENT, () => {
+    paint();
+    show();
+  });
   setInterval(show, 60_000);
   document.addEventListener('visibilitychange', show);
   const measure = () => scene?.text(measureText());

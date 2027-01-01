@@ -179,7 +179,10 @@ const t = ui[lang];
     font-weight: 700;
     text-decoration: none;
   }
-  .overlay-window .release .tag:hover { color: var(--teal); }
+  .overlay-window .release .tag:hover {
+    color: var(--teal);
+    text-decoration-line: var(--link-line);
+  }
   .overlay-window .release time {
     color: var(--overlay2);
     font-size: 0.76rem;
@@ -308,7 +311,10 @@ const t = ui[lang];
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-  .overlay-window .term-link:hover { color: var(--sky); }
+  .overlay-window .term-link:hover {
+    color: var(--sky);
+    text-decoration-thickness: var(--link-weight);
+  }
   .term-prompt { color: var(--subtext0); }
   .term-line {
     display: flex;
@@ -327,7 +333,7 @@ const t = ui[lang];
     font: inherit;
   }
 
-  /* Layout of hyprlock.nix: teal clock, date, field, and the blurred, darkened wallpaper behind. */
+  /* Layout of hyprlock.nix: clock in the accent color, date, field, and the blurred, darkened wallpaper behind. */
   .lock {
     position: fixed;
     inset: 0;
@@ -336,9 +342,9 @@ const t = ui[lang];
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    /* In every flavor, because what is behind is always dark. */
-    --ink: #eef2ff;
-    --ink-accent: #94e2d5;
+    /* Light in every flavor, because what is behind is always dark. */
+    --ink: var(--scene-ink);
+    --ink-accent: var(--scene-ink-accent);
     color: var(--ink);
     text-align: center;
     animation: overlay-in var(--dur-fast) var(--ease);
@@ -380,11 +386,12 @@ const t = ui[lang];
   }
   .lock-track[hidden] { display: none; }
   .lock-track .note { color: var(--ink-accent); }
+  .lock-track[data-state='playing'] .note { color: var(--scene-live); }
 
   .wallpaper { transition: filter var(--dur) var(--ease); }
   html.is-locked {
     overflow: hidden;
-    body { background: #11111b; }
+    body { background: var(--scene-ground); }
     :is(#top-nav, main, .terminal, .zen-frame) { visibility: hidden; }
     /* Those that can be reached are visible by themselves. */
     :is(.scene-label, .scene-label-line) {

@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Aktiver Workspace im Zen-Theme: Teal auf Crust -->
-  <rect width="64" height="64" rx="16" fill="#94e2d5"/>
+  <rect width="64" height="64" rx="16" fill="#c1c1c1"/>
   <text
     x="50%"
     y="54%"
@@ -9,6 +8,6 @@
     font-family="'JetBrains Mono', 'DejaVu Sans Mono', monospace"
     font-weight="700"
     font-size="30"
-    fill="#11111b"
+    fill="#000000"
   >PR</text>
 </svg>

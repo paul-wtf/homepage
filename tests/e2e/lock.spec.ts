@@ -27,8 +27,8 @@ test.describe('lock screen', () => {
     await expect(lock(page).locator('[data-lock-time]')).toHaveText('20:15');
     await expect(lock(page).locator('[data-lock-date]')).toHaveText('Donnerstag, 12. November');
     await expect(lock(page).locator('[data-lock-track]')).toHaveText('♪ Track · Artist');
-    await expect(lock(page).locator('[data-lock-time]')).toHaveCSS('color', 'rgb(148, 226, 213)');
-    await expect(lock(page).locator('.note')).toHaveCSS('color', 'rgb(148, 226, 213)');
+    await expect(lock(page).locator('[data-lock-time]')).toHaveCSS('color', 'rgb(193, 193, 193)');
+    await expect(lock(page).locator('.note')).toHaveCSS('color', 'rgb(231, 138, 83)');
     await expect(lock(page)).toBeFocused();
     await expect(page.locator('#top-nav')).toBeHidden();
     await expect(page.locator('main')).toBeHidden();
@@ -86,7 +86,23 @@ test.describe('lock screen', () => {
     await expect(lock(page).locator('[data-lock-track]')).toBeHidden();
   });
 
-  for (const flavor of ['latte', 'mocha']) {
+  for (const [flavor, clock, playing, recent, ground] of [
+    ['black-metal', 'rgb(193, 193, 193)', 'rgb(231, 138, 83)', 'rgb(193, 193, 193)', 'rgb(0, 0, 0)'],
+    ['mocha', 'rgb(148, 226, 213)', 'rgb(148, 226, 213)', 'rgb(148, 226, 213)', 'rgb(17, 17, 27)'],
+  ]) {
+    test(`the note is lit only while the music plays in ${flavor}`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      for (const [state, note] of [['playing', playing], ['recent', recent]]) {
+        await start(page, status({ music: { ...status().music, state } }));
+        await lockScreen(page);
+        await expect(lock(page).locator('[data-lock-time]')).toHaveCSS('color', clock);
+        await expect(lock(page).locator('.note')).toHaveCSS('color', note);
+        await expect(page.locator('body')).toHaveCSS('background-color', ground);
+      }
+    });
+  }
+
+  for (const flavor of ['black-metal', 'latte', 'mocha']) {
     test(`is readable in ${flavor} by day and at night`, async ({ page }) => {
       await prepare(page);
       await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);

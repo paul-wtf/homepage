@@ -1,6 +1,6 @@
 # homepage
 
-Personal homepage for [paul.wtf](https://paul.wtf), in German and English. The page is one 3D landscape with seven places, and scrolling moves the camera from one to the next. Time of day, weather and the state of my homelab change what you see. Text sits in windows styled after my quickshell/Hyprland desktop theme ([dotfiles](https://github.com/paul-wtf/dotfiles)): JetBrains Mono, a screen frame with concave corners, and all four Catppuccin flavors to choose from, Mocha by default.
+Personal homepage for [paul.wtf](https://paul.wtf), in German and English. The page is one 3D landscape with seven places, and scrolling moves the camera from one to the next. Time of day, weather and the state of my homelab change what you see. Text sits in windows styled after my quickshell/Hyprland desktop theme ([dotfiles](https://github.com/paul-wtf/dotfiles)): JetBrains Mono, a screen frame with concave corners, and five themes to choose from: Black Metal, the default, and the four Catppuccin flavors. In Black Metal the landscape is black and grey, and only what gives light has a color.
 
 ## Stack
 
@@ -95,7 +95,7 @@ What is drawn from which data:
 | CPU load of the server | speed of the pulses in the cables, flicker of the racks | a low idle value |
 | nodes of the cluster | one rack per node with its name and storage in use, a red light when it is not ready | three racks without names |
 | project up or down | lit or dark house; a project without a live site has a faint one | lit |
-| Catppuccin flavor | accent colors | |
+| theme | accent colors; Black Metal also takes the color out of light, sky and models | |
 
 `weather --preview <scene>` in the terminal shows any weather, `--moon <0-1>` a phase of the moon.
 

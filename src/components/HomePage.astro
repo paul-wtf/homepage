@@ -62,12 +62,12 @@ import Start from './places/Start.astro';
   @property --ink {
     syntax: '<color>';
     inherits: true;
-    initial-value: #cdd6f4;
+    initial-value: #c1c1c1;
   }
   @property --ink-accent {
     syntax: '<color>';
     inherits: true;
-    initial-value: #94e2d5;
+    initial-value: #c1c1c1;
   }
   :root { --fade: 900ms; }
   @media (prefers-reduced-motion: reduce) {
@@ -102,13 +102,13 @@ import Start from './places/Start.astro';
 
       /* The picture has its own light, whatever the flavor is. */
       :is(#start .hello, #contact .mail) {
-        --ink: #eef2ff;
-        --ink-accent: #94e2d5;
+        --ink: var(--scene-ink);
+        --ink-accent: var(--scene-ink-accent);
         transition-property: --ink, --ink-accent, text-shadow;
         transition-duration: var(--fade);
         transition-timing-function: var(--ease);
       }
-      #contact .mail { text-shadow: 0 0 0.2em rgb(10 22 32 / 0.85), 0 0.02em 0.5em rgb(10 22 32 / 0.85); }
+      #contact .mail { text-shadow: 0 0 0.2em var(--scene-shadow), 0 0.02em 0.5em var(--scene-shadow); }
     }
   }
 

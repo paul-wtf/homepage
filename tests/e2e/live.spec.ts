@@ -140,6 +140,35 @@ test.describe('live bar', () => {
     await expect(popout(page)).toContainText('zuletzt · vor 12 min');
   });
 
+  for (const [flavor, playing, recent] of [
+    ['black-metal', 'rgb(231, 138, 83)', 'rgb(193, 193, 193)'],
+    ['mocha', 'rgb(148, 226, 213)', 'rgb(148, 226, 213)'],
+  ]) {
+    test(`note and equalizer in ${flavor} show whether the music still plays`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      for (const [state, color] of [['playing', playing], ['recent', recent]]) {
+        await mock(page, status({ music: { ...status().music, state } }));
+        await page.goto('/');
+        const music = widget(page, 'music');
+        await expect(music).toHaveAttribute('data-state', state);
+        await expect(music.locator('.note')).toHaveCSS('color', color);
+        for (const bar of await music.locator('.eq i').all()) await expect(bar).toHaveCSS('background-color', color);
+      }
+    });
+  }
+
+  for (const [flavor, weight] of [['black-metal', '2px'], ['mocha', 'auto']]) {
+    test(`a hovered popout link is ${weight} underlined in ${flavor}`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      await mock(page);
+      await page.goto('/');
+      await widget(page, 'music').click();
+      const link = popout(page).locator('a').first();
+      await link.hover();
+      await expect(link).toHaveCSS('text-decoration-thickness', weight);
+    });
+  }
+
   test('only one request in flight', async ({ page }) => {
     await page.clock.install();
     let hits = 0;

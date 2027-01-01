@@ -92,7 +92,7 @@ function entries(): LauncherEntry[] {
     })),
     ...FLAVORS.map((flavor) => ({
       label: `theme ${flavor}`,
-      detail: 'Catppuccin',
+      detail: flavor === 'black-metal' ? 'Bathory' : 'Catppuccin',
       kind: kind.theme,
       run: () => setFlavor(flavor),
     })),

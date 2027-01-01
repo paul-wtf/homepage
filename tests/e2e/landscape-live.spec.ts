@@ -1,11 +1,14 @@
 import sharp from 'sharp';
 import type { Spot, Zone } from '../../src/scripts/scene/kit';
 import { BARN } from '../../src/scripts/scene/yard';
+import type { Flavor } from '../../src/scripts/theme';
 import { PREVIEW_PRESETS } from '../../src/scripts/wallpaper/scene';
 import { test, expect, type Page } from './accelerated';
 import { contrast, luminance } from './contrast';
 import { openPaced } from './frames';
-import { cluster, expectPlace, launcher, mockStatus, node, prepare, run, showLauncher, showTerminal, status } from './term';
+import {
+  cluster, expectPlace, launcher, lock, lockScreen, mockStatus, node, prepare, run, showLauncher, showTerminal, status,
+} from './term';
 
 const DESKTOP = { width: 1440, height: 900 };
 const NOON = '2026-12-15T11:00:00Z';
@@ -40,6 +43,9 @@ async function visit(page: Page, place: number) {
   await expect.poll(() => page.evaluate(() => window.__scene!.position)).toBeCloseTo(place, 2);
   await settle(page);
 }
+
+const store = (page: Page, flavor: Flavor) =>
+  page.addInitScript((name) => localStorage.setItem('paulwtf:theme', name), flavor);
 
 const announce = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -246,7 +252,16 @@ test.describe('the cluster', () => {
     });
   }
 
+  test('a node that is not ready turns orange in Black Metal', async ({ page }) => {
+    await prepare(page);
+    await mockStatus(page, racks(names(3), { 1: { ready: false } }));
+    await open(page);
+    await visit(page, 5);
+    await expect(page.locator('[data-label="node:node-b"]')).toHaveCSS('color', 'rgb(231, 138, 83)');
+  });
+
   test('a node that is not ready turns red', async ({ page }) => {
+    await store(page, 'mocha');
     await prepare(page);
     await mockStatus(page, racks(names(3)));
     await open(page);
@@ -313,6 +328,7 @@ test.describe('time', () => {
   };
 
   test('a tab that comes back in the evening has the light of the evening in its first frame', async ({ page }) => {
+    await store(page, 'mocha');
     await mockStatus(page, status(weather(0)));
     await openPaced(page);
     /** The upper right corner, in the first frame after the tab is shown. */
@@ -590,14 +606,35 @@ test('no flash stays in the picture when reduced motion is turned on during it',
   }
 });
 
-test('another flavor changes the accents and not the sky', async ({ page }) => {
-  await prepare(page);
-  await mockStatus(page, status(weather(0)));
-  await open(page);
+test.describe('the flavor', () => {
   const SKY = { x: 1000, y: 60, width: 420, height: 160 };
   const VILLAGE = { x: 440, y: 740, width: 420, height: 140 };
   const RACKS = { x: 830, y: 420, width: 560, height: 300 };
-  const looks = async () => {
+
+  test.beforeEach(async ({ page }) => {
+    await prepare(page);
+    await mockStatus(page, status(weather(0)));
+  });
+
+  async function choose(page: Page, flavor: Flavor) {
+    await showLauncher(page, `theme ${flavor}`);
+    await page.keyboard.press('Enter');
+    await expect(launcher(page)).toBeHidden();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('paulwtf:theme'))).toBe(flavor);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.term input')).toBeHidden();
+    await settle(page);
+  }
+
+  /** What the page does for a new flavor, without the terminal and its frames. */
+  const set = (page: Page, flavor: Flavor) =>
+    page.evaluate((name) => {
+      document.documentElement.dataset.theme = name;
+      localStorage.setItem('paulwtf:theme', name);
+      dispatchEvent(new Event('paulwtf:theme'));
+    }, flavor);
+
+  const looks = async (page: Page) => {
     await visit(page, 0);
     const [sky, village] = [await pixels(page, SKY), await pixels(page, VILLAGE)];
     await visit(page, 3);
@@ -606,19 +643,136 @@ test('another flavor changes the accents and not the sky', async ({ page }) => {
     await visit(page, 5);
     return { sky, village, monitor, racks: await pixels(page, RACKS) };
   };
-  const mocha = await looks();
-  await showLauncher(page, 'theme latte');
-  await page.keyboard.press('Enter');
-  await expect(launcher(page)).toBeHidden();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'latte');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.term input')).toBeHidden();
-  await settle(page);
-  const latte = await looks();
-  expect(difference(mocha.sky, latte.sky)).toBe(0);
-  for (const part of ['village', 'monitor', 'racks'] as const) {
-    expect(difference(mocha[part], latte[part]), part).toBeGreaterThan(40);
-  }
+
+  /** The median of the distance between the channels: 0 is grey. */
+  const color = (rgb: Buffer) => {
+    const all = Array.from({ length: rgb.length / 3 }, (_, i) => {
+      const pixel = rgb.subarray(3 * i, 3 * i + 3);
+      return Math.max(...pixel) - Math.min(...pixel);
+    });
+    return all.sort((a, b) => a - b)[all.length >> 1];
+  };
+
+  test('another Catppuccin flavor changes the accents and not the sky', async ({ page }) => {
+    await store(page, 'mocha');
+    await open(page);
+    const mocha = await looks(page);
+    await choose(page, 'latte');
+    const latte = await looks(page);
+    expect(difference(mocha.sky, latte.sky)).toBe(0);
+    for (const part of ['village', 'monitor', 'racks'] as const) {
+      expect(difference(mocha[part], latte[part]), part).toBeGreaterThan(40);
+    }
+  });
+
+  test('Black Metal and Mocha switch back and forth', async ({ page }) => {
+    await open(page);
+    const before = await looks(page);
+    const programs = () => page.evaluate(() => window.__scene!.info.programs!.length);
+    const ready = await programs();
+    await choose(page, 'mocha');
+    const mocha = await looks(page);
+    await choose(page, 'black-metal');
+    const after = await looks(page);
+    expect(await programs()).toBe(ready);
+    expect(difference(before.sky, mocha.sky)).toBeGreaterThan(0);
+    for (const part of ['village', 'racks'] as const) {
+      expect(difference(before[part], mocha[part]), part).toBeGreaterThan(40);
+    }
+    for (const part of ['sky', 'village', 'racks'] as const) {
+      expect(difference(before[part], after[part]), part).toBe(0);
+    }
+  });
+
+  test('a switch on the lock screen shows after unlocking', async ({ page }) => {
+    await open(page);
+    expect(color(await pixels(page, SKY))).toBeLessThanOrEqual(4);
+    await lockScreen(page);
+    await set(page, 'mocha');
+    await page.keyboard.press('x');
+    await expect(lock(page)).toBeHidden();
+    await expect.poll(async () => color(await pixels(page, SKY))).toBeGreaterThan(10);
+  });
+
+  test('a switch shows at once under reduced motion', async ({ page }) => {
+    await open(page);
+    expect(color(await pixels(page, SKY))).toBeLessThanOrEqual(4);
+    await set(page, 'mocha');
+    await settle(page);
+    const switched = await pixels(page, SKY);
+    await open(page);
+    await settle(page);
+    const reloaded = await pixels(page, SKY);
+    expect(color(reloaded)).toBeGreaterThan(10);
+    expect(difference(switched, reloaded)).toBe(0);
+  });
+
+  test('sky and snow are grey in Black Metal', async ({ page }) => {
+    /** At night the windows light the snow in the village, so there it is measured beside it. */
+    const OPEN_SNOW = { x: 180, y: 760, width: 140, height: 60 };
+    await mockStatus(page, status(weather(0, { snow_cm: 12 })));
+    const look = async (time: string) => {
+      await page.clock.setFixedTime(time);
+      await open(page);
+      await expect.poll(() => values(page)).toMatchObject({ ground: true });
+      await settle(page);
+      const snow = await pixels(page, time === NOON ? VILLAGE : OPEN_SNOW);
+      return { sky: color(await pixels(page, SKY)), snow: color(snow) };
+    };
+    for (const time of [NOON, NIGHT]) {
+      const { sky, snow } = await look(time);
+      expect.soft(sky, `sky, ${time}`).toBeLessThanOrEqual(4);
+      expect.soft(snow, `snow, ${time}`).toBeLessThanOrEqual(4);
+    }
+    await store(page, 'mocha');
+    expect((await look(NOON)).sky, 'sky in Mocha').toBeGreaterThan(10);
+    expect((await look(NIGHT)).snow, 'snow in Mocha').toBeGreaterThan(10);
+  });
+
+  test('the light around the moon has no rings on the black sky', async ({ page }) => {
+    await page.clock.setFixedTime(NIGHT);
+    await open(page);
+    await settle(page);
+    const GLOW = { x: 720, y: 240, width: 80, height: 70 };
+    const rgb = await pixels(page, GLOW);
+    // Between two tones a dithered fall mixes both, and a ring changes from one to the other.
+    let alone = 0;
+    for (let y = 0; y < GLOW.height; y++) {
+      for (let x = 1; x < GLOW.width - 1; x++) {
+        const [left, here, right] = [-1, 0, 1].map((to) => rgb[3 * (y * GLOW.width + x + to) + 1]);
+        if (here !== left && here !== right) alone++;
+      }
+    }
+    expect(alone / (GLOW.width * GLOW.height)).toBeGreaterThan(0.08);
+  });
+
+  test('the whole campfire burns orange in Black Metal, and has its pale flames back in Mocha', async ({ page }) => {
+    await open(page);
+    await visit(page, 4);
+    const { x, y } = await spot(page, 'pane:pax');
+    const fire = async () => {
+      const rgb = await pixels(page, { x: Math.round(x) - 15, y: Math.round(y) - 20, width: 55, height: 90 });
+      const seen = { orange: 0, pale: 0, yellow: 0 };
+      for (let i = 0; i < rgb.length; i += 3) {
+        const [r, g, b] = rgb.subarray(i, i + 3);
+        if (r <= 180) continue;
+        seen[b < 0.6 * r ? 'orange' : 'pale']++;
+        if (g > 0.9 * r) seen.yellow++;
+      }
+      return seen;
+    };
+    const before = await fire();
+    expect(before.orange).toBeGreaterThan(1000);
+    expect(before.pale).toBeLessThan(100);
+    await set(page, 'mocha');
+    await settle(page);
+    const mocha = await fire();
+    expect(mocha.pale).toBeGreaterThan(500);
+    expect(mocha.yellow).toBeGreaterThan(180);
+    await set(page, 'black-metal');
+    await settle(page);
+    expect(await fire()).toEqual(before);
+  });
 });
 
 test.describe('weather', () => {

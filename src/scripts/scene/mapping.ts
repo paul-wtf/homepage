@@ -11,6 +11,8 @@ export interface Rack {
 
 export interface SceneValues {
   light: Light;
+  /** 1 draws the landscape grey. */
+  grade: 0 | 1;
   moon: number;
   sky: { clouds: 0 | 1; fog: boolean; rain: Scene['intensity']; snow: Scene['intensity']; storm: boolean };
   /** Snow on the ground. */
@@ -47,17 +49,19 @@ export function sceneValues(
   status: Status | null,
   projects: { name: string; live: boolean }[],
   now: Date,
-  preview: WallpaperPreview | null
+  preview: WallpaperPreview | null,
+  grade: 0 | 1 = 0
 ): SceneValues {
   const weather = status?.weather ?? null;
   const scene = preview ? preview.scene : sceneFor(weather);
   const light = preview
-    ? lightAt(PREVIEW_MINUTES[preview.scene.light ?? preview.scene.sky], KEYFRAME_SUN)
-    : lightAt(berlinMinutes(now), sunTimes(weather, now));
+    ? lightAt(PREVIEW_MINUTES[preview.scene.light ?? preview.scene.sky], KEYFRAME_SUN, grade)
+    : lightAt(berlinMinutes(now), sunTimes(weather, now), grade);
   const depth = preview ? null : (weather?.snow_cm ?? null);
   const cpu = status?.server?.cpu_pct;
   return {
     light: scene?.dim ? { ...light, stars: 0 } : light,
+    grade,
     moon: preview?.moon ?? moonPhase(now),
     sky: {
       clouds: scene?.dim ? 1 : 0,

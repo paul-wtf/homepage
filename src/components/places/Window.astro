@@ -111,7 +111,10 @@ const t = ui[lang];
     font-size: 0.82rem;
     text-underline-offset: 3px;
   }
-  .win .text-link:hover { color: var(--text); }
+  .win .text-link:hover {
+    color: var(--text);
+    text-decoration-thickness: var(--link-weight);
+  }
   .win .wide {
     display: block;
     width: 100%;

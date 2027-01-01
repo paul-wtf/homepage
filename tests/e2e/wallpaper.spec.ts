@@ -46,7 +46,7 @@ test.describe('wallpaper', () => {
     await expect(wall(page).locator('[data-moon]')).toBeVisible();
     await expect(wall(page).locator('[data-sun]')).toBeHidden();
     await expect(wall(page).locator('path.hill')).toHaveCount(4);
-    await expect(wall(page).locator('path.hill').first()).toHaveCSS('fill', 'rgb(28, 32, 48)');
+    await expect(wall(page).locator('path.hill').first()).toHaveCSS('fill', 'rgb(26, 26, 26)');
     await expect(page.locator('[data-particles]')).toBeHidden();
     const box = (await wall(page).boundingBox())!;
     expect([box.x, box.y, box.height]).toEqual([0, 0, 900]);

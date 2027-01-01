@@ -116,6 +116,21 @@ test.describe('the air', () => {
     expect(air.step(1)).toBe(false);
   });
 
+  test('blends the grade like the weather', () => {
+    const air = createAir();
+    const day = of('day');
+    air.aim(day);
+    air.step(1);
+    expect(air.now.grade).toBe(0);
+    air.aim({ ...day, grade: 1 });
+    air.step(0.25);
+    expect(air.now.grade).toBe(0.25);
+    air.step(0.5);
+    expect(air.now.grade).toBe(0.625);
+    while (air.step(0.25));
+    expect(air.now.grade).toBe(1);
+  });
+
   test('keeps the sun where it was when the night comes', () => {
     const air = createAir();
     air.aim(of('golden'));

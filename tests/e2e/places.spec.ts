@@ -75,7 +75,7 @@ test.describe('places', () => {
     await barLink(page, 'setup').click();
     await expect(page.locator('#setup .window.is-focus')).toHaveCount(1);
     await expect(page.locator('.window.is-focus')).toHaveCount(1);
-    await expect(page.locator('#setup .window')).toHaveCSS('box-shadow', /^rgb\(148, 226, 213\) 0px 0px 0px 2px/);
+    await expect(page.locator('#setup .window')).toHaveCSS('box-shadow', /^rgb\(193, 193, 193\) 0px 0px 0px 2px/);
     await expect(page.locator('#setup .window')).toHaveCSS('transition-duration', '0s');
     await page.locator('#top-nav .brand').click();
     await expect(page.locator('.window.is-focus')).toHaveCount(0);

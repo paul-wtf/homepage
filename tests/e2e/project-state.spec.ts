@@ -4,8 +4,8 @@ import { mockStatus, project, status } from './term';
 test.use({ viewport: { width: 1400, height: 900 } });
 
 const badge = (page: Page, name: string) => page.locator(`#projects .live[data-project="${name}"]`);
-const GREEN = 'rgb(166, 227, 161)';
-const RED = 'rgb(243, 139, 168)';
+const GREEN = 'rgb(111, 153, 153)';
+const RED = 'rgb(231, 138, 83)';
 
 test.describe('live badge', () => {
   test('shows up and down from the status api', async ({ page }) => {

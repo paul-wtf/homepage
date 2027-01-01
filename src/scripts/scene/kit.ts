@@ -54,7 +54,7 @@ export interface Part {
 }
 
 export type Spot = `project:${string}` | `pane:${string}` | 'terminal';
-export type Accent = Exclude<keyof Accents, 'palette'>;
+export type Accent = Exclude<keyof Accents, 'palette' | 'ember'>;
 export type Triple = [x: number, y: number, z: number];
 /** A part of the space, from and to. */
 export type Zone = Record<'x' | 'y' | 'z', [from: number, to: number]>;
@@ -181,6 +181,7 @@ interface Screen {
 
 export function createKit(small: boolean) {
   const tinted: { material: Material & { color: Color }; accent: Accent }[] = [];
+  const embers: { material: Material & { color: Color }; own: Color }[] = [];
   const screens: Screen[] = [];
   const snow = { value: 0 };
 
@@ -252,6 +253,12 @@ export function createKit(small: boolean) {
       return material;
     },
 
+    /** For fire whose own color is too pale to stay when the landscape is grey. */
+    ember<M extends Material & { color: Color }>(material: M): M {
+      embers.push({ material, own: material.color.clone() });
+      return material;
+    },
+
     /** A picture that follows the flavor. It is empty until the first `paint`. */
     screen(width: number, height: number, draw: Screen['draw']): CanvasTexture {
       const texture = sheet(width, height, () => {});
@@ -261,6 +268,7 @@ export function createKit(small: boolean) {
 
     paint(colors: Accents): void {
       for (const { material, accent } of tinted) material.color.set(colors[accent]);
+      for (const { material, own } of embers) material.color.set(colors.ember ?? own);
       for (const { texture, draw } of screens) {
         draw(texture.image.getContext('2d')!, colors);
         texture.needsUpdate = true;

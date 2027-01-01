@@ -98,17 +98,41 @@ test.describe('lightAt', () => {
   });
 
   test('changes without a jump through the whole day and over midnight', () => {
-    for (const sun of [JUNE, DECEMBER, SHORTEST]) {
-      for (let m = 0; m < 1440; m++) {
-        const a = lightAt(m, sun);
-        const b = lightAt((m + 1) % 1440, sun);
-        const after = channels(b);
-        const step = Math.max(...channels(a).map((c, i) => Math.abs(c - after[i])));
-        // A mix in linear light climbs fastest out of the dark; a jump between keyframes would be far larger.
-        expect(step, `minute ${m}`).toBeLessThanOrEqual(16);
-        expect(Math.abs(a.keyPower - b.keyPower), `minute ${m}`).toBeLessThan(0.1);
-        expect(Math.abs(a.stars - b.stars), `minute ${m}`).toBeLessThan(0.05);
+    for (const grade of [0, 1] as const) {
+      for (const sun of [JUNE, DECEMBER, SHORTEST]) {
+        for (let m = 0; m < 1440; m++) {
+          const a = lightAt(m, sun, grade);
+          const b = lightAt((m + 1) % 1440, sun, grade);
+          const after = channels(b);
+          const step = Math.max(...channels(a).map((c, i) => Math.abs(c - after[i])));
+          const where = `grade ${grade}, minute ${m}`;
+          // A mix in linear light climbs fastest out of the dark; a jump between keyframes would be far larger.
+          expect(step, where).toBeLessThanOrEqual(16);
+          expect(Math.abs(a.keyPower - b.keyPower), where).toBeLessThan(0.1);
+          expect(Math.abs(a.stars - b.stars), where).toBeLessThan(0.05);
+        }
       }
+    }
+  });
+
+  test('grade 1 gives the grey keyframes', () => {
+    expect(lightAt(0, KEY, 1)).toMatchObject({ top: '#050505', low: '#1c1c1c', key: '#d0d0d0', hemi: '#6a6a6a' });
+    expect(lightAt(at(8), KEY, 1)).toMatchObject({ top: '#0c0c0c', low: '#6a5a50', key: '#d8c4b4', hemi: '#7c7c7c' });
+    expect(lightAt(at(12), KEY, 1)).toMatchObject({ top: '#3c3c3c', low: '#9a9a9a', key: '#e6e6e6', hemi: '#a4a4a4' });
+    expect(lightAt(at(16), KEY, 1)).toMatchObject({ top: '#0a0a0a', low: '#6e4a36', key: '#e0b090', hemi: '#747474' });
+    expect(lightAt(at(17, 36), KEY, 1)).toMatchObject({ top: '#040404', low: '#2e2826', key: '#c8c8c8', hemi: '#6c6c6c' });
+  });
+
+  test('the grades differ in colors only', () => {
+    const rest = ({ keyPower, hemiPower, stars, sun }: Light) => ({ keyPower, hemiPower, stars, sun });
+    for (const sun of [JUNE, DECEMBER, SHORTEST]) {
+      for (let m = 0; m < 1440; m++) expect(rest(lightAt(m, sun, 1)), `minute ${m}`).toEqual(rest(lightAt(m, sun)));
+    }
+  });
+
+  test('the grey sky is never fully black', () => {
+    for (const sun of [JUNE, DECEMBER, SHORTEST]) {
+      for (let m = 0; m < 1440; m++) expect(lightAt(m, sun, 1).top, `minute ${m}`).not.toBe('#000000');
     }
   });
 

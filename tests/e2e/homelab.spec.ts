@@ -41,7 +41,7 @@ test.describe('cluster in the homelab window', () => {
     await expect(rows.nth(2).locator('.up')).toHaveText('up 2 Tage');
     await expect(rows.nth(0).locator('.amount')).toHaveText('154 GB / 528 GB');
     await expect(rows.nth(0).locator('.dot')).toHaveAttribute('data-ready', 'true');
-    await expect(rows.nth(0).locator('.dot')).toHaveCSS('background-color', 'rgb(166, 227, 161)');
+    await expect(rows.nth(0).locator('.dot')).toHaveCSS('background-color', 'rgb(111, 153, 153)');
     await expect(rows.nth(0).locator('.track')).toHaveAttribute('aria-label', 'Speicher von node-a: 154 GB von 528 GB belegt');
     const bars = await rows.locator('.bar').evaluateAll((els) => els.map((e) => (e as HTMLElement).style.width));
     expect(bars).toEqual(['29%', '56%', '73%']);
@@ -62,6 +62,22 @@ test.describe('cluster in the homelab window', () => {
     await expect(dot).toHaveAttribute('data-ready', 'false');
     await expect(dot).toHaveAttribute('aria-label', 'nicht bereit');
   });
+
+  for (const [flavor, fill, ring] of [
+    ['black-metal', 'rgba(0, 0, 0, 0)', 'rgb(231, 138, 83) 0px 0px 0px 2px inset'],
+    ['mocha', 'rgb(243, 139, 168)', 'none'],
+  ]) {
+    test(`a node that is not ready differs in ${flavor} from a ready one`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      await mockStatus(page, status({ cluster: cluster({ nodes: [node('server01'), node('server02', { ready: false })] }) }));
+      await openHomelab(page);
+      const dots = card(page).locator('[data-cluster-nodes] .dot');
+      await expect(dots.nth(1)).toHaveCSS('background-color', fill);
+      await expect(dots.nth(1)).toHaveCSS('box-shadow', ring);
+      const [ready, down] = await dots.evaluateAll((els) => els.map((e) => [e.clientWidth, e.clientHeight]));
+      expect(down).toEqual(ready);
+    });
+  }
 
   test('leaves out what the cluster did not report', async ({ page }) => {
     await mockStatus(

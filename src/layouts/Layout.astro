@@ -44,7 +44,7 @@ import { ui } from '../data/ui';
       // Key and names as in src/scripts/theme.ts, set before the first paint.
       try {
         const flavor = localStorage.getItem('paulwtf:theme');
-        if (['latte', 'frappe', 'macchiato'].includes(flavor)) document.documentElement.dataset.theme = flavor;
+        if (['latte', 'frappe', 'macchiato', 'mocha'].includes(flavor)) document.documentElement.dataset.theme = flavor;
       } catch {}
     </script>
     <title>{title}</title>
@@ -55,7 +55,7 @@ import { ui } from '../data/ui';
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/rss+xml" title="TIL — paul.wtf" href="/til.xml" />
-    <meta name="theme-color" content="#181825" />
+    <meta name="theme-color" content="#000000" />
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalURL} />

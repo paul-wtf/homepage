@@ -8,6 +8,7 @@ test('two-line name', async ({ page }) => {
 });
 
 test('labels are not teal', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('paulwtf:theme', 'mocha'));
   await page.goto('/');
   const teal = 'rgb(148, 226, 213)';
   for (const sel of ['.win .path', '#tools dt', '#hardware .cat-label']) {

@@ -1,43 +1,61 @@
 /* ══════════════════════════════════════════════════════════════════
    paul.wtf — „zen" Variante
-   Portiert die Zen-Theme-Definition aus ~/.config/quickshell/Theme.qml:
-   opake Catppuccin-Mocha-Flächen, null Borders, Teal als einziger
-   Akzent (Sky nur für die Uhr, Rot nur für Kritisches), JetBrains Mono
-   überall, weicher Schatten nur auf freien Cards.
+   After the zen theme in ~/.config/quickshell/Theme.qml: opaque
+   surfaces, no borders, one accent, JetBrains Mono everywhere, and a
+   shadow only on free cards. Black Metal (Bathory) is the default:
+   black and grey, with orange for what gives light.
    ══════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Catppuccin Mocha — Namen wie in Theme.qml */
-  --crust:    #11111b;
-  --mantle:   #181825;
-  --base:     #1e1e2e;
-  --surface0: #313244;
-  --surface1: #45475a;
-  --overlay0: #6c7086;
+  /* Black Metal, under the Catppuccin names of Theme.qml */
+  --crust:    #000000;
+  --mantle:   #000000;
+  --base:     #121212;
+  --surface0: #222222;
+  --surface1: #333333;
+  --overlay0: #444444;
   /* Gedämpfter Text, der auf Base/Mantle noch AA (4.5:1) erreicht —
      overlay0 tut das nicht und bleibt reiner Deko-Farbe vorbehalten. */
-  --overlay2: #9399b2;
-  --text:     #cdd6f4;
-  --subtext1: #bac2de;
-  --subtext0: #a6adc8;
+  --overlay2: #999999;
+  --text:     #c1c1c1;
+  --subtext1: #aaaaaa;
+  --subtext0: #999999;
 
-  /* Farbdisziplin: Teal ist DER Akzent. Sky nur für die Uhr,
-     Rot nur für Kritisches, Grün nur für positiven Status. */
-  --teal:  #94e2d5;
-  --sky:   #89dceb;
-  --red:   #f38ba8;
-  --green: #a6e3a1;
+  /* --teal is the one accent, --red marks what is critical and --green a good state. */
+  --teal:  #c1c1c1;
+  --sky:   #c1c1c1;
+  --red:   #e78a53;
+  /* Lighter than the palette's #5f8787, which has only 4.0:1 on --surface0. */
+  --green: #6f9999;
 
-  /* Wallpaper ridges from far to near, and the sun (Catppuccin yellow) */
-  --hill-1: #1c2030;
-  --hill-2: #181d29;
-  --hill-3: #131622;
-  --hill-4: #0d0d15;
-  --sun: #f9e2af;
+  /* Wallpaper ridges from far to near, and the sun */
+  --hill-1: #1a1a1a;
+  --hill-2: #131313;
+  --hill-3: #0b0b0b;
+  --hill-4: #000000;
+  --sun: #e78a53;
 
   /* Text that stands on the wallpaper without a window */
   --ink: var(--text);
   --ink-accent: var(--teal);
+
+  /* Note and equalizer in the bar while music plays */
+  --live: #e78a53;
+
+  /* The accent is the text color, so a hover on a link needs a line. */
+  --link-line: underline;
+  --link-weight: 2px;
+
+  /* Hollow, because --red and --green differ by hue alone. */
+  --down-fill: transparent;
+  --down-ring: inset 0 0 0 2px var(--red);
+
+  /* On the landscape and on the lock screen */
+  --scene-ink: #c1c1c1;
+  --scene-ink-accent: #c1c1c1;
+  --scene-live: #e78a53;
+  --scene-ground: #000000;
+  --scene-shadow: rgb(0 0 0 / 0.85);
 
   --canvas: var(--crust);
 
@@ -66,8 +84,8 @@
   /* easeOutQuint from hypr/animations.lua */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  /* Weicher Schatten nur auf freien Cards (shadowEnabled: zen) */
-  --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  /* Only on free cards. A ring, since a soft shadow does not show on black. */
+  --card-shadow: 0 0 0 1px #222222;
 
   --font-mono:
     'JetBrains Mono Variable', 'JetBrains Mono', 'JetBrainsMono Nerd Font',
@@ -76,7 +94,29 @@
   color-scheme: dark;
 }
 
-/* The other Catppuccin flavours, set by `theme <flavor>` in the terminal. */
+/* The Catppuccin flavours, set by `theme <flavor>` in the terminal. */
+:root[data-theme='mocha'] {
+  --crust:    #11111b;
+  --mantle:   #181825;
+  --base:     #1e1e2e;
+  --surface0: #313244;
+  --surface1: #45475a;
+  --overlay0: #6c7086;
+  --overlay2: #9399b2;
+  --text:     #cdd6f4;
+  --subtext1: #bac2de;
+  --subtext0: #a6adc8;
+  --teal:  #94e2d5;
+  --sky:   #89dceb;
+  --red:   #f38ba8;
+  --green: #a6e3a1;
+  --sun:   #f9e2af;
+  --hill-1: #1c2030;
+  --hill-2: #181d29;
+  --hill-3: #131622;
+  --hill-4: #0d0d15;
+}
+
 :root[data-theme='latte'] {
   --crust:    #dce0e8;
   --mantle:   #e6e9ef;
@@ -147,6 +187,28 @@
   --hill-4: color-mix(in srgb, var(--crust), black 25%);
 }
 
+:root[data-theme='frappe'],
+:root[data-theme='macchiato'],
+:root[data-theme='mocha'] {
+  --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='latte'],
+:root[data-theme='frappe'],
+:root[data-theme='macchiato'],
+:root[data-theme='mocha'] {
+  --live: var(--teal);
+  --link-line: none;
+  --link-weight: auto;
+  --down-fill: var(--red);
+  --down-ring: none;
+  --scene-ink: #eef2ff;
+  --scene-ink-accent: #94e2d5;
+  --scene-live: #94e2d5;
+  --scene-ground: #11111b;
+  --scene-shadow: rgb(10 22 32 / 0.85);
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
@@ -184,8 +246,8 @@ body {
 }
 
 /* Fenster-Primitive: opak, borderlos, weicher Schatten.
-   Hover/Focus = aktives Fenster → solider Teal-Border wie
-   hyprland col.active_border rgb(94e2d5) (als Ring, kein Layout-Shift). */
+   Hover/Focus = aktives Fenster → solider Border in der
+   Akzentfarbe wie hyprland col.active_border (als Ring, kein Layout-Shift). */
 .window {
   background: var(--base);
   border-radius: var(--r-card);
@@ -258,7 +320,7 @@ h1, h2, h3, h4 {
   margin: 0;
 }
 
-/* Buttons im Rofi-Stil: element selected = Teal auf Crust */
+/* Buttons im Rofi-Stil: element selected = Akzent auf Crust */
 .btn {
   display: inline-flex;
   align-items: center;

@@ -233,11 +233,11 @@ test('Tab stays inside launcher and text window and leaves the terminal', async 
   expect(await inTerminal()).toBe(false);
 });
 
-for (const theme of ['mocha', 'latte']) {
+for (const theme of ['black-metal', 'mocha', 'latte']) {
   test(`contact cards and launcher have an edge in ${theme}, and the cards a ring under the pointer`, async ({ page }) => {
     await page.addInitScript((name) => localStorage.setItem('paulwtf:theme', name), theme);
     await open(page);
-    expect(await page.evaluate(() => document.documentElement.dataset.theme ?? 'mocha')).toBe(theme);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme ?? 'black-metal')).toBe(theme);
     await visit(page, 6);
     const [edge, ring] = await page.evaluate(() =>
       ['--surface1', '--teal'].map((token) => {

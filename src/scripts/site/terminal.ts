@@ -284,7 +284,7 @@ function theme(name: string | undefined): TermOutput {
   if (!name) return lines(currentFlavor());
   if (!isFlavor(name)) return err(t.unknownFlavor(name, FLAVORS.join(', ')));
   setFlavor(name);
-  return [{ text: `Flavor: ${name}`, tone: 'ok' }];
+  return [{ text: `Theme: ${name}`, tone: 'ok' }];
 }
 
 function meter(label: string, pct: number): string {

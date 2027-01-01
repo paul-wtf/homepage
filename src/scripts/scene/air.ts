@@ -3,7 +3,7 @@ import type { SceneValues } from './mapping';
 
 const COLORS = ['top', 'low', 'key', 'hemi'] as const;
 const NUMBERS = [
-  'keyPower', 'hemiPower', 'stars', 'day', 'sun', 'clouds', 'fog', 'rain', 'snow', 'storm', 'ground',
+  'keyPower', 'hemiPower', 'stars', 'day', 'sun', 'clouds', 'fog', 'rain', 'snow', 'storm', 'ground', 'grade',
 ] as const;
 
 /**
@@ -23,7 +23,7 @@ export function createAir() {
 
   return {
     now: now as Readonly<Air>,
-    aim({ light, sky, ground }: SceneValues): void {
+    aim({ light, sky, ground, grade }: SceneValues): void {
       for (const name of COLORS) goal[name].set(light[name]);
       goal.keyPower = light.keyPower;
       goal.hemiPower = light.hemiPower;
@@ -36,6 +36,7 @@ export function createAir() {
       goal.snow = sky.snow / 3;
       goal.storm = Number(sky.storm);
       goal.ground = Number(ground);
+      goal.grade = grade;
       if (!now.day) now.sun = goal.sun;
       state = state === 'empty' || state === 'new' ? 'new' : 'changing';
     },

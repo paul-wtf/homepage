@@ -706,14 +706,16 @@ test.describe('text on the picture', () => {
 
   for (const viewport of [DESKTOP, PHONE, { width: 1280, height: 720 }]) {
     test(`is readable at every time of day at ${viewport.width}x${viewport.height}`, async ({ page }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(270_000);
       await page.setViewportSize(viewport);
       await prepare(page);
       for (const [name, time] of Object.entries(TIMES)) {
-        for (const flavor of ['mocha', 'latte']) {
+        for (const flavor of ['black-metal', 'mocha', 'latte']) {
           await page.clock.setFixedTime(time);
-          await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+          const chosen = await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
           await open(page, '/#contact');
+          if (flavor === 'black-metal') await expect(html(page)).not.toHaveAttribute('data-theme');
+          else await expect(html(page)).toHaveAttribute('data-theme', flavor);
           await page.evaluate(() => document.fonts.ready);
           for (const selector of ['.mail span', 'h1', 'h1 em', '.tagline', '[data-weather-line]']) {
             const text = page.locator(`:is(#start, #contact) ${selector}`);
@@ -726,11 +728,17 @@ test.describe('text on the picture', () => {
             expect.soft(await contrast(page, text), `${selector}, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
             if (!selector.startsWith('.mail')) continue;
             const plain = await text.evaluate((e) => getComputedStyle(e).color);
+            if (flavor === 'black-metal') await expect(page.locator('#contact .mail')).toHaveCSS('text-decoration-line', 'none');
             await text.hover();
-            await expect(text).not.toHaveCSS('color', plain);
+            if (flavor === 'black-metal') await expect(page.locator('#contact .mail')).toHaveCSS('text-decoration-line', 'underline');
+            else await expect(text).not.toHaveCSS('color', plain);
             expect.soft(await contrast(page, text), `${selector} under the pointer, ${name}, ${flavor}`).toBeGreaterThanOrEqual(4.5);
             await page.mouse.move(0, 0);
           }
+          // Only the hash would change otherwise, and the page would keep its theme.
+          await page.goto('about:blank');
+          // Playwright leaves the order of several init scripts open.
+          await chosen.dispose();
         }
       }
     });
@@ -759,19 +767,32 @@ test.describe('text on the picture', () => {
 
   const START = ['h1', 'h1 em', '.tagline', '[data-weather-line]'];
 
-  for (const [width, height] of [[932, 430], [1280, 600]]) {
-    test(`is readable where the name stands on the mountains at ${width}x${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await prepare(page);
-      await page.clock.setFixedTime(SKIES.noon);
-      await open(page);
-      await page.evaluate(() => document.fonts.ready);
-      await settle(page);
-      for (const selector of START) {
-        const text = page.locator(`#start ${selector}`);
-        if (await text.isVisible()) expect.soft(await contrast(page, text), selector).toBeGreaterThanOrEqual(4.5);
-      }
-    });
+  const MOUNTAINS = [
+    { title: 'where the name stands on the mountains', time: SKIES.noon },
+    {
+      title: 'in front of snowy mountains at sunset',
+      time: TIMES.sunset,
+      weather: { temp_c: -3, code: 0, is_day: true, wind_kmh: 5, snow_cm: 30 },
+    },
+  ];
+
+  for (const { title, time, weather } of MOUNTAINS) {
+    for (const [width, height] of [[932, 430], [1280, 600]]) {
+      test(`is readable ${title} at ${width}x${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await prepare(page);
+        if (weather) await mockStatus(page, status({ weather }));
+        await page.clock.setFixedTime(time);
+        await open(page);
+        await page.evaluate(() => document.fonts.ready);
+        if (weather) await expect(page.locator('#start [data-weather-line]')).toContainText(`${weather.temp_c}°`);
+        await settle(page);
+        for (const selector of START) {
+          const text = page.locator(`#start ${selector}`);
+          if (await text.isVisible()) expect.soft(await contrast(page, text), selector).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+    }
   }
 
   /** Checks the texts that are still fully visible in a window too low to snap. */

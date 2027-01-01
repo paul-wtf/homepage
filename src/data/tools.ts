@@ -15,8 +15,8 @@ export const tools: Tool[] = [
 ];
 
 export const palette = [
-  '#45475a', '#f38ba8', '#a6e3a1', '#f9e2af',
-  '#89b4fa', '#f5c2e7', '#94e2d5', '#bac2de'
+  '#333333', '#5f8787', '#fbcb97', '#e78a53',
+  '#888888', '#999999', '#aaaaaa', '#c1c1c1'
 ];
 
 export const nixLogo = [

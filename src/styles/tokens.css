@@ -39,6 +39,20 @@
   --ink: var(--text);
   --ink-accent: var(--teal);
 
+  /* Note and equalizer in the bar while music plays */
+  --live: #e78a53;
+
+  /* The accent is the text color, so a hover on a link needs a line. */
+  --link-line: underline;
+  --link-weight: 2px;
+
+  /* On the landscape and on the lock screen */
+  --scene-ink: #c1c1c1;
+  --scene-ink-accent: #c1c1c1;
+  --scene-live: #e78a53;
+  --scene-ground: #000000;
+  --scene-shadow: rgb(0 0 0 / 0.85);
+
   --canvas: var(--crust);
 
   /* Zen-Frame: Mantle-Rahmen um den Viewport, konkave Ecken.
@@ -173,6 +187,20 @@
 :root[data-theme='macchiato'],
 :root[data-theme='mocha'] {
   --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='latte'],
+:root[data-theme='frappe'],
+:root[data-theme='macchiato'],
+:root[data-theme='mocha'] {
+  --live: var(--teal);
+  --link-line: none;
+  --link-weight: auto;
+  --scene-ink: #eef2ff;
+  --scene-ink-accent: #94e2d5;
+  --scene-live: #94e2d5;
+  --scene-ground: #11111b;
+  --scene-shadow: rgb(10 22 32 / 0.85);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

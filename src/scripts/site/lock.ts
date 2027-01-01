@@ -29,6 +29,7 @@ export function createLock(): Lock {
     if (date) date.textContent = now.toLocaleDateString(ui[lang].locale, { weekday: 'long', day: 'numeric', month: 'long' });
     const music = latest()?.music;
     if (track) track.hidden = !music;
+    if (track && music) track.dataset.state = music.state;
     if (trackText && music) trackText.textContent = `${music.track} · ${music.artist}`;
   }
 

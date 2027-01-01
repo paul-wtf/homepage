@@ -85,7 +85,10 @@ const [github, discord, youtube, gpg] = (['github', 'discord', 'youtube', 'gpg']
     line-height: 1.1;
     text-decoration: none;
   }
-  .mail[href]:hover { color: var(--ink-accent); }
+  .mail[href]:hover {
+    color: var(--ink-accent);
+    text-decoration-line: var(--link-line);
+  }
 
   .cards {
     display: grid;

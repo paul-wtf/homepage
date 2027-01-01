@@ -226,8 +226,8 @@ const fox = pax[lang];
   .week-grid .cell[data-level='4'] { background: var(--teal); }
   @media print {
     .week-grid {
-      --surface0: #e6e9ef;
-      --teal: #179299;
+      --surface0: #e6e6e6;
+      --teal: #3c3c3c;
       print-color-adjust: exact;
     }
   }
@@ -245,7 +245,10 @@ const fox = pax[lang];
     color: var(--text);
     text-decoration: none;
   }
-  .week-tracks a:hover { color: var(--teal); }
+  .week-tracks a:hover {
+    color: var(--teal);
+    text-decoration-line: var(--link-line);
+  }
   .week-tracks .artist {
     flex-shrink: 0;
     color: var(--overlay2);

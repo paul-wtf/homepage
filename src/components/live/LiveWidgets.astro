@@ -90,6 +90,8 @@
   .eq i:nth-child(1) { transform: scaleY(0.45); }
   .eq i:nth-child(2) { transform: scaleY(0.8); }
   .eq i:nth-child(3) { transform: scaleY(0.6); }
+  .live-w[data-state='playing'] .note { color: var(--live); }
+  .live-w[data-state='playing'] .eq i { background: var(--live); }
   .live-w[data-state='playing'] .eq i { animation: eq 0.9s var(--ease) infinite alternate; }
   .live-w[data-state='playing'] .eq i:nth-child(2) { animation-duration: 0.65s; animation-delay: -0.3s; }
   .live-w[data-state='playing'] .eq i:nth-child(3) { animation-duration: 1.15s; animation-delay: -0.6s; }

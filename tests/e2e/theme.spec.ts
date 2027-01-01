@@ -1,6 +1,20 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import * as theme from '../../src/scripts/theme';
-import { openTerminal, prepare, run, selected, showLauncher } from './term';
+import {
+  expectPlace,
+  mockStatus,
+  openTerminal,
+  prepare,
+  project,
+  run,
+  selected,
+  showLauncher,
+  showTerminal,
+  status,
+  tab,
+  textWindow,
+  week,
+} from './term';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
@@ -53,6 +67,65 @@ test.describe('theme', () => {
     }
     const hills = await Promise.all([1, 2, 3, 4].map((i) => token(page, `--hill-${i}`)));
     expect(hills).toEqual(['#1c2030', '#181d29', '#131622', '#0d0d15']);
+  });
+
+  test('links show hover without relying on color', async ({ page }) => {
+    await mockStatus(page, status({ week: week() }));
+    await page.goto('/');
+    const underlines = async (link: Locator) => {
+      await link.hover();
+      await expect.soft(link).toHaveCSS('text-decoration-line', 'underline');
+    };
+    const thickens = async (link: Locator) => {
+      await link.hover();
+      await expect.soft(link).toHaveCSS('text-decoration-thickness', '2px');
+    };
+
+    await underlines(page.locator('#top-nav .brand'));
+
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    await thickens(project(page, 'linkhop').locator('a.repo'));
+
+    await page.keyboard.press('3');
+    await expectPlace(page, 3);
+    await tab(page, 'tools').click();
+    const changelog = page.locator('#setup .text-link');
+    await thickens(changelog);
+    await changelog.click();
+    await underlines(textWindow(page).locator('.release .tag').first());
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('4');
+    await expectPlace(page, 4);
+    await tab(page, 'musik').click();
+    await underlines(page.locator('[data-week-tracks] a').first());
+
+    await page.keyboard.press('6');
+    await expectPlace(page, 6);
+    const mail = page.locator('#contact .mail');
+    await mail.click();
+    await expect(mail).toHaveAttribute('href', /^mailto:/);
+    await underlines(mail);
+
+    await showTerminal(page);
+    await run(page, 'cat kontakt');
+    await thickens(term(page).locator('a.term-link').first());
+  });
+
+  test('mocha keeps showing hover by color alone', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('paulwtf:theme', 'mocha'));
+    await page.goto('/');
+    const brand = page.locator('#top-nav .brand');
+    await brand.hover();
+    await expect(brand).toHaveCSS('color', 'rgb(148, 226, 213)');
+    await expect(brand).toHaveCSS('text-decoration-line', 'none');
+    await page.keyboard.press('2');
+    await expectPlace(page, 2);
+    const repo = project(page, 'linkhop').locator('a.repo');
+    await repo.hover();
+    await expect(repo).toHaveCSS('color', 'rgb(205, 214, 244)');
+    await expect(repo).toHaveCSS('text-decoration-thickness', 'auto');
   });
 
   test('theme latte restyles the whole page and is stored', async ({ page }) => {

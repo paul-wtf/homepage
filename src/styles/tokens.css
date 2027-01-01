@@ -246,8 +246,8 @@ body {
 }
 
 /* Fenster-Primitive: opak, borderlos, weicher Schatten.
-   Hover/Focus = aktives Fenster → solider Teal-Border wie
-   hyprland col.active_border rgb(94e2d5) (als Ring, kein Layout-Shift). */
+   Hover/Focus = aktives Fenster → solider Border in der
+   Akzentfarbe wie hyprland col.active_border (als Ring, kein Layout-Shift). */
 .window {
   background: var(--base);
   border-radius: var(--r-card);
@@ -320,7 +320,7 @@ h1, h2, h3, h4 {
   margin: 0;
 }
 
-/* Buttons im Rofi-Stil: element selected = Teal auf Crust */
+/* Buttons im Rofi-Stil: element selected = Akzent auf Crust */
 .btn {
   display: inline-flex;
   align-items: center;

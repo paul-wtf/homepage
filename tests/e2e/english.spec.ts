@@ -213,9 +213,9 @@ test.describe('english overlays', () => {
     await terminal(page);
     await run(page, 'theme frappe');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'frappe');
-    await expect(term(page)).toContainText('Flavor: frappe');
+    await expect(term(page)).toContainText('Theme: frappe');
     await run(page, 'theme neon');
-    await expect(term(page)).toContainText('theme: neon: unknown flavor (black-metal, latte, frappe, macchiato, mocha)');
+    await expect(term(page)).toContainText('theme: neon: unknown theme (black-metal, latte, frappe, macchiato, mocha)');
     await expect(page.locator('[data-terminal-close]')).toHaveAttribute('aria-label', 'Close the terminal');
   });
 });

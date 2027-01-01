@@ -235,7 +235,7 @@ test.describe('theme', () => {
     await openTerminal(page);
     await run(page, 'theme neon');
     await expect(term(page).locator('.term-row.is-err').last()).toHaveText(
-      'theme: neon: unbekannter Flavor (black-metal, latte, frappe, macchiato, mocha)'
+      'theme: neon: unbekanntes Theme (black-metal, latte, frappe, macchiato, mocha)'
     );
     await expect(html(page)).not.toHaveAttribute('data-theme');
     expect(await stored(page)).toBeNull();

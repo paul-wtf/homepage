@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: homepage-api
-          image: ghcr.io/paul-wtf/homepage-api:v0.5.1
+          image: ghcr.io/paul-wtf/homepage-api:v0.6.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

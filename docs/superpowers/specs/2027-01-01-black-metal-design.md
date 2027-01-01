@@ -1,7 +1,7 @@
 # Black Metal as the default theme of paul.wtf
 
 Date: 2027-01-01
-Status: waiting for approval
+Status: approved 2027-01-01
 
 ## Why
 

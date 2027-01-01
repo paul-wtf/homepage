@@ -46,6 +46,10 @@
   --link-line: underline;
   --link-weight: 2px;
 
+  /* Hollow, because --red and --green differ by hue alone. */
+  --down-fill: transparent;
+  --down-ring: inset 0 0 0 2px var(--red);
+
   /* On the landscape and on the lock screen */
   --scene-ink: #c1c1c1;
   --scene-ink-accent: #c1c1c1;
@@ -196,6 +200,8 @@
   --live: var(--teal);
   --link-line: none;
   --link-weight: auto;
+  --down-fill: var(--red);
+  --down-ring: none;
   --scene-ink: #eef2ff;
   --scene-ink-accent: #94e2d5;
   --scene-live: #94e2d5;

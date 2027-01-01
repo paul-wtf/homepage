@@ -88,7 +88,10 @@ const t = ui[lang];
     background: var(--surface1);
   }
   .cluster .dot[data-ready='true'] { background: var(--green); }
-  .cluster .dot[data-ready='false'] { background: var(--red); }
+  .cluster .dot[data-ready='false'] {
+    background: var(--down-fill);
+    box-shadow: var(--down-ring);
+  }
   .cluster .name {
     grid-column: 2;
     color: var(--text);

@@ -128,6 +128,51 @@ test.describe('theme', () => {
     await expect(repo).toHaveCSS('text-decoration-thickness', 'auto');
   });
 
+  for (const [flavor, teal, red] of [
+    ['latte', 'rgb(23, 146, 153)', 'rgb(210, 15, 57)'],
+    ['frappe', 'rgb(129, 200, 190)', 'rgb(231, 130, 132)'],
+    ['macchiato', 'rgb(139, 213, 202)', 'rgb(237, 135, 150)'],
+    ['mocha', 'rgb(148, 226, 213)', 'rgb(243, 139, 168)'],
+  ]) {
+    test(`${flavor} keeps its light, its links and its dot`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      await page.goto('/');
+      // Computed, because the build rewrites the colors inside a custom property.
+      const computed = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        return Object.fromEntries(
+          [
+            ['--live', 'color'],
+            ['--link-line', 'text-decoration-line'],
+            ['--link-weight', 'text-decoration-thickness'],
+            ['--scene-ink', 'color'],
+            ['--scene-ink-accent', 'color'],
+            ['--scene-live', 'color'],
+            ['--scene-ground', 'color'],
+            ['--scene-shadow', 'color'],
+            ['--down-fill', 'background-color'],
+            ['--down-ring', 'box-shadow'],
+          ].map(([token, property]) => {
+            probe.style.cssText = `${property}: var(${token})`;
+            return [token, getComputedStyle(probe).getPropertyValue(property)];
+          })
+        );
+      });
+      expect(computed).toEqual({
+        '--live': teal,
+        '--link-line': 'none',
+        '--link-weight': 'auto',
+        '--scene-ink': 'rgb(238, 242, 255)',
+        '--scene-ink-accent': 'rgb(148, 226, 213)',
+        '--scene-live': 'rgb(148, 226, 213)',
+        '--scene-ground': 'rgb(17, 17, 27)',
+        '--scene-shadow': 'rgba(10, 22, 32, 0.85)',
+        '--down-fill': red,
+        '--down-ring': 'none',
+      });
+    });
+  }
+
   test('theme latte restyles the whole page and is stored', async ({ page }) => {
     await openTerminal(page);
     await run(page, 'theme latte');

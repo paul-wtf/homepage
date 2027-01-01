@@ -157,6 +157,18 @@ test.describe('live bar', () => {
     });
   }
 
+  for (const [flavor, weight] of [['black-metal', '2px'], ['mocha', 'auto']]) {
+    test(`a hovered popout link is ${weight} underlined in ${flavor}`, async ({ page }) => {
+      await page.addInitScript((f) => localStorage.setItem('paulwtf:theme', f), flavor);
+      await mock(page);
+      await page.goto('/');
+      await widget(page, 'music').click();
+      const link = popout(page).locator('a').first();
+      await link.hover();
+      await expect(link).toHaveCSS('text-decoration-thickness', weight);
+    });
+  }
+
   test('only one request in flight', async ({ page }) => {
     await page.clock.install();
     let hits = 0;

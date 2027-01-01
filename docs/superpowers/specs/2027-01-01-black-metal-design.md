@@ -125,6 +125,10 @@ Also changed:
   every flavor as before.
 - `Sidefacts.astro`: the heat map prints in `#3c3c3c` on `#e6e6e6`.
 - `public/favicon.svg`: `#c1c1c1` tile with `#000000` letters.
+- In Black Metal, the dot of a cluster node that is not ready is a hollow 2 px
+  ring in `--red` (`--down-fill`, `--down-ring`), because a solid one would
+  differ from a ready node by hue alone.
+- The links in the bar popout take `--link-weight` on hover.
 - The SVG wallpaper follows through its tokens. Its golden hour and twilight turn
   orange because they mix in `--sun` and `--red`.
 

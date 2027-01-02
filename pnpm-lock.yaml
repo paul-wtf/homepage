@@ -6,13 +6,13 @@ settings:
 
 overrides:
   fast-uri@<3.1.9: 4.2.4
-  js-yaml@>=4.0.0 <4.3.0: 4.3.3
+  js-yaml@>=4.0.0 <4.3.0: 4.4.1
   svgo@>=4.0.0 <4.0.2: 4.1.0
   esbuild@>=0.27.3 <0.28.1: 0.28.2
   yaml@>=2.0.0 <2.8.3: 2.9.1
   css-select@^6.0.0: 7.0.0
   css-what@<8.1.0: 8.1.0
-  domutils@<4.1.0: 4.1.2
+  domutils@<4.1.0: 4.2.0
 
 importers:
 
@@ -26,7 +26,7 @@ importers:
         version: 3.7.8
       '@fontsource-variable/jetbrains-mono':
         specifier: ^6.0.0
-        version: 6.0.2
+        version: 6.0.3
       astro:
         specifier: ^7.4.11
         version: 7.5.8(@types/node@26.6.12)(yaml@2.9.1)
@@ -304,8 +304,8 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@fontsource-variable/jetbrains-mono@6.0.2':
-    resolution: {integrity: sha512-ZtMKYw/1Ls+hGmccjoLraPvM+sYCSMZx5A57ULC6aQJ+ppp1QWZGbas/7rz6a9FOJb6f/FvQBf3rKf/N90eWxw==}
+  '@fontsource-variable/jetbrains-mono@6.0.3':
+    resolution: {integrity: sha512-XZiuWH+HXF2s0GmKXoNvMbKD7bMDPa027GpRsRdb6oly4OrgXtQ8lx0D0vXd8JGXi6jEZwIUTDYZsYE142bIkQ==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -954,8 +954,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  domutils@4.1.2:
-    resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
+  domutils@4.2.0:
+    resolution: {integrity: sha512-Qn7nF7AvLmxdpows1a5QaFqXUxmOBalMx6zi/ieaDaef+ogJ/TCFxudPAdZSZEOVtGB19uDzwGqjNXfL9QObWg==}
     engines: {node: '>=20.19.0'}
 
   dset@3.1.4:
@@ -2064,7 +2064,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@fontsource-variable/jetbrains-mono@6.0.2': {}
+  '@fontsource-variable/jetbrains-mono@6.0.3': {}
 
   '@img/colour@1.1.0': {}
 
@@ -2620,7 +2620,7 @@ snapshots:
       boolbase: 2.0.0
       css-what: 8.1.0
       domhandler: 6.0.1
-      domutils: 4.1.2
+      domutils: 4.2.0
       nth-check: 3.0.1
 
   css-tree@2.2.1:
@@ -2667,7 +2667,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  domutils@4.1.2:
+  domutils@4.2.0:
     dependencies:
       dom-serializer: 3.2.0
       domelementtype: 3.0.0
